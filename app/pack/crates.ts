@@ -55,6 +55,7 @@ export interface Ring {
   y: number;
   od: number;
   bore: number;
+  depth: number; // 1: in the square's own gasket; 2: in a ring nested in that; ...
 }
 
 /** What a square shows to the one put on it: its gasket's OD (the square's side) and bore, and the rings nested in it. */
@@ -63,14 +64,17 @@ export interface Top {
   bore: number;
   rings?: Ring[];
 }
-export const ringsOf = (piles: Pile[]): Ring[] => piles.filter((p) => p.depth > 0).map((p) => ({ x: p.x, y: p.y, od: p.od, bore: p.bore }));
+export const ringsOf = (piles: Pile[]): Ring[] => piles.filter((p) => p.depth > 0).map((p) => ({ x: p.x, y: p.y, od: p.od, bore: p.bore, depth: p.depth }));
 export const topOf = (g: Group): Top => ({ side: g.side, bore: g.piles[0]?.bore ?? 0, rings: ringsOf(g.piles) });
 
-/** Nested rings one over the other are of one size: no smaller gasket stands over a different one inside a column. */
+/**
+ * Nested rings one over the other are of one size: no gasket stands over a different one inside a column. Rings are
+ * compared level by level (a ring and the ring nested in it are not one over the other).
+ */
 function ringsAgree(upper: Ring[] = [], under: Ring[] = []): boolean {
   for (const u of upper)
     for (const l of under)
-      if (Math.hypot(u.x - l.x, u.y - l.y) < (u.od + l.od) / 2 - 0.5 && (Math.abs(u.od - l.od) > 0.5 || Math.abs(u.bore - l.bore) > 0.5)) return false;
+      if (u.depth === l.depth && Math.hypot(u.x - l.x, u.y - l.y) < (u.od + l.od) / 2 - 0.5 && (Math.abs(u.od - l.od) > 0.5 || Math.abs(u.bore - l.bore) > 0.5)) return false;
   return true;
 }
 

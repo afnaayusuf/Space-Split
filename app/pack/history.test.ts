@@ -24,12 +24,6 @@ const train = orders.filter((o) => o.split === 'train');
 const test = orders.filter((o) => o.split === 'test');
 const MADE: Settings = { ...DEFAULTS, useSizes: false };
 
-/** The top of each column of a crate: every square on the floor, with what stands on it. */
-const columnTops = (c: { groups: { group: { side: number; h: number }; x: number; y: number; z: number }[] }) =>
-  c.groups
-    .filter((f) => f.z < 1e-6)
-    .map((f) => Math.max(f.z + f.group.h, ...c.groups.filter((g) => g.z > 1e-6 && g.x >= f.x - 1 && g.y >= f.y - 1 && g.x + g.group.side <= f.x + f.group.side + 1 && g.y + g.group.side <= f.y + f.group.side + 1).map((g) => g.z + g.group.h)));
-
 describe("the works' packing history", () => {
   it('holds a set of orders out for testing', () => {
     expect(orders).toHaveLength(85);
@@ -51,19 +45,32 @@ describe("the works' packing history", () => {
     expect(CRATE_SIZES).toEqual(boxSizes(usable));
   });
 
-  it('lays every crate out level: no column sticking up above the rest', () => {
+  it('keeps each gasket in as few stacks as its crate is high for', () => {
     const asNew = (o: Order) => ({ ...DEFAULTS, crateSizes: boxSizes(train.filter((x) => x.prn !== o.prn)) });
-    // (gaskets of different sizes never stand on each other, so a crate of many sizes with a few pieces each has
-    // columns only as tall as its pieces make them: those cannot be levelled; a size with many pieces is spread)
-    // across the history, a column more than 25 % above its crate's median only where there is too little to level
-    // (one or two pieces a line, or a few pieces of many sizes beside a full column): 8 crates of 151
-    let sticking = 0;
+    // across the history: the stacks (columns) each gasket size stands in, crate by crate, against the fewest its
+    // height there needs. More only where lines of one size carry different rings nested in them, or the crate kept
+    // its first layout.
+    let sizes = 0;
+    let over = 0;
     for (const x of usable)
       for (const c of makePlan(orderLines(x).lines, asNew(x)).crates) {
-        const t = columnTops(c).sort((a, b) => a - b);
-        if (t.length > 1 && t[t.length - 1] > t[Math.floor(t.length / 2)] * 1.25 && t[t.length - 1] > t[Math.floor(t.length / 2)] + 15) sticking++;
+        if (!c.standard) continue;
+        const room = c.inner.H - (DEFAULTS.sizeTop ?? DEFAULTS.top);
+        const bySize = new Map<string, { places: Set<string>; h: number }>();
+        for (const g of c.groups) {
+          const k = `${g.group.side.toFixed(1)}x${g.group.piles[0].bore.toFixed(1)}`;
+          const e = bySize.get(k) ?? { places: new Set<string>(), h: 0 };
+          e.places.add(`${Math.round(g.x)},${Math.round(g.y)}`);
+          e.h += g.group.h;
+          bySize.set(k, e);
+        }
+        for (const e of bySize.values()) {
+          sizes++;
+          if (e.places.size > Math.ceil(e.h / room - 1e-9)) over++;
+        }
       }
-    expect(sticking).toBeLessThanOrEqual(9);
+    console.log(`gasket sizes in crates: ${sizes}; standing in more stacks than their height needs: ${over}`);
+    expect(over / sizes).toBeLessThan(0.05);
   });
 
   it('makes crates to measure close to the works', () => {

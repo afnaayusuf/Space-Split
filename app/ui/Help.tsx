@@ -54,8 +54,8 @@ const TOPICS: { id: string; title: string; body: ReactNode }[] = [
           stack's OD — one under every <i>Gaskets to a cardboard</i>.
         </p>
         <p>
-          <b>Nesting.</b> A stack inside a stack: one gasket inside each gasket of the stack round it, on the same cardboard, so a nested stack never has more gaskets than the
-          stack round it, nor stands taller. Each bore takes as many stacks of the largest line that fits as it has room for, spread out evenly: one in the centre; two, three
+          <b>Nesting.</b> A stack inside a stack: one gasket inside each gasket of the stack round it, on the same cardboard, so a nested stack has no more gaskets than the
+          stack round it, nor stands taller; only the single stack of its size takes a full stack in its bore. Each bore takes as many stacks of the largest line that fits as it has room for, spread out evenly: one in the centre; two, three
           or more round it, as far from each other as from the bore. A nested stack's own bore takes smaller stacks again. Only gaskets over 6" nest; with <i>Small gaskets nest
           too</i> on, smaller ones go inside them as well. Each layer is as high as the cardboard plus the thickest gasket on it.
         </p>

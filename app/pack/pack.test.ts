@@ -171,10 +171,17 @@ function check(plan: Plan, lines: Line[], s: Settings) {
       expect(bigEnough(host!, s), `${p.id} nests in ${host!.id}, not over ${s.nestFrom}"`).toBe(true);
       expect(mayNest(p, s), `${p.id} is not over ${s.nestFrom}" and small gaskets do not nest`).toBe(true);
       expect(host!.od - p.od, `${p.id} in ${host!.id}: OD ${s.nestStep} mm smaller`).toBeGreaterThanOrEqual((s.nestStep ?? 0) - E);
-      // a stack inside a stack: one gasket inside each gasket round it, never more
-      expect(p.n, `${p.id} in ${host!.id}`).toBeLessThanOrEqual(host!.n);
-      expect(p.h, `${p.id} in ${host!.id}`).toBeLessThanOrEqual(host!.h + E);
+      // a stack inside a stack: one gasket inside each gasket round it, never more nor taller; or, in the only
+      // stack of its size, a full stack, and then nothing may stand on that square
+      if (p.n > host!.n || p.h > host!.h + E) {
+        expect(g.noTop, `${p.id} stands taller than ${host!.id}: nothing on that square`).toBe(true);
+        expect(p.h, `${p.id}`).toBeLessThanOrEqual(s.maxPile + E);
+      }
     }
+  // nothing stands on a square that carries nothing
+  for (const c of plan.crates)
+    for (const pg of c.groups.filter((q) => q.group.noTop))
+      expect(c.groups.some((q) => q.z > pg.z + E && q.x < pg.x + pg.group.side - E && pg.x < q.x + q.group.side - E && q.y < pg.y + pg.group.side - E && pg.y < q.y + q.group.side - E), `crate ${c.no}: a square on one that carries nothing`).toBe(false);
 
   // a square above the floor stands straight on one: of the same size (OD and bore), or with `mixSizes` one at least as
   // wide, at least `stackShare` of its side, both over `mixFrom` inches
@@ -186,10 +193,10 @@ function check(plan: Plan, lines: Line[], s: Settings) {
       const same = Math.abs(pg.group.side - under!.group.side) <= 0.5 && Math.abs(pg.group.piles[0].bore - under!.group.piles[0].bore) <= 0.5;
       if (!s.mixSizes) {
         expect(same, what).toBe(true);
-        // and no nested ring stands over a nested ring of another size
+        // and no nested ring stands over a nested ring of another size (level by level)
         for (const u of pg.group.piles.filter((q) => q.depth > 0))
           for (const l of under!.group.piles.filter((q) => q.depth > 0))
-            if (Math.hypot(u.x - l.x, u.y - l.y) < (u.od + l.od) / 2 - E)
+            if (u.depth === l.depth && Math.hypot(u.x - l.x, u.y - l.y) < (u.od + l.od) / 2 - E)
               expect(Math.abs(u.od - l.od) <= 0.5 && Math.abs(u.bore - l.bore) <= 0.5, `${what}: a nested ${Math.round(u.od)} mm ring over a ${Math.round(l.od)} mm one`).toBe(true);
         continue;
       }
@@ -225,30 +232,50 @@ describe('planner', () => {
     expect(some.groups.length).toBeLessThan(makePlan(even, DEFAULTS).groups.length);
   });
 
-  it('nests a stack inside a stack: as many gaskets as the stack round it, the rest stacked on their own', () => {
-    // a 20" stack of 5 and 20 rings of 8": 5 go inside it, one to each 20" gasket; 15 stand on their own
-    const twenty = { ...line('twenty', 590, 500, 4.5, 5, 2.1), size: 20 };
-    const eight = { ...line('in', 273, 219, 4.5, 20, 0.7), size: 8 };
-    const plan = makePlan([twenty, eight], DEFAULTS);
-    check(plan, [twenty, eight], DEFAULTS);
-    expect(plan.piles.filter((p) => p.line === 'in' && p.depth === 1).map((p) => p.n)).toEqual([5]);
-    expect(plan.piles.filter((p) => p.line === 'in' && p.depth === 0).reduce((a, p) => a + p.n, 0)).toBe(15);
+  it('nests a stack inside a stack: no more gaskets than the stack round it, unless that is the only one of its size', () => {
+    const eight = { ...line('in', 273, 219, 4.5, 60, 0.7), size: 8 };
+    // forty 20" rings make three stacks that stand on one another: each takes as many 8" rings as it has gaskets
+    const many = { ...line('twenty', 590, 500, 4.5, 40, 2.1), size: 20 };
+    const plan = makePlan([many, eight], DEFAULTS);
+    check(plan, [many, eight], DEFAULTS);
+    for (const g of plan.groups.filter((x) => x.piles[0].line === 'twenty')) for (const p of g.piles.filter((q) => q.depth === 1)) expect(p.n).toBeLessThanOrEqual(g.piles[0].n);
+    expect(plan.piles.some((p) => p.line === 'in' && p.depth === 1)).toBe(true);
+    // one stack of five 20" rings is the only one of its size: its bore takes a full stack of 8" rings (21 to 100 mm),
+    // standing above it, and nothing goes on that square
+    const few = { ...many, qty: 5 };
+    const lone = makePlan([few, eight], DEFAULTS);
+    check(lone, [few, eight], DEFAULTS);
+    const host = lone.groups.find((x) => x.piles[0].line === 'twenty')!;
+    expect(host.piles.find((p) => p.depth === 1)!.n).toBe(21);
+    expect(host.noTop).toBe(true);
   });
 
   it('spreads the stacks in a bore out evenly: as far from each other as from the bore', () => {
     // a 36" bore (914 mm) takes three 8" stacks (308 mm), 50 mm apart at least: they stand round the middle,
     // the gaps between them and to the bore alike
     const big = { ...line('big', 991, 914, 4.5, 4, 3.8), size: 36 };
-    const eight = { ...line('in', 308, 216, 4.5, 30, 0.8), size: 8 };
+    const eight = { ...line('in', 308, 216, 4.5, 60, 0.8), size: 8 };
     const plan = makePlan([big, eight], DEFAULTS);
     check(plan, [big, eight], DEFAULTS);
     const g = plan.groups.find((x) => x.piles[0].line === 'big')!;
     const kids = g.piles.filter((p) => p.depth === 1);
-    expect(kids.map((p) => p.n)).toEqual([4, 4, 4]);
+    expect(kids.map((p) => p.n)).toEqual([20, 20, 20]);
     const toBore = kids.map((p) => 914 / 2 - Math.hypot(p.x, p.y) - 308 / 2);
     const between = kids.map((p, i) => Math.hypot(p.x - kids[(i + 1) % 3].x, p.y - kids[(i + 1) % 3].y) - 308);
     for (const d of [...toBore, ...between]) expect(Math.abs(d - toBore[0])).toBeLessThan(1);
     expect(toBore[0]).toBeGreaterThanOrEqual(50);
+  });
+
+  it('fills a bore with a line that goes in whole before one that only goes in part', () => {
+    // a 24" stack of 4: sixty rings of 14" would go in only in part (19 of them), twenty of 12" go in whole and need
+    // no floor of their own: the twenty go in
+    const L = (id: string, od: number, bore: number, qty: number, size: number) => ({ ...line(id, od, bore, 4.5, qty, od / 300), family: 'SPW' as const, size });
+    const lines = [L('host', 775, 603, 4, 24), L('part', 492, 343, 60, 14), L('whole', 422, 318, 20, 12)];
+    const plan = makePlan(lines, DEFAULTS);
+    check(plan, lines, DEFAULTS);
+    const inside = plan.groups.find((x) => x.piles[0].line === 'host')!.piles.filter((p) => p.depth === 1);
+    expect(inside.map((p) => p.line)).toEqual(['whole']);
+    expect(inside[0].n).toBe(20);
   });
 
   it('nests only gaskets over 6": a 4" ring takes nothing and goes nowhere, unless small ones may nest', () => {
@@ -281,21 +308,24 @@ describe('planner', () => {
     for (const c of plan.crates) expect(c.gross / ((c.outer.L * c.outer.W * c.outer.H) / 1e9)).toBeLessThanOrEqual(1000.5);
   });
 
-  it('fills an empty floor cell: like stacks re-divided over more, lower stacks', () => {
-    // 51 rings of 16" make three stacks of 17; in a 2 x 2 box (two 527 mm squares and three 50 mm gaps across) that leaves
-    // a quarter empty. Re-divided: four lower stacks, 93 mm down to 71 mm.
-    const lines = [{ ...line('ring', 527, 413, 4.5, 51, 1.9), family: 'SPW' as const, size: 16 }];
-    const sizes = [{ L: 48, W: 48, H: 4 }, { L: 48, W: 48, H: 6 }];
-    const off = makePlan(lines, { ...DEFAULTS, level: false, crateSizes: sizes });
-    const s = { ...DEFAULTS, crateSizes: sizes };
-    const on = makePlan(lines, s);
-    check(on, lines, s);
-    const floor = (p: Plan) => p.crates[0].groups.filter((g) => g.z < E).length;
-    const top = (p: Plan) => Math.max(...p.crates[0].groups.map((g) => g.z + g.group.h));
-    expect(floor(off)).toBe(3);
-    expect(floor(on)).toBe(4);
-    expect(top(on)).toBeLessThan(top(off) - 15);
-    expect(on.piles.reduce((a, q) => a + q.n, 0)).toBe(51);
+  it('keeps a gasket in as few stacks as the box is high for, shared out evenly: no odd one left over', () => {
+    // 23 rings of 16" (5.5 mm each in a stack: 126 mm in all)
+    const lines = [{ ...line('ring', 527, 413, 4.5, 23, 1.9), family: 'SPW' as const, size: 16 }];
+    const stacks = (p: Plan) => {
+      const byPlace = new Map<string, number>();
+      for (const g of p.crates[0].groups) byPlace.set(`${Math.round(g.x)},${Math.round(g.y)}`, (byPlace.get(`${Math.round(g.x)},${Math.round(g.y)}`) ?? 0) + g.group.piles[0].n);
+      return [...byPlace.values()].sort((a, b) => b - a);
+    };
+    // a box 11" high takes them all in one stack
+    const high = { ...DEFAULTS, crateSizes: [{ L: 48, W: 48, H: 11 }] };
+    const one = makePlan(lines, high);
+    check(one, lines, high);
+    expect(stacks(one)).toEqual([23]);
+    // a box 4" high (77 mm for stacks: 14 rings) takes two stacks: 12 and 11, not 14 and 9
+    const low = { ...DEFAULTS, crateSizes: [{ L: 48, W: 48, H: 4 }] };
+    const two = makePlan(lines, low);
+    check(two, lines, low);
+    expect(stacks(two)).toEqual([12, 11]);
   });
 
   it('never stands small stacks on a much bigger one: they stand on the floor beside it', () => {

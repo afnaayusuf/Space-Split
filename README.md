@@ -163,15 +163,13 @@ more of the size before it when that costs at most half a crate. The load starts
 front wall (the centre of gravity is a tie-breaker; Settings can bring the old front gap
 back), and crates are stacked on the deck whenever that is shorter. The centre of gravity is a matter for the deck only:
 stacks are not moved about inside a crate for it, and the crate view shows none. Every standard crate is then laid out
-again level and spread over its floor (`level`): its squares fall into families (a line, or a host line with
-the same lines nested in it), each a tower of layers that can be cut anywhere, the nested rings going with their host's layers pro rata (never more, nor taller, than the stack round them);
-families within 80 % in size share columns; for a level line T every class is filled up to T, on the highest
-surface that takes it first (a column's top, of nearly its own size) and a new floor cell only
-when none can, so every column reaches T but the last. The lowest T that fits the floor is found by bisection,
-in the smallest box that takes a level layout; crates of one size keep one size, and a crate moves to a
-smaller box only of a size the order already uses. A crate that still has a column sticking up moves to the
-smallest box, up to twice its volume, where it lies level. `npm run levels` measures it (crates with a column
-more than 25 % and 15 mm above the rest: 1 of 132 on the history, 1 of 3 108 on 1 000 random PRNs). Gaskets are coloured by size (OD × bore): lines of one size look alike. In the Crates view,
+again (`level`), each gasket in as few stacks as its box is high for: the squares fall into families (a line, or
+a host line with the same lines nested in it), families of one gasket size make one stack, and its layers go in
+one column if the box is high enough, otherwise in the fewest columns that are, shared out evenly (11 where 10
+fit stand as 6 and 5, never 10 and 1). Crates of one size keep one size, in the smallest box no wider than
+theirs that takes them. A bore takes the widest line that goes in whole (it then needs no floor of its own),
+failing that the line that fills it most; the only stack of its size takes a full stack in its bore, standing
+above it, and then carries nothing on top. Gaskets are coloured by size (OD × bore): lines of one size look alike. In the Crates view,
 tapping a stack (or its row in the packing order) opens it up: the squares standing on one another are one
 stack, shown as one block and one label to a gasket size (the same gasket from every square and line of
 the stack together), while the rest of the crate stays as packed. The packing order and the numbered tags

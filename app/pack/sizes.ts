@@ -395,10 +395,10 @@ export function packStandard(groups: Group[], s: Settings, deckW: number, sizes:
       c.id = `k${k + 1}`;
     });
   }
-  // level and floored: every crate laid out again so its columns stand level and spread over the floor, in the
-  // smallest standard box where that can be done (see levelLayout); a crate it cannot improve stays as it was
+  // every crate laid out again, each gasket in as few stacks as its box's height allows (see levelLayout), in the
+  // smallest standard box that takes that; a crate that cannot be laid out so stays as it was
   if (s.level) {
-    // crates of one size stay one size: the smallest box in which every one of them lies level
+    // crates of one size stay one size: the smallest box, no wider than theirs, that takes every one of them
     const bySize = new Map<string, Crate[]>();
     for (const c of crates) if (c.standard) bySize.set(c.name, [...(bySize.get(c.name) ?? []), c]);
     for (const same of bySize.values()) {
@@ -410,8 +410,6 @@ export function packStandard(groups: Group[], s: Settings, deckW: number, sizes:
         if (b.L * b.W * IN ** 2 > same[0].outer.L * same[0].outer.W + 1e-6) continue;
         const fits = same.map((c) => levelLayout(c, b, s, insideOf, capsOf));
         if (fits.some((f) => !f)) continue;
-        // in their own box only if it makes them lower (or as low and more level)
-        if (v >= volNow - 1e-6 && !same.some((c, i) => better(fits[i]!.placed, c.groups))) break;
         same.forEach((c, i) => {
           const fresh = makeCrate(c.no, b, fits[i]!, s);
           crates[crates.indexOf(c)] = { ...fresh, id: c.id, no: c.no };
@@ -432,26 +430,6 @@ export function packStandard(groups: Group[], s: Settings, deckW: number, sizes:
         if (!inUse.has(nameOf(b)) || b.L * b.W * IN ** 2 > c.outer.L * c.outer.W + 1e-6) continue;
         const fit = levelLayout(c, b, s, insideOf, capsOf);
         if (!fit) continue;
-        crates[k] = { ...makeCrate(c.no, b, fit, s), id: c.id, no: c.no };
-        break;
-      }
-    }
-    // last, a crate that still has a column sticking up goes into the smallest box where it lies level, a new size or
-    // not, up to twice its volume: small squares stand only on the floor or on their own size, and a tight box can
-    // leave them no floor to spread over (across the history and 1 000 random PRNs this costs under 0.5 % of volume)
-    for (let k = 0; k < crates.length; k++) {
-      const c = crates[k];
-      if (!c.standard || !sticksUp(c.groups)) continue;
-      const volNow = c.outer.L * c.outer.W * c.outer.H;
-      // the level the rest of the crate stands at: the tall columns come down to it, nothing is spread thinner
-      const tops = columnTops(c.groups).sort((a, b) => a - b);
-      const level = tops[Math.floor(tops.length / 2)];
-      for (const b of boxes) {
-        const v = b.L * b.W * b.H * IN ** 3;
-        if (v > volNow * 2 + 1e-6) break;
-        if (nameOf(b) === c.name) continue;
-        const fit = levelLayout(c, b, s, insideOf, capsOf, level);
-        if (!fit || sticksUp(fit.placed)) continue;
         crates[k] = { ...makeCrate(c.no, b, fit, s), id: c.id, no: c.no };
         break;
       }
@@ -479,44 +457,7 @@ export function packStandard(groups: Group[], s: Settings, deckW: number, sizes:
   return crates;
 }
 
-/** A column more than a quarter, and more than 15 mm, above the crate's middle column. */
-export function sticksUp(placed: PlacedGroup[]): boolean {
-  const tops = columnTops(placed).sort((a, b) => a - b);
-  const top = tops[tops.length - 1];
-  const mid = tops[Math.floor(tops.length / 2)];
-  return tops.length > 1 && top > mid * 1.25 && top > mid + 15;
-}
-
-// ---------------------------------------------------------------------------------------------- level layout
-
-/** The top of each column: every square on the floor, with what stands on it (in the order of the floor squares). */
-function columnTops(placed: PlacedGroup[]): number[] {
-  return placed
-    .filter((p) => p.z < 1e-6)
-    .map((f) => Math.max(f.z + f.group.h, ...placed.filter((g) => g.z > 1e-6 && g.x >= f.x - 1 && g.y >= f.y - 1 && g.x + g.group.side <= f.x + f.group.side + 1 && g.y + g.group.side <= f.y + f.group.side + 1).map((g) => g.z + g.group.h)));
-}
-
-/**
- * Whether layout a is better than b in the same box: its highest top lower (the empty space under the level line,
- * floor left bare included, is that top times the floor less the gaskets, which are the same), or as high and more
- * level (less air above its lower columns).
- */
-function better(a: PlacedGroup[], b: PlacedGroup[]): boolean {
-  const x = unevenness(a);
-  const y = unevenness(b);
-  return x.top < y.top - 1 || (x.top <= y.top + 1 && x.air < y.air * 0.98 - 1);
-}
-
-/**
- * How level a crate's columns stand: the highest top, and the air above the lower columns up to it (each column's
- * floor area times how far its top is below the highest), in mm³. Level columns have no such air.
- */
-function unevenness(placed: PlacedGroup[]): { top: number; air: number } {
-  const floor = placed.filter((p) => p.z < 1e-6);
-  const tops = columnTops(placed);
-  const top = Math.max(0, ...tops);
-  return { top, air: floor.reduce((a, f, i) => a + f.group.side * f.group.side * (top - tops[i]), 0) };
-}
+// ------------------------------------------------------------------------------------------------ few stacks
 
 /** One family of like squares: the same host line with the same lines nested in it, as a tower of layers. */
 interface Family {
@@ -530,16 +471,16 @@ interface Family {
 }
 
 /**
- * A crate's squares laid out again in box b, level and spread over the floor; null if they cannot be.
+ * A crate's squares laid out again in box b, each gasket in as few stacks as the box's height allows; null if they
+ * cannot be.
  *
  * The squares fall into families (a line, or a host line with the same lines nested in its bore, in the same
  * places): each family is a tower of layers that may be cut into squares at any layer, its nested rings going with
- * their host's layers pro rata, no square higher than `maxPile`. Families whose sides are within `stackShare` of
- * each other form a size class. For a level line T, the classes are laid widest first, each filled up to T: on the
- * highest surface that can take it (the top of a column already started, of nearly its own size), and on a new floor
- * cell, as wide as the family, only when no surface can. So every column reaches T but the last. Fewer floor cells as T
- * rises, so the lowest T that fits is found by bisection; of that layout and the one at full height, the lower (then
- * the more level) is kept. Squares that carry nothing (non-stackable gaskets) stand alone on the floor.
+ * their host's layers pro rata, no square higher than `maxPile`. Families that may stand on one another (one gasket
+ * size, whatever the line) make one stack: all its layers go in one column if the box is high enough; if not, in
+ * the fewest columns that are, shared out evenly, so 11 gaskets where 10 fit stand as 6 and 5, never as 10 and 1.
+ * Squares that carry nothing (a non-stackable gasket, or a stack nested taller than the one round it) stand alone
+ * on the floor as they are.
  */
 function levelLayout(
   c: Crate,
@@ -547,7 +488,6 @@ function levelLayout(
   s: Settings,
   insideOf: (b: StdSize, s: Settings) => { L: number; W: number; H: number },
   capsOf: (b: StdSize) => Caps,
-  minT = 0,
 ): Fit | null {
   const gap = s.sizeGap ?? s.pile;
   const wall = s.sizeGap ?? s.wall;
@@ -585,29 +525,25 @@ function levelLayout(
   if (!fams.length) return null;
 
 
-  // size classes: the widest family left and every family at least `share` of its side
+  // stacks: the families that may stand on one another, widest first
   const order = [...fams].sort((a, b) => b.side - a.side || b.pitch - a.pitch);
-  const classes: Family[][] = [];
+  const topOfFamily = (f: Family) => ({ side: f.side, bore: f.template[0].bore, rings: ringsOf(f.template) });
+  const stacks: Family[][] = [];
   for (const f of order) {
-    const cls = classes.find((k) => f.side >= share * k[0].side - 1e-6);
-    if (cls) cls.push(f);
-    else classes.push([f]);
+    const st = stacks.find((k) => k.every((x) => mayStackOn(topOfFamily(f), topOfFamily(x), share, s)));
+    if (st) st.push(f);
+    else stacks.push([f]);
   }
   const kgAll = c.groups.reduce((a, pg) => a + pg.group.kg, 0);
 
   /**
-   * Every square laid out under a level line T, or null if it cannot be. The squares that carry nothing go on the
-   * floor first. Then the size classes, widest first, each filled up to T: on the highest surface that can take it
-   * first (the top of a column already started, of nearly its own size), and on a new floor cell only when no surface
-   * can. So every column reaches the level line but the last.
+   * Every square laid out under height T, or null if it cannot be. The squares that carry nothing go on the floor
+   * first. Then each stack, widest first: its layers in the fewest columns no higher than T, shared out evenly, each
+   * column on a floor cell of its own.
    */
   const layout = (inner: { L: number; W: number }, T: number): PlacedGroup[] | null => {
     const floor = new MaxRects({ x: 0, y: 0, w: inner.L - 2 * wall + gap, h: inner.W - 2 * wall + gap });
-    // pieces of each slot of each family not yet laid out
-    const left = new Map(fams.map((f) => [f, [...f.count]]));
     const out: PlacedGroup[] = [];
-    // surfaces squares may stand on: a free top (side, height) at x, y (corner)
-    let surfaces: { x: number; y: number; side: number; bore: number; rings: Ring[]; z: number }[] = [];
     const cell = (side: number) => {
       const spot = floor.find(side + gap, side + gap, false, 'corner');
       if (!spot) return null;
@@ -620,70 +556,69 @@ function levelLayout(
       out.push({ group: g, ...at, z: 0 });
     }
     let serial = 0;
-    for (const cls of classes) {
-      for (const f of cls) {
-        let pos = 0;
-        while (pos < f.layers) {
-          // the surface: the highest one this class can stand on with room for a layer, or a new floor cell
-          let best: (typeof surfaces)[number] | null = null;
-          for (const sf of surfaces) {
-            if (T - sf.z < f.pitch - 1e-6) continue;
-            // only a straight column: on a square of nearly its own size, never on a much bigger one; a small gasket
-            // only on its own size
-            const column = mayStackOn({ side: f.side, bore: f.template[0].bore, rings: ringsOf(f.template) }, sf, share, s);
-            if (column && (!best || sf.z > best.z)) best = sf;
+    for (const st of stacks) {
+      const total = st.reduce((a, f) => a + f.layers * f.pitch, 0);
+      const count = st.reduce((a, f) => a + f.layers, 0);
+      // the fewest columns no higher than T: the layers, family after family, shared out evenly over them
+      let cols: { f: Family; m: number }[][] = [];
+      for (let k = Math.max(1, Math.ceil(total / T - 1e-9)); ; k++) {
+        if (k > count) return null;
+        const each = total / k;
+        cols = Array.from({ length: k }, () => []);
+        let h = 0;
+        for (const f of st)
+          for (let i = 0; i < f.layers; i++) {
+            const col = cols[Math.min(k - 1, Math.floor((h + f.pitch / 2) / each))];
+            const run = col[col.length - 1];
+            if (run && run.f === f) run.m++;
+            else col.push({ f, m: 1 });
+            h += f.pitch;
           }
-          if (!best) {
-            // a new column, as wide as the family that starts it
-            const at = cell(f.side);
-            if (!at) return null;
-            best = { ...at, side: f.side, bore: f.template[0].bore, rings: ringsOf(f.template), z: 0 };
-            surfaces.push(best);
-          }
-          // as many layers as fit under T, at most maxPile in one square
-          const m = Math.min(f.layers - pos, maxLayers(f.pitch), Math.floor((T - best.z) / f.pitch + 1e-9));
-          if (m <= 0) {
-            // this surface cannot take a cut of this family: close it and look again
-            const closed = best;
-            surfaces = surfaces.filter((x) => x !== closed);
-            if (closed.z === 0) return null; // not even a fresh floor cell
-            continue;
-          }
-          // the host ring takes these m layers; each nested ring its share of what is left of it, in proportion to the
-          // layers its own host gets here, one inside each gasket round it and no taller than that stack
-          const rest = left.get(f)!;
-          const got = f.template.map(() => 0);
-          f.template.forEach((t, slot) => {
-            const h = f.host[slot];
-            if (h < 0) got[slot] = Math.min(rest[slot], m);
-            else if (got[h] > 0) {
-              const pt = t.pitch ?? t.thk + s.sheet;
-              const ph = f.template[h].pitch ?? f.template[h].thk + s.sheet;
-              const share = Math.ceil((rest[slot] * got[h]) / (rest[h] + got[h]) - 1e-9);
-              got[slot] = Math.min(rest[slot], share, got[h], Math.floor((got[h] * ph) / pt + 1e-9));
-            }
-            rest[slot] -= got[slot];
-          });
-          const piles: Pile[] = [];
-          f.template.forEach((t, slot) => {
-            const n = got[slot];
-            if (n > 0) piles.push({ ...t, id: `${t.line}.v${c.no}.${++serial}`, n, h: +(n * (t.pitch ?? t.thk + s.sheet)).toFixed(2), kg: f.kg[slot] * n });
-          });
-          const layers = layerHeights(piles, s.sheet);
-          const g: Group = { id: `${c.id}.v${serial}`, side: f.side, h: +layers.reduce((a, x) => a + x, 0).toFixed(2), kg: piles.reduce((a, q) => a + q.kg, 0), layers, piles, noTop: false };
-          // centred on the square below
-          const off = (best.side - f.side) / 2;
-          out.push({ group: g, x: best.x + off, y: best.y + off, z: best.z });
-          if (best.z + g.h > T + 1e-6) return null;
-          // the column's top is the next surface: as wide as this square
-          const next = { x: best.x + off, y: best.y + off, side: f.side, bore: f.template[0].bore, rings: ringsOf(piles), z: best.z + g.h };
-          surfaces = surfaces.filter((x) => x !== best);
-          surfaces.push(next);
-          pos += m;
-        }
-        // nested rings the layers could not hold: not this level line
-        if (left.get(f)!.some((n) => n > 0)) return null;
+        if (cols.every((col) => col.reduce((a, r) => a + r.m * r.f.pitch, 0) <= T + 1e-6)) break;
       }
+      const left = new Map(st.map((f) => [f, [...f.count]]));
+      for (const col of cols) {
+        if (!col.length) continue;
+        const at = cell(st[0].side);
+        if (!at) return null;
+        let z = 0;
+        for (const run of col) {
+          const f = run.f;
+          // squares no higher than maxPile, alike
+          const squares = Math.ceil(run.m / maxLayers(f.pitch));
+          for (let q = 0; q < squares; q++) {
+            const m = Math.floor(run.m / squares) + (q < run.m % squares ? 1 : 0);
+            // the host ring takes these m layers; each nested ring its share of what is left of it, in proportion to
+            // the layers its own host gets here, one inside each gasket round it and no taller than that stack
+            const rest = left.get(f)!;
+            const got = f.template.map(() => 0);
+            f.template.forEach((t, slot) => {
+              const h = f.host[slot];
+              if (h < 0) got[slot] = Math.min(rest[slot], m);
+              else if (got[h] > 0) {
+                const pt = t.pitch ?? t.thk + s.sheet;
+                const ph = f.template[h].pitch ?? f.template[h].thk + s.sheet;
+                const part = Math.ceil((rest[slot] * got[h]) / (rest[h] + got[h]) - 1e-9);
+                got[slot] = Math.min(rest[slot], part, got[h], Math.floor((got[h] * ph) / pt + 1e-9));
+              }
+              rest[slot] -= got[slot];
+            });
+            const piles: Pile[] = [];
+            f.template.forEach((t, slot) => {
+              const n = got[slot];
+              if (n > 0) piles.push({ ...t, id: `${t.line}.v${c.no}.${++serial}`, n, h: +(n * (t.pitch ?? t.thk + s.sheet)).toFixed(2), kg: f.kg[slot] * n });
+            });
+            const layers = layerHeights(piles, s.sheet);
+            const g: Group = { id: `${c.id}.v${serial}`, side: f.side, h: +layers.reduce((a, x) => a + x, 0).toFixed(2), kg: piles.reduce((a, q) => a + q.kg, 0), layers, piles, noTop: false };
+            const off = (st[0].side - f.side) / 2;
+            out.push({ group: g, x: at.x + off, y: at.y + off, z });
+            z += g.h;
+          }
+        }
+        if (z > T + 1e-6) return null;
+      }
+      // nested rings the layers could not hold: not in this box
+      for (const f of st) if (left.get(f)!.some((n) => n > 0)) return null;
     }
     return out;
   };
@@ -695,24 +630,8 @@ function levelLayout(
   if (c.groups.length > 1 ? kgAll > caps.kg + 1e-6 : kgAll > caps.first + 1e-6) return null;
   const inner = insideOf(b, s);
   const Tmax = inner.H - top;
-  if (Tmax < Math.max(lowest, minT) - 1e-6 || fixed.some((g) => g.h > Tmax + 1e-6)) return null;
-  const at = (T: number) => {
-    const placed = layout(inner, T);
-    return placed && pieces(placed.map((p) => p.group)) === all ? placed : null;
-  };
-  if (!at(Tmax)) return null;
-  // the lowest level line that still fits: bisection (more floor cells as T falls)
-  // (no lower than `minT`: a crate moved to a roomier box keeps its stacks' height, not thinned out over the floor)
-  let lo = Math.max(lowest, minT);
-  let hi = Tmax;
-  if (at(lo)) hi = lo;
-  else
-    for (let it = 0; it < 24 && hi - lo > 0.5; it++) {
-      const mid = (lo + hi) / 2;
-      if (at(mid)) hi = mid;
-      else lo = mid;
-    }
-  // of the lowest line and the full height, the better: lower, then more level
-  const placed = [at(hi)!, at(Tmax)!].reduce((a, x) => (better(x, a) ? x : a));
+  if (Tmax < lowest - 1e-6 || fixed.some((g) => g.h > Tmax + 1e-6)) return null;
+  const placed = layout(inner, Tmax);
+  if (!placed || pieces(placed.map((p) => p.group)) !== all) return null;
   return { placed, used: new Set(placed.map((p) => p.group)), net: placed.reduce((a, p) => a + p.group.kg, 0), vol: placed.reduce((a, p) => a + p.group.side * p.group.side * p.group.h, 0) };
 }

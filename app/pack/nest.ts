@@ -131,15 +131,17 @@ export function spread(n: number, B: number, r: number, g: number): { x: number;
 /**
  * Nests stacks inside the bores of bigger ones: a stack inside a stack, one
  * gasket inside each gasket of the stack round it, on the same cardboard, so a
- * nested stack never has more gaskets than the stack round it, nor stands
- * taller.
+ * nested stack has no more gaskets than the stack round it, nor stands taller:
+ * except in the only stack of its size, whose bore takes a full stack
+ * (`maxPile`), and which then carries nothing on top.
  *
  * Stacks of one gasket size (one line or several lines of that size) are
  * filled together, alike: each bore of the size takes the same lines in the
  * same places, their pieces shared out over all of them. So stacks of a size
  * may stand on one another with nothing of another size over a nested ring.
- * The places: as many stacks of the largest line that fits as the bore has
- * room for, `pile` apart and `ring` (a small gasket: `ringSmall`) clear of the
+ * The places: as many stacks as the bore has room for, of the widest line that
+ * goes in whole (so needs no floor of its own) or, failing that, of the line
+ * that fills it most, `pile` apart and `ring` (a small gasket: `ringSmall`) clear of the
  * bore, then spread out so those gaps come out alike: one in the centre; two,
  * three or more evenly round it. Nested stacks fill their own bores the same
  * way, first; free places left go to the next smaller lines. Only gaskets over
@@ -183,22 +185,34 @@ export function nest(piles: Pile[], s: Settings): Group[] {
     const places: (Pile | null)[][] = [];
     let r = 0;
     let g = 0;
-    for (const k of kinds) {
-      if (k.left <= 0 || !k.proto.stack || !mayNest(k.proto, s) || k.proto.od > h0.od - odStep + 1e-6) continue;
-      // places sized for the largest line in the bore; a smaller line takes the free ones
-      const rk = r || k.proto.od / 2;
-      const gk = Math.max(g, nestGap(k.proto, s), s.pile);
-      const room = boreRoom(B, rk, gk);
-      if (room <= places.length) continue;
-      // one gasket inside each gasket of the stack round it, and (thicker gaskets) no taller than it
-      const per = hosts.map((h) => Math.min(h.n, Math.floor(h.h / k.pitch + 1e-9)));
-      const cap = per.reduce((a, x) => a + x, 0);
-      if (cap < 1) continue;
-      r = rk;
-      g = gk;
-      const take = Math.min(room - places.length, Math.ceil(k.left / cap));
+    for (;;) {
+      // the line the bore does most for (the first one sizes the places; a later one must go in a place that size)
+      let best: { k: Kind; rk: number; gk: number; room: number; per: number[]; cap: number; take: number; total: number; vol: number } | null = null;
+      for (const k of kinds) {
+        if (k.left <= 0 || !k.proto.stack || !mayNest(k.proto, s) || k.proto.od > h0.od - odStep + 1e-6) continue;
+        if (r && k.proto.od / 2 > r + 1e-6) continue;
+        const rk = r || k.proto.od / 2;
+        const gk = Math.max(g, nestGap(k.proto, s), s.pile);
+        const room = boreRoom(B, rk, gk);
+        if (room <= places.length) continue;
+        // one gasket inside each gasket of the stack round it, and (thicker gaskets) no taller than it; but the only
+        // stack of its size takes a full stack in its bore, as tall as a stack may be: nothing of its size will stand
+        // on it, and a short stack of big gaskets would leave its bore all but empty
+        const full = Math.floor(s.maxPile / k.pitch + 1e-9);
+        const per = hosts.map((h) => Math.max(Math.min(h.n, Math.floor(h.h / k.pitch + 1e-9)), hosts.length === 1 ? full : 0));
+        const cap = per.reduce((a, x) => a + x, 0);
+        if (cap < 1) continue;
+        const take = Math.min(room - places.length, Math.ceil(k.left / cap));
+        const total = Math.min(k.left, take * cap);
+        // a line that goes in whole frees its place on the floor: the widest such first; failing that, the most volume
+        const vol = (total === k.left ? k.proto.od ** 2 * 1e9 : 0) + total * k.pitch * k.proto.od ** 2;
+        if (!best || vol > best.vol * 1.001) best = { k, rk, gk, room, per, cap, take, total, vol };
+      }
+      if (!best) break;
+      const { k, per, cap, take, total } = best;
+      r = best.rk;
+      g = best.gk;
       // the pieces shared out over the places and the hosts, each in proportion to what it holds
-      const total = Math.min(k.left, take * cap);
       const share = total / (take * cap);
       const got = per.map((c) => Array.from({ length: take }, () => Math.floor(share * c + 1e-9)));
       let rest = total - got.reduce((a, row) => a + row.reduce((x, y) => x + y, 0), 0);
@@ -214,10 +228,10 @@ export function nest(piles: Pile[], s: Settings): Group[] {
         const row = hosts.map((_, i) => (got[i][j] > 0 ? make(k, got[i][j]) : null));
         for (const p of row) if (p) k.left -= p.n;
         places.push(row);
-        // each one's own bore first: deeper nesting before smaller lines take this bore's free places
+        // each one's own bore first: deeper nesting before other lines take this bore's free places
         fill(row.filter((p): p is Pile => !!p));
       }
-      if (places.length >= room) break;
+      if (places.length >= best.room) break;
     }
     if (!places.length) return;
     const at = spread(places.length, B, r, g);
@@ -243,12 +257,16 @@ export function nest(piles: Pile[], s: Settings): Group[] {
     for (const root of roots) {
       // the group: the root and all it holds, placed from the root's centre down
       const all: Pile[] = [];
+      let tall = false; // a stack nested taller than the one round it: nothing stands on this square
       const walk = (p: Pile, x: number, y: number, depth: number) => {
         p.x = x;
         p.y = y;
         p.depth = depth;
         all.push(p);
-        for (const c of inside.get(p) ?? []) walk(c.pile, x + c.x, y + c.y, depth + 1);
+        for (const c of inside.get(p) ?? []) {
+          if (c.pile.h > p.h + 1e-6 || c.pile.n > p.n) tall = true;
+          walk(c.pile, x + c.x, y + c.y, depth + 1);
+        }
       };
       walk(root, 0, 0, 0);
       const layers = layerHeights(all, s.sheet);
@@ -259,7 +277,7 @@ export function nest(piles: Pile[], s: Settings): Group[] {
         kg: all.reduce((a, p) => a + p.kg, 0),
         layers,
         piles: all,
-        noTop: all.some((p) => !p.stack),
+        noTop: tall || all.some((p) => !p.stack),
       });
     }
   }

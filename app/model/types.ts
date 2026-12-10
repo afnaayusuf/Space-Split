@@ -152,7 +152,7 @@ export interface Group {
   kg: number;
   layers: number[];
   piles: Pile[];
-  noTop: boolean; // carries a non-stackable gasket: nothing goes on this square
+  noTop: boolean; // carries a non-stackable gasket, or a stack nested taller than the one round it: nothing goes on this square
 }
 
 export interface PlacedGroup {
