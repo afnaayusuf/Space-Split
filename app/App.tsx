@@ -9,7 +9,7 @@ import { usePlan } from './state/usePlan';
 import { parseModel } from './three/custom';
 import { CratesView } from './ui/CratesView';
 import { pickFile } from './ui/files';
-import { lineColor, n0, plural } from './ui/format';
+import { lineColor, n0, plural, sizeColor } from './ui/format';
 import { HelpDialog } from './ui/Help';
 import { Icon, type IconName } from './ui/icons';
 import { LinesView } from './ui/LinesView';
@@ -201,9 +201,15 @@ export default function App() {
 
   // ------------------------------------------------------------ derived
   const lines = useMemo(() => new Map<string, Line>((job?.lines ?? []).map((g) => [g.id, g])), [job]);
+  // one colour to a gasket size (OD × bore): lines of the same size, whatever their material or wording, look alike;
+  // every size of the order its own colour, largest first
   const colorOf = useMemo(() => {
-    const idx = new Map((job?.lines ?? []).map((g, i) => [g.id, i]));
-    return (id: string) => lineColor(idx.get(id) ?? 0);
+    const all = job?.lines ?? [];
+    const sizeOf = (g: Line) => (g.od > 0 ? `${g.od.toFixed(1)}x${g.bore.toFixed(1)}` : `line ${g.id}`);
+    const sizes = [...new Map(all.map((g) => [sizeOf(g), g])).entries()].sort((a, b) => b[1].od - a[1].od || b[1].bore - a[1].bore).map(([k]) => k);
+    const index = new Map(sizes.map((k, i) => [k, i]));
+    const color = new Map(all.map((g) => [g.id, sizeColor(index.get(sizeOf(g))!, sizes.length)]));
+    return (id: string) => color.get(id) ?? lineColor(0);
   }, [job]);
   const crates = useMemo(() => new Map<string, Crate>((plan?.crates ?? []).map((c) => [c.id, c])), [plan]);
   const contents = useCallback(

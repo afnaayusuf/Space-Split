@@ -1,5 +1,5 @@
 import type { Crate, Group, Pile, PlacedGroup, Settings } from '../model/types';
-import { crateTare, mayStackOn, packCrates, topOf } from './crates';
+import { crateTare, mayStackOn, packCrates, ringsOf, topOf, type Ring } from './crates';
 import { MaxRects } from './maxRects';
 import { layerHeights, nestGap } from './nest';
 
@@ -35,6 +35,7 @@ interface Column {
   cy: number;
   top: number;
   bore: number;
+  rings?: Ring[];
   h: number;
   closed: boolean;
 }
@@ -96,7 +97,7 @@ function fitInto(groups: Group[], inner: { L: number; W: number; H: number }, s:
     const x = wall + spot.x;
     const y = wall + spot.y;
     placed.push({ group: g, x, y, z: 0 });
-    columns.push({ cx: x + g.side / 2, cy: y + g.side / 2, top: g.side, bore: topOf(g).bore, h: g.h, closed: g.noTop });
+    columns.push({ cx: x + g.side / 2, cy: y + g.side / 2, top: g.side, bore: topOf(g).bore, rings: ringsOf(g.piles), h: g.h, closed: g.noTop });
     return true;
   };
 
@@ -111,7 +112,7 @@ function fitInto(groups: Group[], inner: { L: number; W: number; H: number }, s:
       // on top of another square only as a straight column, nearly its size: never a smaller one on a much bigger one,
       // and a small gasket only on its own size
       if (share > 0 && !column) continue;
-      if (!mayStackOn(topOf(g), { side: c.top, bore: c.bore }, 0, s)) continue;
+      if (!mayStackOn(topOf(g), { side: c.top, bore: c.bore, rings: c.rings }, 0, s)) continue;
       const direct = column || split < 2;
       const waste = direct ? c.top - g.side : (c.top + pile) / split - pile - g.side;
       if (!best || waste < best.waste - 1e-6 || (Math.abs(waste - best.waste) < 1e-6 && c.h < best.c.h)) best = { c, waste, k: direct ? 1 : split };
@@ -131,6 +132,7 @@ function fitInto(groups: Group[], inner: { L: number; W: number; H: number }, s:
     target.h += g.h;
     target.top = g.side;
     target.bore = topOf(g).bore;
+    target.rings = ringsOf(g.piles);
     if (g.noTop) target.closed = true;
     return true;
   };
@@ -605,7 +607,7 @@ function levelLayout(
     const left = new Map(fams.map((f) => [f, [...f.count]]));
     const out: PlacedGroup[] = [];
     // surfaces squares may stand on: a free top (side, height) at x, y (corner)
-    let surfaces: { x: number; y: number; side: number; bore: number; z: number }[] = [];
+    let surfaces: { x: number; y: number; side: number; bore: number; rings: Ring[]; z: number }[] = [];
     const cell = (side: number) => {
       const spot = floor.find(side + gap, side + gap, false, 'corner');
       if (!spot) return null;
@@ -628,14 +630,14 @@ function levelLayout(
             if (T - sf.z < f.pitch - 1e-6) continue;
             // only a straight column: on a square of nearly its own size, never on a much bigger one; a small gasket
             // only on its own size
-            const column = mayStackOn({ side: f.side, bore: f.template[0].bore }, sf, share, s);
+            const column = mayStackOn({ side: f.side, bore: f.template[0].bore, rings: ringsOf(f.template) }, sf, share, s);
             if (column && (!best || sf.z > best.z)) best = sf;
           }
           if (!best) {
             // a new column, as wide as the family that starts it
             const at = cell(f.side);
             if (!at) return null;
-            best = { ...at, side: f.side, bore: f.template[0].bore, z: 0 };
+            best = { ...at, side: f.side, bore: f.template[0].bore, rings: ringsOf(f.template), z: 0 };
             surfaces.push(best);
           }
           // as many layers as fit under T, at most maxPile in one square
@@ -674,7 +676,7 @@ function levelLayout(
           out.push({ group: g, x: best.x + off, y: best.y + off, z: best.z });
           if (best.z + g.h > T + 1e-6) return null;
           // the column's top is the next surface: as wide as this square
-          const next = { x: best.x + off, y: best.y + off, side: f.side, bore: f.template[0].bore, z: best.z + g.h };
+          const next = { x: best.x + off, y: best.y + off, side: f.side, bore: f.template[0].bore, rings: ringsOf(piles), z: best.z + g.h };
           surfaces = surfaces.filter((x) => x !== best);
           surfaces.push(next);
           pos += m;

@@ -16,3 +16,21 @@ export const plural = (n: number, one: string, many = `${one}s`) => `${nf.format
 /** Line colours for the stacks: distinct, calm hues. */
 const HUES = ['#2b8bff', '#2bc79b', '#ff9f43', '#8b6cff', '#ff6b81', '#16b4d9', '#f5c400', '#5f7d95', '#9bd34a', '#e86fd1', '#3d5afe', '#00a37a'];
 export const lineColor = (index: number) => HUES[index % HUES.length];
+
+const hex = (h: number, s: number, l: number) => {
+  const a = s * Math.min(l, 1 - l);
+  const f = (n: number) => {
+    const k = (n + h / 30) % 12;
+    return Math.round(255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1))))
+      .toString(16)
+      .padStart(2, '0');
+  };
+  return `#${f(0)}${f(8)}${f(4)}`;
+};
+
+/**
+ * A colour for each of `count` gasket sizes, numbered largest first: the calm hues while they last, beyond that hues
+ * a golden angle apart (and three shades), so sizes next to each other in the order, a gasket and those nested in
+ * it, never look alike.
+ */
+export const sizeColor = (index: number, count: number) => (count <= HUES.length ? HUES[index] : hex((212 + index * 137.508) % 360, 0.72, [0.52, 0.62, 0.42][index % 3]));

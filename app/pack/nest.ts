@@ -131,22 +131,26 @@ export function spread(n: number, B: number, r: number, g: number): { x: number;
 /**
  * Nests stacks inside the bores of bigger ones: a stack inside a stack, one
  * gasket inside each gasket of the stack round it, on the same cardboard, so a
- * nested stack has as many gaskets as the stack round it at most, never more,
- * and stands no taller than it.
+ * nested stack never has more gaskets than the stack round it, nor stands
+ * taller.
  *
- * Lines go largest first. Each stack, as it is made, fills its bore with the
- * largest line that fits: as many stacks of it as the bore takes, `pile` apart
- * and `ring` (a small gasket: `ringSmall`) clear of the bore, then spread out so
- * those gaps come out alike: one in the centre, two or three or more evenly
- * round it. Each nested stack fills its own bore in turn; free places left in a
- * bore go to the next smaller lines. Only gaskets over `nestFrom` inches nest,
- * inside and round (`nestSmall`: smaller ones may go inside, never round), and
- * a nested gasket is at least `nestStep` smaller in OD.
+ * Stacks of one gasket size (one line or several lines of that size) are
+ * filled together, alike: each bore of the size takes the same lines in the
+ * same places, their pieces shared out over all of them. So stacks of a size
+ * may stand on one another with nothing of another size over a nested ring.
+ * The places: as many stacks of the largest line that fits as the bore has
+ * room for, `pile` apart and `ring` (a small gasket: `ringSmall`) clear of the
+ * bore, then spread out so those gaps come out alike: one in the centre; two,
+ * three or more evenly round it. Nested stacks fill their own bores the same
+ * way, first; free places left go to the next smaller lines. Only gaskets over
+ * `nestFrom` inches nest, inside and round (`nestSmall`: smaller ones may go
+ * inside, never round), and a nested gasket is at least `nestStep` smaller in
+ * OD.
  *
  * What is left of a line after the bigger bores are full is stacked on its own
- * (no taller than `maxPile`, evenly) and fills its own bores the same way. Every
- * stack not nested starts a group: a cardboard square as wide as its OD,
- * carrying it and everything nested in it, layer by layer.
+ * (no taller than `maxPile`, evenly). Every stack not nested starts a group: a
+ * cardboard square as wide as its OD, carrying it and everything nested in it,
+ * layer by layer.
  */
 export function nest(piles: Pile[], s: Settings): Group[] {
   // the lines, from their stacks: the pieces to place, and one stack as the pattern
@@ -156,12 +160,13 @@ export function nest(piles: Pile[], s: Settings): Group[] {
     kgEach: number;
     pitch: number;
     seq: number;
+    size: string;
   }
   const byLine = new Map<string, Kind>();
   for (const p of piles) {
     const k = byLine.get(p.line);
     if (k) k.left += p.n;
-    else byLine.set(p.line, { proto: p, left: p.n, kgEach: p.kg / Math.max(1, p.n), pitch: p.pitch ?? p.thk + s.sheet, seq: 0 });
+    else byLine.set(p.line, { proto: p, left: p.n, kgEach: p.kg / Math.max(1, p.n), pitch: p.pitch ?? p.thk + s.sheet, seq: 0, size: `${p.od.toFixed(1)}x${p.bore.toFixed(1)}` });
   }
   const kinds = [...byLine.values()].sort((a, b) => b.proto.od - a.proto.od || a.proto.bore - b.proto.bore);
   const odStep = s.nestStep ?? 0;
@@ -169,47 +174,73 @@ export function nest(piles: Pile[], s: Settings): Group[] {
   const even = (total: number, count: number) => Array.from({ length: count }, (_, i) => Math.floor(total / count) + (i < total % count ? 1 : 0));
   const inside = new Map<Pile, { pile: Pile; x: number; y: number }[]>();
 
-  const fill = (host: Pile) => {
-    if (!s.nest || !host.stack || host.rib || (s.nestMax > 0 && host.od > s.nestMax) || !bigEnough(host, s)) return;
-    const B = host.bore / 2;
-    const kids: Pile[] = [];
+  /** Fills the bores of `hosts`, stacks of one gasket size, alike. */
+  const fill = (hosts: Pile[]) => {
+    const h0 = hosts[0];
+    if (!s.nest || !hosts.length || !h0.stack || h0.rib || (s.nestMax > 0 && h0.od > s.nestMax) || !bigEnough(h0, s)) return;
+    const B = h0.bore / 2;
+    // places, in order, each a line and its stack in each host (null: none in that host)
+    const places: (Pile | null)[][] = [];
     let r = 0;
     let g = 0;
-    let room = 0;
     for (const k of kinds) {
-      if (k.left <= 0 || !k.proto.stack || !mayNest(k.proto, s) || k.proto.od > host.od - odStep + 1e-6) continue;
+      if (k.left <= 0 || !k.proto.stack || !mayNest(k.proto, s) || k.proto.od > h0.od - odStep + 1e-6) continue;
       // places sized for the largest line in the bore; a smaller line takes the free ones
       const rk = r || k.proto.od / 2;
       const gk = Math.max(g, nestGap(k.proto, s), s.pile);
-      const fits = boreRoom(B, rk, gk);
-      if (fits <= kids.length) continue;
+      const room = boreRoom(B, rk, gk);
+      if (room <= places.length) continue;
       // one gasket inside each gasket of the stack round it, and (thicker gaskets) no taller than it
-      const per = Math.min(host.n, Math.floor(host.h / k.pitch + 1e-9));
-      if (per < 1) continue;
+      const per = hosts.map((h) => Math.min(h.n, Math.floor(h.h / k.pitch + 1e-9)));
+      const cap = per.reduce((a, x) => a + x, 0);
+      if (cap < 1) continue;
       r = rk;
       g = gk;
-      room = fits;
-      const take = Math.min(room - kids.length, Math.ceil(k.left / per));
-      const made = even(Math.min(k.left, take * per), take).map((n) => make(k, n));
-      for (const p of made) k.left -= p.n;
-      kids.push(...made);
-      // each one's own bore first: deeper nesting before smaller lines take this bore's free places
-      for (const p of made) fill(p);
-      if (kids.length >= room) break;
+      const take = Math.min(room - places.length, Math.ceil(k.left / cap));
+      // the pieces shared out over the places and the hosts, each in proportion to what it holds
+      const total = Math.min(k.left, take * cap);
+      const share = total / (take * cap);
+      const got = per.map((c) => Array.from({ length: take }, () => Math.floor(share * c + 1e-9)));
+      let rest = total - got.reduce((a, row) => a + row.reduce((x, y) => x + y, 0), 0);
+      for (let j = 0; rest > 0 && j < take; j++)
+        for (const i of per.map((_, i) => i).sort((a, b) => per[b] - per[a])) {
+          if (rest <= 0) break;
+          if (got[i][j] < per[i]) {
+            got[i][j]++;
+            rest--;
+          }
+        }
+      for (let j = 0; j < take; j++) {
+        const row = hosts.map((_, i) => (got[i][j] > 0 ? make(k, got[i][j]) : null));
+        for (const p of row) if (p) k.left -= p.n;
+        places.push(row);
+        // each one's own bore first: deeper nesting before smaller lines take this bore's free places
+        fill(row.filter((p): p is Pile => !!p));
+      }
+      if (places.length >= room) break;
     }
-    if (!kids.length) return;
-    const at = spread(kids.length, B, r, g);
-    inside.set(host, kids.map((p, i) => ({ pile: p, ...at[i] })));
+    if (!places.length) return;
+    const at = spread(places.length, B, r, g);
+    hosts.forEach((h, i) => {
+      const kids = places.map((row, j) => (row[i] ? { pile: row[i]!, ...at[j] } : null)).filter((x): x is { pile: Pile; x: number; y: number } => !!x);
+      if (kids.length) inside.set(h, kids);
+    });
   };
 
   const groups: Group[] = [];
-  for (const k of kinds) {
-    if (k.left <= 0) continue;
-    const per = k.proto.stack ? Math.max(1, Math.floor(s.maxPile / k.pitch + 1e-9)) : 1;
-    for (const n of even(k.left, Math.ceil(k.left / per))) {
-      const root = make(k, n);
-      k.left -= n;
-      fill(root);
+  const done = new Set<string>();
+  for (const k0 of kinds) {
+    if (done.has(k0.size)) continue;
+    done.add(k0.size);
+    // every line of this size: their stacks are filled together
+    const roots: Pile[] = [];
+    for (const k of kinds.filter((x) => x.size === k0.size && x.left > 0)) {
+      const per = k.proto.stack ? Math.max(1, Math.floor(s.maxPile / k.pitch + 1e-9)) : 1;
+      for (const n of even(k.left, Math.ceil(k.left / per))) roots.push(make(k, n));
+      k.left = 0;
+    }
+    fill(roots.filter((p) => p.stack));
+    for (const root of roots) {
       // the group: the root and all it holds, placed from the root's centre down
       const all: Pile[] = [];
       const walk = (p: Pile, x: number, y: number, depth: number) => {

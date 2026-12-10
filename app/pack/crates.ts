@@ -1,4 +1,4 @@
-import type { Crate, Group, PlacedGroup, Settings } from '../model/types';
+import type { Crate, Group, Pile, PlacedGroup, Settings } from '../model/types';
 
 /**
  * A place a square can stand: a floor cell, or the top of a square already
@@ -11,6 +11,7 @@ interface Column {
   cy: number;
   top: number; // side of the place
   bore: number; // bore of the gasket on top (0: the floor)
+  rings?: Ring[]; // rings nested in the square on top
   h: number; // height of the place above the crate floor
   closed: boolean; // a non-stackable square is on top
 }
@@ -48,20 +49,38 @@ const upInch = (v: number) => Math.ceil(v / INCH - 1e-9) * INCH;
  * With `evenSplit`, squares of a size that need more than one crate are shared
  * out evenly — 40 gaskets in two crates of 20, not 30 and 10.
  */
-/** What a square shows to the one put on it: its gasket's OD (the square's side) and bore. */
+/** A gasket nested in a square: where it stands from the square's middle, and its size. */
+export interface Ring {
+  x: number;
+  y: number;
+  od: number;
+  bore: number;
+}
+
+/** What a square shows to the one put on it: its gasket's OD (the square's side) and bore, and the rings nested in it. */
 export interface Top {
   side: number;
   bore: number;
+  rings?: Ring[];
 }
-export const topOf = (g: Group): Top => ({ side: g.side, bore: g.piles[0]?.bore ?? 0 });
+export const ringsOf = (piles: Pile[]): Ring[] => piles.filter((p) => p.depth > 0).map((p) => ({ x: p.x, y: p.y, od: p.od, bore: p.bore }));
+export const topOf = (g: Group): Top => ({ side: g.side, bore: g.piles[0]?.bore ?? 0, rings: ringsOf(g.piles) });
+
+/** Nested rings one over the other are of one size: no smaller gasket stands over a different one inside a column. */
+function ringsAgree(upper: Ring[] = [], under: Ring[] = []): boolean {
+  for (const u of upper)
+    for (const l of under)
+      if (Math.hypot(u.x - l.x, u.y - l.y) < (u.od + l.od) / 2 - 0.5 && (Math.abs(u.od - l.od) > 0.5 || Math.abs(u.bore - l.bore) > 0.5)) return false;
+  return true;
+}
 
 /**
- * May square `upper` stand straight on square `under`? Gaskets of the same size (OD and bore) always; gaskets of
- * different sizes never, unless `mixSizes` allows it: then only no wider, at least `share` of its side, and both at
- * least `mixFrom` inches across.
+ * May square `upper` stand straight on square `under`? Gaskets of the same size (OD and bore), if the rings nested
+ * in them that would stand one over the other are of one size too; gaskets of different sizes never, unless
+ * `mixSizes` allows it: then only no wider, at least `share` of its side, and both at least `mixFrom` inches across.
  */
 export function mayStackOn(upper: Top, under: Top, share: number, s: Pick<Settings, 'mixSizes' | 'mixFrom'>): boolean {
-  if (Math.abs(upper.side - under.side) <= 0.5 && Math.abs(upper.bore - under.bore) <= 0.5) return true;
+  if (Math.abs(upper.side - under.side) <= 0.5 && Math.abs(upper.bore - under.bore) <= 0.5) return !!s.mixSizes || ringsAgree(upper.rings, under.rings);
   if (!s.mixSizes) return false;
   if (upper.side > under.side + 1e-6) return false;
   if (share > 0 && upper.side < share * under.side - 1e-6) return false;
@@ -180,7 +199,7 @@ export function packCrates(groups: Group[], s: Settings, deckW: number, most = I
         vol += g.side * g.side * g.h;
       }
       const top = stacks[n][stacks[n].length - 1];
-      columns.push({ cell: n, cx, cy, top: top.side, bore: topOf(top).bore, h: z, closed: top.noTop });
+      columns.push({ cell: n, cx, cy, top: top.side, bore: topOf(top).bore, rings: ringsOf(top.piles), h: z, closed: top.noTop });
     }
     // a square crate's empty cells are floor for the smaller squares
     if (s.square)
@@ -204,7 +223,7 @@ export function packCrates(groups: Group[], s: Settings, deckW: number, most = I
         // an empty floor cell may be shared out side by side
         if ((s.stackShare ?? 0) > 0 && g.side < s.stackShare! * c.top - 1e-6 && (split < 2 || c.h > 1e-6)) continue;
         // on another gasket only of its own size
-        if (c.h > 1e-6 && !mayStackOn(topOf(g), { side: c.top, bore: c.bore }, 0, s)) continue;
+        if (c.h > 1e-6 && !mayStackOn(topOf(g), { side: c.top, bore: c.bore, rings: c.rings }, 0, s)) continue;
         const direct = c.top <= g.side / 0.8 || split < 2;
         const waste = direct ? c.top - g.side : (c.top + pile) / split - pile - g.side;
         if (!best || waste < best.waste - 1e-6 || (Math.abs(waste - best.waste) < 1e-6 && c.h < best.c.h)) best = { c, waste, k: direct ? 1 : split };
@@ -226,6 +245,7 @@ export function packCrates(groups: Group[], s: Settings, deckW: number, most = I
       target.h += g.h;
       target.top = g.side;
       target.bore = topOf(g).bore;
+      target.rings = ringsOf(g.piles);
       if (g.noTop) target.closed = true;
       used.add(g);
       net += g.kg;

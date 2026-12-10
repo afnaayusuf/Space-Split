@@ -186,6 +186,11 @@ function check(plan: Plan, lines: Line[], s: Settings) {
       const same = Math.abs(pg.group.side - under!.group.side) <= 0.5 && Math.abs(pg.group.piles[0].bore - under!.group.piles[0].bore) <= 0.5;
       if (!s.mixSizes) {
         expect(same, what).toBe(true);
+        // and no nested ring stands over a nested ring of another size
+        for (const u of pg.group.piles.filter((q) => q.depth > 0))
+          for (const l of under!.group.piles.filter((q) => q.depth > 0))
+            if (Math.hypot(u.x - l.x, u.y - l.y) < (u.od + l.od) / 2 - E)
+              expect(Math.abs(u.od - l.od) <= 0.5 && Math.abs(u.bore - l.bore) <= 0.5, `${what}: a nested ${Math.round(u.od)} mm ring over a ${Math.round(l.od)} mm one`).toBe(true);
         continue;
       }
       if (same) continue;
@@ -333,6 +338,28 @@ describe('planner', () => {
     expect(on.crates[0].name).toBe('Custom 45 × 45 × 3 in');
     expect(on.crates[0].standard).toBe(false);
     expect(on.crates[0].inner.H).toBeGreaterThanOrEqual(Math.max(...on.crates[0].groups.map((g) => g.z + g.group.h)) + (s.sizeTop ?? 0) - E);
+  });
+
+  it('fills stacks of one size alike: no nested ring stands over one of another size', () => {
+    // two lines of one 972 x 756 size (4 and 3 pieces) and two lines that nest in it (654 and 492): every 972 stack
+    // takes the same nested sizes in the same places, so they may stand on one another; a 492 never over a 654
+    const L = (id: string, od: number, bore: number, qty: number, size: number) => ({ ...line(id, od, bore, 4.5, qty, od / 300), family: 'SPW' as const, size });
+    const lines = [L('a', 972, 756, 4, 30), L('b', 972, 756, 3, 30), L('mid', 654, 500, 2, 20), L('small', 492, 343, 3, 16)];
+    for (const s of [DEFAULTS, { ...DEFAULTS, useSizes: false }]) {
+      const plan = makePlan(lines, s);
+      check(plan, lines, s);
+      const hosts = plan.groups.filter((g) => g.side > 900);
+      const places = (g: (typeof hosts)[number]) => g.piles.filter((p) => p.depth === 1).map((p) => `${Math.round(p.x)},${Math.round(p.y)}`);
+      // the same place in every stack of the size, whichever line it is
+      const where = new Map<string, string>();
+      for (const g of hosts)
+        for (const p of g.piles.filter((q) => q.depth === 1)) {
+          const at = `${Math.round(p.x)},${Math.round(p.y)}`;
+          expect(where.get(at) ?? p.line, `${at} in ${g.piles[0].line}`).toBe(p.line);
+          where.set(at, p.line);
+        }
+      expect(hosts.every((g) => places(g).length <= 1)).toBe(true);
+    }
   });
 
   it('shares crates of one size out evenly, and uses few sizes', () => {

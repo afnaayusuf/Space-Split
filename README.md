@@ -138,7 +138,9 @@ What the history taught (each one a setting, explained in Help):
   (standard boxes and crates made to measure alike), and 50 mm round a nested gasket and between
   stacks in one bore;
 - gaskets of **different sizes never stand on each other** (Settings can allow it): a stack goes on
-  the floor, on a stack of its own size (same OD and bore), or inside a bigger one. A crate of many
+  the floor, on a stack of its own size (same OD and bore, with the same sizes nested in it where
+  they would stand one over the other: stacks of a size are nested alike, whatever line they are),
+  or inside a bigger one. A crate of many
   sizes with few pieces each therefore needs more floor; **Lower lid when the stacks are low** (off)
   keeps a standard box's floor at the lowest height on the list over its stacks, and **Most crates
   high** lets low crates stack higher on the vehicle;
@@ -169,7 +171,7 @@ when none can, so every column reaches T but the last. The lowest T that fits th
 in the smallest box that takes a level layout; crates of one size keep one size, and a crate moves to a
 smaller box only of a size the order already uses. A crate that still has a column sticking up moves to the
 smallest box, up to twice its volume, where it lies level. `npm run levels` measures it (crates with a column
-more than 25 % and 15 mm above the rest: 1 of 132 on the history, 1 of 3 108 on 1 000 random PRNs). In the Crates view,
+more than 25 % and 15 mm above the rest: 1 of 132 on the history, 1 of 3 108 on 1 000 random PRNs). Gaskets are coloured by size (OD × bore): lines of one size look alike. In the Crates view,
 tapping a stack (or its row in the packing order) opens up its column, the stack and every stack above or
 below it: each rises above the one it stood on, one level per gasket size, each size labelled, while the
 rest of the crate stays as packed. `npm run compaction`
