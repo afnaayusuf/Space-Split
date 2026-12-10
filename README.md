@@ -26,8 +26,7 @@ The 3D view shows the vehicle and its load, with views from the side, top and
 rear, an X-ray of the crate contents, the centre of gravity against its target,
 the load on each axle against its limit, and the loading order played crate by
 crate. Picking a crate on the truck turns it see-through and lifts its stacks out
-to hang above it, each tagged with its packing order and piece count (tags are
-left off crates of more than 40 squares). Each crate also opens on its own with
+to hang above it. Each crate also opens on its own with
 every layer drawn, and can be pulled apart the same way. The Report prints the
 loading list and every crate's contents, and downloads them to Excel.
 
@@ -157,8 +156,9 @@ when none can, so every column reaches T but the last. The lowest T that fits th
 in the smallest box that takes a level layout; crates of one size keep one size, and a crate moves to a
 smaller box only of a size the order already uses. `npm run levels` measures it (crates with a column more
 than 25 % above the rest: 15.4 % -> 3.3 % on the history). In the Crates view,
-tapping a stack (or its row in the packing order) shows it on its own, one level per gasket size, each
-labelled. `npm run compaction`
+tapping a stack (or its row in the packing order) opens up its column, the stack and every stack above or
+below it: each rises above the one it stood on, one level per gasket size, each size labelled, while the
+rest of the crate stays as packed. `npm run compaction`
 measures every tier on the history against the previous engine and against the packing
 lists' own boxes on the same trailer.
 

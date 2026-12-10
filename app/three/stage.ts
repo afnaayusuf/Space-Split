@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import type { Crate, Load, Settings } from '../model/types';
 import { Contents, LoadXray, ShapeCache, type SquareProxy } from './contents';
+import { columnOf } from '../pack/column';
 import { dressTruck } from './custom';
 import { buildCrate, buildOpenCrate, buildVehicle, contactShadow, CRATE_COLORS, DARK, LIGHT, M, placeAt, sizeTag, squareTag, type CrateMesh, type Palette } from './models';
 
@@ -320,8 +321,9 @@ export class Stage {
   }
 
   /**
-   * Shows one square of the open crate on its own: the other squares and its cardboard go, and its stacks are lifted
-   * apart into a tower, the widest at the bottom, each size with a label; null puts the crate back.
+   * Opens up the column a square of the open crate stands in (the square and every square above or below it):
+   * each of its squares rises above the one below, its cardboard set aside and its gaskets one level per size,
+   * the widest at the bottom, each size labelled. The rest of the crate stays as packed. Null closes it again.
    */
   focusSquare(i: number | null, colorOf: (line: string) => string) {
     if (!this.open || !this.openGroup) return;
@@ -331,7 +333,6 @@ export class Stage {
       t.material.dispose();
     }
     this.focusTags = [];
-    this.focused = i;
     const c = this.open.crate;
     if (i === null || !c.groups[i]) {
       this.focused = null;
@@ -342,50 +343,79 @@ export class Stage {
       this.invalidate();
       return;
     }
-    const sq = this.open.squares[i];
-    sq.position.copy(sq.userData.home);
-    const g = c.groups[i].group;
+    this.focused = i;
+    for (const sq of this.open.squares) sq.position.copy(sq.userData.home);
     const sheet = this.settings?.sheet ?? 1;
-    // where each layer's gaskets sit in the square (as contents.ts draws them)
-    const tops: number[] = [];
-    let y = 0;
-    for (const l of g.layers) {
-      tops.push(y + sheet);
-      y += l;
+    const col = columnOf(c, i);
+    const lifts = new Map<number, number[]>();
+    // each square's own tower: its sizes one above another, and how tall that makes it (m)
+    const towers = new Map<number, { levels: { od: number; bore: number; piles: number[]; from: number; height: number }[]; height: number; bottom: number }>();
+    for (const j of col) {
+      const g = c.groups[j].group;
+      const tops: number[] = [];
+      let y = 0;
+      for (const l of g.layers) {
+        tops.push(y + sheet);
+        y += l;
+      }
+      const bySize = new Map<string, { od: number; bore: number; piles: number[] }>();
+      g.piles.forEach((q, k) => {
+        const key = `${Math.round(q.od)}x${Math.round(q.bore)}`;
+        const l = bySize.get(key) ?? { od: q.od, bore: q.bore, piles: [] };
+        l.piles.push(k);
+        bySize.set(key, l);
+      });
+      const gapLevel = Math.max(0.04, M(g.side) * 0.06);
+      let at = 0;
+      const levels = [...bySize.values()]
+        .sort((a, b) => b.od - a.od)
+        .map((l) => {
+          const height = Math.max(...l.piles.map((k) => M(tops[g.piles[k].n - 1] + g.piles[k].thk - tops[0])));
+          const level = { ...l, from: at, height };
+          at += height + gapLevel;
+          return level;
+        });
+      towers.set(j, { levels, height: Math.max(M(g.h), at - gapLevel), bottom: M(tops[0]) });
     }
-    // one level per size of gasket, the widest at the bottom; stacks of one size stand side by side on their level
-    const levels = new Map<string, { od: number; bore: number; piles: number[] }>();
-    g.piles.forEach((q, k) => {
-      const key = `${Math.round(q.od)}x${Math.round(q.bore)}`;
-      const l = levels.get(key) ?? { od: q.od, bore: q.bore, piles: [] };
-      l.piles.push(k);
-      levels.set(key, l);
-    });
-    const lifts = new Array<number>(g.piles.length).fill(0);
-    const bottom = M(tops[0]);
-    const ks = Math.min(0.8, Math.max(0.22, M(g.side) * 0.55)); // labels in step with the stack
-    let at = 0; // m above where the square's first stack starts
-    for (const l of [...levels.values()].sort((a, b) => b.od - a.od)) {
-      const piles = l.piles.map((k) => g.piles[k]);
-      const height = Math.max(...piles.map((q) => M(tops[q.n - 1] + q.thk - tops[0])));
-      for (const k of l.piles) lifts[k] = at - bottom;
-      const pcs = piles.reduce((a, q) => a + q.n, 0);
-      const tag = sizeTag(`${Math.round(l.od)} × ${Math.round(l.bore)} mm`, `${pcs} pcs${piles.length > 1 ? ` · ${piles.length} stacks` : ''}`, colorOf(piles[0].line));
-      tag.scale.set(ks, ks / 4, 1);
-      // beside the outermost stack of the level
-      const edge = Math.max(...piles.map((q) => M(q.x) + M(q.od / 2)));
-      tag.position.set(sq.position.x + edge + 0.06, sq.position.y + at + height / 2, sq.position.z);
-      this.openGroup.add(tag);
-      this.focusTags.push(tag);
-      at += height + Math.max(0.06, M(g.side) * 0.08);
+    // bottom up: each square starts just above the opened squares it stands on (m, above the crate floor)
+    const base = new Map<number, number>();
+    const gapSquare = 0.08;
+    const g = c.groups;
+    const overlap = (a: number, b: number) => g[a].x < g[b].x + g[b].group.side - 1 && g[b].x < g[a].x + g[a].group.side - 1 && g[a].y < g[b].y + g[b].group.side - 1 && g[b].y < g[a].y + g[a].group.side - 1;
+    for (const j of col) {
+      const below = col.filter((k) => base.has(k) && g[k].z < g[j].z - 1e-6 && overlap(j, k));
+      base.set(j, below.length ? Math.max(...below.map((k) => base.get(k)! + towers.get(k)!.height + gapSquare)) : M(g[j].z));
     }
-    // the squares' own tags would only clutter it
+    const ks = (side: number) => Math.min(0.8, Math.max(0.13, M(side) * 0.55)); // labels in step with the stack, small beside small stacks
+    let top = 0;
+    for (const j of col) {
+      const sq = this.open.squares[j];
+      const gj = c.groups[j].group;
+      const t = towers.get(j)!;
+      const bottom = t.bottom;
+      const rise = base.get(j)! - M(c.groups[j].z); // how far the opened square rises from where it was packed
+      const lift = new Array<number>(gj.piles.length).fill(0);
+      for (const l of t.levels) {
+        for (const k of l.piles) lift[k] = rise + l.from - bottom;
+        const pcs = l.piles.reduce((a, k) => a + gj.piles[k].n, 0);
+        const tag = sizeTag(`${Math.round(l.od)} × ${Math.round(l.bore)} mm`, `${pcs} pcs${l.piles.length > 1 ? ` · ${l.piles.length} stacks` : ''}`, colorOf(gj.piles[l.piles[0]].line));
+        const k = ks(gj.side);
+        tag.scale.set(k, k / 4, 1);
+        const edge = Math.max(...l.piles.map((p) => M(gj.piles[p].x) + M(gj.piles[p].od / 2)));
+        tag.position.set(sq.position.x + edge + 0.06, sq.position.y + rise + l.from + l.height / 2, sq.position.z);
+        this.openGroup.add(tag);
+        this.focusTags.push(tag);
+      }
+      lifts.set(j, lift);
+      top = Math.max(top, base.get(j)! + t.height);
+    }
     for (const t of this.tags) t.visible = false;
-    this.open.setFocus(i, lifts);
+    this.open.setFocus(lifts);
+    // the camera: the whole crate, and the opened column above it
     const H = M(c.outer.H);
-    const side = M(g.side);
-    this.size.set(side * 2.4, at + 0.4, side * 2.4);
-    this.centre.set(sq.position.x + side * 0.35, sq.position.y + H / 2 + at / 2, sq.position.z);
+    const first = this.open.squares[col[0]].position;
+    this.size.set(M(c.outer.L) * 1.6, Math.max(H, top) * 1.25 + 0.3, M(c.outer.W) * 1.6);
+    this.centre.set(first.x * 0.4, Math.max(H, top) * 0.5, first.z * 0.4);
     this.setView(this.view);
     this.invalidate();
   }
@@ -524,21 +554,12 @@ export class Stage {
     }
   }
 
-  /** The picked crate's squares rise out of it, each with its order tag, and hang in the air above in their layout, a little spread. */
+  /** The picked crate's squares rise out of it and hang in the air above in their layout, a little spread (no tags: they hid the stacks). */
   private liftOut(it: Shown) {
     if (!this.settings || it.out) return;
     if (!it.full) {
       const full = new Contents(it.crate, this.settings, this.colorOf, this.palette, this.shapes);
       if (it.turned) full.rotation.y = Math.PI / 2;
-      if (full.squares.length <= TAGGED)
-        for (const sq of full.squares) {
-          const tag = squareTag(sq.userData.index + 1, sq.userData.pieces, this.palette.accent);
-          tag.scale.set(0.42, 0.21, 1);
-          tag.position.copy(sq.position).y += M(sq.userData.h) + 0.1;
-          tag.visible = false;
-          sq.userData.tag = tag;
-          full.add(tag);
-        }
       it.mesh.group.add(full);
       it.full = full;
     }
@@ -552,11 +573,6 @@ export class Stage {
       const home = sq.userData.home;
       const to = new THREE.Vector3(home.x * 1.2, home.y + H + 0.1 + sq.userData.tier * 0.3, home.z * 1.2);
       this.tween(sq, to, 700);
-      const tag = sq.userData.tag;
-      if (tag) {
-        tag.visible = true;
-        this.tween(tag, to.clone().setY(to.y + M(sq.userData.h) + 0.1), 700);
-      }
     }
   }
 
@@ -566,7 +582,6 @@ export class Stage {
     if (!full || !it.out) return;
     it.out = false;
     full.squares.forEach((sq: SquareProxy, i) => {
-      if (sq.userData.tag) sq.userData.tag.visible = false;
       this.tween(sq, sq.userData.home.clone(), 550, i === full.squares.length - 1 ? () => {
         if (it.out) return;
         full.visible = false;

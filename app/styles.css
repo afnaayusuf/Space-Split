@@ -1746,3 +1746,12 @@ input[type='checkbox'] {
 .order-row.is-tap.is-on {
   background: var(--accent-soft);
 }
+
+.column-stack + .column-stack {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+.column-stack-head {
+  margin: 0 0 4px;
+}

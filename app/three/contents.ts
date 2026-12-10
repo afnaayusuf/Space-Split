@@ -150,8 +150,8 @@ export class Contents extends THREE.Group {
   readonly detail: 'layers' | 'stacks';
   readonly crate: Crate;
   private meshes: { mesh: THREE.InstancedMesh; base: Float32Array; owner: Uint32Array; part: Int32Array }[];
-  /** One square shown on its own: the others and its cardboard hidden, each of its stacks lifted by `lifts[k]` (m). */
-  private focus: { square: number; lifts: number[] } | null = null;
+  /** Squares opened up: their cardboard hidden and each of their stacks lifted by `lifts[k]` (m); the rest as packed. */
+  private focus: Map<number, number[]> | null = null;
 
   constructor(c: Crate, s: Settings, colorOf: (line: string) => string, p: Palette, shapes: ShapeCache) {
     super();
@@ -165,9 +165,9 @@ export class Contents extends THREE.Group {
     this.sync();
   }
 
-  /** Shows one square on its own, its stacks lifted apart by `lifts` (m, one per stack); null shows them all again. */
-  setFocus(square: number | null, lifts: number[] = []) {
-    this.focus = square === null ? null : { square, lifts };
+  /** Opens up some squares: for each, the lift of each of its stacks (m); the other squares stay as packed. Null closes them. */
+  setFocus(open: Map<number, number[]> | null) {
+    this.focus = open && open.size ? open : null;
     this.sync();
   }
 
@@ -189,14 +189,15 @@ export class Contents extends THREE.Group {
       out.set(base);
       for (let i = 0; i < owner.length; i++) {
         const o = i * 16;
-        // another square, or the focused square's cardboard: collapsed to nothing
-        if (f && (owner[i] !== f.square || part[i] < 0)) {
+        const lifts = f?.get(owner[i]);
+        // an opened square's cardboard: collapsed to nothing, so its nested rings show
+        if (lifts && part[i] < 0) {
           out.fill(0, o, o + 16);
           continue;
         }
         const sq = this.squares[owner[i]].position;
         out[o + 12] += sq.x;
-        out[o + 13] += sq.y + (f ? f.lifts[part[i]] ?? 0 : 0);
+        out[o + 13] += sq.y + (lifts ? lifts[part[i]] ?? 0 : 0);
         out[o + 14] += sq.z;
       }
       mesh.instanceMatrix.needsUpdate = true;
