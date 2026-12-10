@@ -137,8 +137,11 @@ What the history taught (each one a setting, explained in Help):
 - the works' spacing rules: **10 mm between stacks** side by side, **50 mm to the crate walls**
   (standard boxes and crates made to measure alike), and 50 mm round a nested gasket and between
   stacks in one bore;
-- gaskets of **different sizes never stand on each other under 7″ across**: a small stack goes on
-  the floor, on a stack of its own size, or inside a bigger one;
+- gaskets of **different sizes never stand on each other** (Settings can allow it): a stack goes on
+  the floor, on a stack of its own size (same OD and bore), or inside a bigger one. A crate of many
+  sizes with few pieces each therefore needs more floor; **Lower lid when the stacks are low** (off)
+  keeps a standard box's floor at the lowest height on the list over its stacks, and **Most crates
+  high** lets low crates stack higher on the vehicle;
 - nothing nests in a bore over 1000 mm OD, nor in a gasket **WITH RIB** (pass-partition
   ribs across the bore);
 - the 300 kg box limit is the works' written rule; the history did not need a limit.

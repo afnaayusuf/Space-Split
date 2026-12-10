@@ -10,6 +10,7 @@ interface Column {
   cx: number;
   cy: number;
   top: number; // side of the place
+  bore: number; // bore of the gasket on top (0: the floor)
   h: number; // height of the place above the crate floor
   closed: boolean; // a non-stackable square is on top
 }
@@ -47,24 +48,34 @@ const upInch = (v: number) => Math.ceil(v / INCH - 1e-9) * INCH;
  * With `evenSplit`, squares of a size that need more than one crate are shared
  * out evenly — 40 gaskets in two crates of 20, not 30 and 10.
  */
+/** What a square shows to the one put on it: its gasket's OD (the square's side) and bore. */
+export interface Top {
+  side: number;
+  bore: number;
+}
+export const topOf = (g: Group): Top => ({ side: g.side, bore: g.piles[0]?.bore ?? 0 });
+
 /**
- * May a square `upper` mm wide stand straight on one `under` mm wide? Only no wider than it and at least `share` of
- * its side (a column, not a small one on a big one), and gaskets of different sizes only when both are at least
- * `mixMm` across: smaller ones stack on their own size alone, or stand on the floor.
+ * May square `upper` stand straight on square `under`? Gaskets of the same size (OD and bore) always; gaskets of
+ * different sizes never, unless `mixSizes` allows it: then only no wider, at least `share` of its side, and both at
+ * least `mixFrom` inches across.
  */
-export function mayStackOn(upper: number, under: number, share: number, mixMm: number): boolean {
-  if (upper > under + 1e-6) return false;
-  if (share > 0 && upper < share * under - 1e-6) return false;
-  return !(mixMm > 0 && Math.abs(upper - under) > 0.5 && Math.min(upper, under) < mixMm - 1e-6);
+export function mayStackOn(upper: Top, under: Top, share: number, s: Pick<Settings, 'mixSizes' | 'mixFrom'>): boolean {
+  if (Math.abs(upper.side - under.side) <= 0.5 && Math.abs(upper.bore - under.bore) <= 0.5) return true;
+  if (!s.mixSizes) return false;
+  if (upper.side > under.side + 1e-6) return false;
+  if (share > 0 && upper.side < share * under.side - 1e-6) return false;
+  const mix = (s.mixFrom ?? 0) * 25.4;
+  return !(mix > 0 && Math.min(upper.side, under.side) < mix - 1e-6);
 }
 
-export function packCrates(groups: Group[], s: Settings, deckW: number): Crate[] {
+export function packCrates(groups: Group[], s: Settings, deckW: number, most = Infinity): Crate[] {
   const { pile } = s;
   const hCap = Math.max(0, s.crateMaxH - s.top);
   let left = [...groups].sort((a, b) => b.side - a.side || b.h - a.h);
   const crates: Crate[] = [];
 
-  while (left.length) {
+  while (left.length && crates.length < most) {
     const lead = left[0];
     const side = lead.side;
     const cell = side + pile;
@@ -92,7 +103,7 @@ export function packCrates(groups: Group[], s: Settings, deckW: number): Crate[]
       const hs: number[] = [];
       for (const g of list) {
         let at = -1;
-        if (s.stackSame) at = hs.findIndex((h, n) => h + g.h <= hc + 1e-6 && !st[n][st[n].length - 1].noTop && mayStackOn(g.side, st[n][st[n].length - 1].side, 0, (s.mixFrom ?? 0) * 25.4));
+        if (s.stackSame) at = hs.findIndex((h, n) => h + g.h <= hc + 1e-6 && !st[n][st[n].length - 1].noTop && mayStackOn(topOf(g), topOf(st[n][st[n].length - 1]), 0, s));
         if (at < 0) {
           st.push([g]);
           hs.push(g.h);
@@ -169,14 +180,14 @@ export function packCrates(groups: Group[], s: Settings, deckW: number): Crate[]
         vol += g.side * g.side * g.h;
       }
       const top = stacks[n][stacks[n].length - 1];
-      columns.push({ cell: n, cx, cy, top: top.side, h: z, closed: top.noTop });
+      columns.push({ cell: n, cx, cy, top: top.side, bore: topOf(top).bore, h: z, closed: top.noTop });
     }
     // a square crate's empty cells are floor for the smaller squares
     if (s.square)
       for (let n = cells; n < a * a; n++) {
         const i = n % a;
         const j = Math.floor(n / a);
-        columns.push({ cell: n, cx: wall + j * cell + side / 2, cy: wall + i * cell + side / 2, top: side, h: 0, closed: false });
+        columns.push({ cell: n, cx: wall + j * cell + side / 2, cy: wall + i * cell + side / 2, top: side, bore: 0, h: 0, closed: false });
       }
 
     // smaller squares on top: the place it fills best, splitting a much bigger top into a grid of places
@@ -192,8 +203,8 @@ export function packCrates(groups: Group[], s: Settings, deckW: number): Crate[]
         // on another square only as a straight column (nearly its size), never a smaller one on a much bigger one;
         // an empty floor cell may be shared out side by side
         if ((s.stackShare ?? 0) > 0 && g.side < s.stackShare! * c.top - 1e-6 && (split < 2 || c.h > 1e-6)) continue;
-        // a small gasket stacks only on its own size
-        if (c.h > 1e-6 && !mayStackOn(g.side, c.top, 0, (s.mixFrom ?? 0) * 25.4)) continue;
+        // on another gasket only of its own size
+        if (c.h > 1e-6 && !mayStackOn(topOf(g), { side: c.top, bore: c.bore }, 0, s)) continue;
         const direct = c.top <= g.side / 0.8 || split < 2;
         const waste = direct ? c.top - g.side : (c.top + pile) / split - pile - g.side;
         if (!best || waste < best.waste - 1e-6 || (Math.abs(waste - best.waste) < 1e-6 && c.h < best.c.h)) best = { c, waste, k: direct ? 1 : split };
@@ -207,13 +218,14 @@ export function packCrates(groups: Group[], s: Settings, deckW: number): Crate[]
         const subs: Column[] = [];
         for (let u = 0; u < best.k; u++)
           for (let v = 0; v < best.k; v++)
-            subs.push({ cell: c.cell, cx: c.cx - c.top / 2 + u * (slot + pile) + slot / 2, cy: c.cy - c.top / 2 + v * (slot + pile) + slot / 2, top: slot, h: c.h, closed: false });
+            subs.push({ cell: c.cell, cx: c.cx - c.top / 2 + u * (slot + pile) + slot / 2, cy: c.cy - c.top / 2 + v * (slot + pile) + slot / 2, top: slot, bore: c.bore, h: c.h, closed: false });
         columns = columns.filter((x) => x !== c).concat(subs);
         target = subs[0];
       }
       placed.push({ group: g, x: target.cx - g.side / 2, y: target.cy - g.side / 2, z: target.h, cell: target.cell });
       target.h += g.h;
       target.top = g.side;
+      target.bore = topOf(g).bore;
       if (g.noTop) target.closed = true;
       used.add(g);
       net += g.kg;

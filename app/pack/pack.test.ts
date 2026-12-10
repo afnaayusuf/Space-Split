@@ -16,7 +16,7 @@ const CLASSIC: Settings = {
   ...{ ring: 10, pile: 20, wall: 30, top: 40, sheet: 3, sheetEvery: 1, bow: 0, maxPile: 300, nestMax: 0 },
   ...{ crateMaxSide: 2300, crateMaxH: 1000, crateMaxKg: 2000, board: 22, skid: 100, lightKg: 0, skidKg: 0 },
   ...{ square: false, stackSame: false, fill: 0, aspect: 0, onTop: 0, inch: false, card: 3, wallPct: 0, evenSplit: false, useSizes: false },
-  ...{ nestFrom: 0, maxDensity: 0, cogShift: true, stackShare: 0, mixFrom: 0 },
+  ...{ nestFrom: 0, maxDensity: 0, cogShift: true, stackShare: 0, mixSizes: true, mixFrom: 0 },
 };
 
 function line(id: string, od: number, bore: number, thk: number, qty: number, kg = 1): Line {
@@ -56,10 +56,13 @@ function check(plan: Plan, lines: Line[], s: Settings) {
     const t = c.inner;
     // a standard box is packed with its own clearances; a crate made to measure (or a custom one) with the crate's
     const std = c.standard === true;
-    const wall = std ? (s.sizeGap ?? s.wall) : s.wall;
-    const pile = std ? (s.sizeGap ?? s.pile) : s.pile;
-    const top = std ? (s.sizeTop ?? s.top) : s.top;
-    if (!std) expect(c.outer.L).toBeCloseTo(t.L + 2 * (c.board ?? s.board), 3);
+    // with lower lids, a standard box's floor at a lower height: built as the box is
+    const lowLid = !std && !!s.lowLids && c.name.startsWith('Custom') && Math.abs(c.outer.L - t.L - 2 * (s.sizeWall ?? 12)) < E && s.crateSizes!.some((b) => Math.abs(b.L * 25.4 - c.outer.L) < E && Math.abs(b.W * 25.4 - c.outer.W) < E);
+    const box = std || lowLid;
+    const wall = box ? (s.sizeGap ?? s.wall) : s.wall;
+    const pile = box ? (s.sizeGap ?? s.pile) : s.pile;
+    const top = box ? (s.sizeTop ?? s.top) : s.top;
+    if (!box) expect(c.outer.L).toBeCloseTo(t.L + 2 * (c.board ?? s.board), 3);
     if (std) expect(s.crateSizes!.some((b) => Math.abs(b.L * 25.4 - c.outer.L) < E && Math.abs(b.W * 25.4 - c.outer.W) < E && Math.abs(b.H * 25.4 - c.outer.H) < E), `crate ${c.no} is a standard size`).toBe(true);
     for (const pg of c.groups) {
       expect(pg.x).toBeGreaterThanOrEqual(wall - E);
@@ -173,24 +176,22 @@ function check(plan: Plan, lines: Line[], s: Settings) {
       expect(p.h, `${p.id} in ${host!.id}`).toBeLessThanOrEqual(host!.h + E);
     }
 
-  // nothing small on anything big: a square above the floor stands straight on one at least as wide, and is at least
-  // `stackShare` of its side (stacked), never a smaller one on a much bigger one, alone or side by side
-  if (s.stackShare)
-    for (const c of plan.crates) {
-      for (const pg of c.groups.filter((q) => q.z > E)) {
-        const under = c.groups.find((q) => Math.abs(q.z + q.group.h - pg.z) < E && q.x <= pg.x + E && q.y <= pg.y + E && q.x + q.group.side >= pg.x + pg.group.side - E && q.y + q.group.side >= pg.y + pg.group.side - E);
-        expect(under, `crate ${c.no}: a square standing on nothing`).toBeTruthy();
-        expect(pg.group.side, `crate ${c.no}: a ${Math.round(pg.group.side)} mm square on a ${Math.round(under!.group.side)} mm one`).toBeGreaterThanOrEqual(s.stackShare * under!.group.side - E);
+  // a square above the floor stands straight on one: of the same size (OD and bore), or with `mixSizes` one at least as
+  // wide, at least `stackShare` of its side, both over `mixFrom` inches
+  for (const c of plan.crates)
+    for (const pg of c.groups.filter((q) => q.z > E)) {
+      const under = c.groups.find((q) => Math.abs(q.z + q.group.h - pg.z) < E && q.x <= pg.x + E && q.y <= pg.y + E && q.x + q.group.side >= pg.x + pg.group.side - E && q.y + q.group.side >= pg.y + pg.group.side - E);
+      expect(under, `crate ${c.no}: a square standing on nothing`).toBeTruthy();
+      const what = `crate ${c.no}: a ${Math.round(pg.group.side)} × ${Math.round(pg.group.piles[0].bore)} mm square on a ${Math.round(under!.group.side)} × ${Math.round(under!.group.piles[0].bore)} mm one`;
+      const same = Math.abs(pg.group.side - under!.group.side) <= 0.5 && Math.abs(pg.group.piles[0].bore - under!.group.piles[0].bore) <= 0.5;
+      if (!s.mixSizes) {
+        expect(same, what).toBe(true);
+        continue;
       }
+      if (same) continue;
+      if (s.stackShare) expect(pg.group.side, what).toBeGreaterThanOrEqual(s.stackShare * under!.group.side - E);
+      if (s.mixFrom) expect(Math.min(under!.group.side, pg.group.side), what).toBeGreaterThanOrEqual(s.mixFrom * 25.4 - E);
     }
-  // gaskets of different sizes stand on each other only when both are at least `mixFrom` inches across
-  if (s.mixFrom)
-    for (const c of plan.crates)
-      for (const pg of c.groups.filter((q) => q.z > E)) {
-        const under = c.groups.find((q) => Math.abs(q.z + q.group.h - pg.z) < E && q.x <= pg.x + E && q.y <= pg.y + E && q.x + q.group.side >= pg.x + pg.group.side - E && q.y + q.group.side >= pg.y + pg.group.side - E);
-        if (!under || Math.abs(under.group.side - pg.group.side) <= 0.5) continue;
-        expect(Math.min(under.group.side, pg.group.side), `crate ${c.no}: ${Math.round(pg.group.side)} mm on ${Math.round(under.group.side)} mm, under ${s.mixFrom}"`).toBeGreaterThanOrEqual(s.mixFrom * 25.4 - E);
-      }
 }
 
 describe('planner', () => {
@@ -305,8 +306,8 @@ describe('planner', () => {
       }
   });
 
-  it('never stacks gaskets of different sizes under 7": each stands on the floor or on its own size', () => {
-    // 2" and 1.5" rings (105 and 86 mm: nearly alike, but both small): never one on the other
+  it('never stacks gaskets of different sizes: each stands on the floor or on its own size', () => {
+    // 2" and 1.5" rings (105 and 86 mm, nearly alike): never one on the other
     const lines = [{ ...line('two', 105, 56, 4.5, 60, 0.1), family: 'SPW' as const, size: 2 }, { ...line('one', 86, 45, 4.5, 60, 0.08), family: 'SPW' as const, size: 1.5 }];
     for (const s of [DEFAULTS, { ...DEFAULTS, useSizes: false }]) {
       const plan = makePlan(lines, s);
@@ -317,6 +318,21 @@ describe('planner', () => {
           expect(under.group.piles[0].line).toBe(g.group.piles[0].line);
         }
     }
+  });
+
+  it('with lower lids, gives a crate of low stacks the lowest height on the list over them', () => {
+    // a 36" stack of 4 (40 mm) in a box 11" high on the list; with lower lids the same floor, 3" high (the lowest
+    // height on the list over the stack, its headroom and the floor and lid), marked custom
+    const lines = [{ ...line('big', 991, 914, 4.5, 4, 3.8), family: 'SPW' as const, size: 36 }];
+    const sizes = [{ L: 45, W: 45, H: 11 }, { L: 16, W: 16, H: 2 }, { L: 16, W: 16, H: 3 }];
+    const off = makePlan(lines, { ...DEFAULTS, crateSizes: sizes });
+    const s = { ...DEFAULTS, crateSizes: sizes, lowLids: true };
+    const on = makePlan(lines, s);
+    check(on, lines, s);
+    expect(off.crates[0].name).toBe('45 × 45 × 11 in');
+    expect(on.crates[0].name).toBe('Custom 45 × 45 × 3 in');
+    expect(on.crates[0].standard).toBe(false);
+    expect(on.crates[0].inner.H).toBeGreaterThanOrEqual(Math.max(...on.crates[0].groups.map((g) => g.z + g.group.h)) + (s.sizeTop ?? 0) - E);
   });
 
   it('shares crates of one size out evenly, and uses few sizes', () => {

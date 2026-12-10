@@ -147,8 +147,13 @@ export function SettingsSheet({ settings, onChange, onClose, truckName, onTruckF
             <div className="grid2">
               <Num label="Most per m³ of crate" unit="kg" step={50} value={s.maxDensity ?? 0} onChange={(maxDensity) => set({ maxDensity })} />
               <Num label="A square rides on one at least" unit="% of its side" step={5} value={Math.round((s.stackShare ?? 0) * 100)} onChange={(v) => set({ stackShare: v / 100 })} />
-              <Num label="Different sizes stacked only over" unit="inch OD" step={0.5} value={s.mixFrom ?? 0} onChange={(mixFrom) => set({ mixFrom })} />
             </div>
+            <Toggle label="Different sizes may stand on each other" on={!!s.mixSizes} onChange={(mixSizes) => set({ mixSizes })} />
+            {s.mixSizes && (
+              <div className="grid2">
+                <Num label="Different sizes stacked only over" unit="inch OD" step={0.5} value={s.mixFrom ?? 0} onChange={(mixFrom) => set({ mixFrom })} />
+              </div>
+            )}
             <Toggle label="Crates of one size alike in weight, few sizes" on={!!s.uniform} onChange={(uniform) => set({ uniform })} />
           </section>
 
@@ -165,6 +170,7 @@ export function SettingsSheet({ settings, onChange, onClose, truckName, onTruckF
                   <Num label="Floor and lid" unit="mm" step={1} value={s.sizeBase ?? 10} onChange={(sizeBase) => set({ sizeBase })} />
                   <Num label="Under the lid" unit="mm" step={1} value={s.sizeTop ?? 15} onChange={(sizeTop) => set({ sizeTop })} />
                 </div>
+                <Toggle label="Lower lid when the stacks are low (custom height)" on={!!s.lowLids} onChange={(lowLids) => set({ lowLids })} />
                 <SizeList value={s.crateSizes ?? CRATE_SIZES} onChange={(crateSizes) => set({ crateSizes })} />
                 <button type="button" className="btn ghost" onClick={() => set({ crateSizes: CRATE_SIZES })}>
                   Back to the works' sizes

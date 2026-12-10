@@ -65,7 +65,7 @@ const TOPICS: { id: string; title: string; body: ReactNode }[] = [
         </p>
         <p>
           <b>Crates.</b> Every crate is made to measure. It starts with the largest square left and is a grid of cells that size; squares nearly as big fill the other cells, and
-          smaller squares stand on the floor (several side by side in one cell) or straight on a square of nearly their size, never on a much bigger one; gaskets under 7" across stand only on their own size. The grid is chosen so the crates use the least deck area once they stand on the vehicle (two or
+          smaller squares stand on the floor (several side by side in one cell) or straight on a square of nearly their size, never on a much bigger one; gaskets of different sizes never stand on each other (only the same size, or inside). The grid is chosen so the crates use the least deck area once they stand on the vehicle (two or
           three narrow crates across the deck rather than one wide one), within <i>Longest side</i> and <i>Most per crate</i>. The crate is then sized round what it holds, with the
           wall clearance and the lid headroom, to the nearest 10 mm. The layout name says how it is laid out: <b>1 × 3 · 600</b> is one cell across, three along, for 600 mm squares.
         </p>

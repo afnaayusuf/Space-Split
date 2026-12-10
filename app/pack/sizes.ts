@@ -1,5 +1,5 @@
 import type { Crate, Group, Pile, PlacedGroup, Settings } from '../model/types';
-import { crateTare, mayStackOn, packCrates } from './crates';
+import { crateTare, mayStackOn, packCrates, topOf } from './crates';
 import { MaxRects } from './maxRects';
 import { layerHeights, nestGap } from './nest';
 
@@ -34,6 +34,7 @@ interface Column {
   cx: number;
   cy: number;
   top: number;
+  bore: number;
   h: number;
   closed: boolean;
 }
@@ -81,7 +82,6 @@ function fitInto(groups: Group[], inner: { L: number; W: number; H: number }, s:
   const wall = s.sizeGap ?? s.wall;
   const hc = inner.H - (s.sizeTop ?? s.top);
   const share = s.stackShare ?? 0;
-  const mix = (s.mixFrom ?? 0) * 25.4;
   const floor = new MaxRects({ x: 0, y: 0, w: inner.L - 2 * wall + pile, h: inner.W - 2 * wall + pile });
   let columns: Column[] = [];
   const placed: PlacedGroup[] = [];
@@ -96,7 +96,7 @@ function fitInto(groups: Group[], inner: { L: number; W: number; H: number }, s:
     const x = wall + spot.x;
     const y = wall + spot.y;
     placed.push({ group: g, x, y, z: 0 });
-    columns.push({ cx: x + g.side / 2, cy: y + g.side / 2, top: g.side, h: g.h, closed: g.noTop });
+    columns.push({ cx: x + g.side / 2, cy: y + g.side / 2, top: g.side, bore: topOf(g).bore, h: g.h, closed: g.noTop });
     return true;
   };
 
@@ -111,7 +111,7 @@ function fitInto(groups: Group[], inner: { L: number; W: number; H: number }, s:
       // on top of another square only as a straight column, nearly its size: never a smaller one on a much bigger one,
       // and a small gasket only on its own size
       if (share > 0 && !column) continue;
-      if (!mayStackOn(g.side, c.top, 0, mix)) continue;
+      if (!mayStackOn(topOf(g), { side: c.top, bore: c.bore }, 0, s)) continue;
       const direct = column || split < 2;
       const waste = direct ? c.top - g.side : (c.top + pile) / split - pile - g.side;
       if (!best || waste < best.waste - 1e-6 || (Math.abs(waste - best.waste) < 1e-6 && c.h < best.c.h)) best = { c, waste, k: direct ? 1 : split };
@@ -123,13 +123,14 @@ function fitInto(groups: Group[], inner: { L: number; W: number; H: number }, s:
       const slot = (c.top + pile) / best.k - pile;
       const subs: Column[] = [];
       for (let u = 0; u < best.k; u++)
-        for (let v = 0; v < best.k; v++) subs.push({ cx: c.cx - c.top / 2 + u * (slot + pile) + slot / 2, cy: c.cy - c.top / 2 + v * (slot + pile) + slot / 2, top: slot, h: c.h, closed: false });
+        for (let v = 0; v < best.k; v++) subs.push({ cx: c.cx - c.top / 2 + u * (slot + pile) + slot / 2, cy: c.cy - c.top / 2 + v * (slot + pile) + slot / 2, top: slot, bore: c.bore, h: c.h, closed: false });
       columns = columns.filter((x) => x !== c).concat(subs);
       target = subs[0];
     }
     placed.push({ group: g, x: target.cx - g.side / 2, y: target.cy - g.side / 2, z: target.h });
     target.h += g.h;
     target.top = g.side;
+    target.bore = topOf(g).bore;
     if (g.noTop) target.closed = true;
     return true;
   };
@@ -327,7 +328,7 @@ export function packStandard(groups: Group[], s: Settings, deckW: number, sizes:
       continue;
     }
     // too big (or too dense) for every standard box: a crate made to measure round the biggest square, rounded up onto the range
-    const made = packCrates(left, s, deckW)[0];
+    const made = packCrates(left, s, deckW, 1)[0];
     const taken = new Set(made.groups.map((p) => p.group));
     crates.push(snapToRange({ ...made, id: `k${crates.length + 1}`, no: crates.length + 1, name: `Custom ${made.name}`, standard: false }, boxes, s, deckW));
     left = left.filter((g) => !taken.has(g));
@@ -452,6 +453,25 @@ export function packStandard(groups: Group[], s: Settings, deckW: number, sizes:
         crates[k] = { ...makeCrate(c.no, b, fit, s), id: c.id, no: c.no };
         break;
       }
+    }
+  }
+  if (s.lowLids) {
+    // a crate whose stacks stand far below its lid: the same floor, the lowest height on the list over them (a custom
+    // crate on the range), never denser than `maxDensity`
+    const heights = [...new Set(boxes.map((b) => b.H))].sort((a, b) => a - b);
+    for (let k = 0; k < crates.length; k++) {
+      const c = crates[k];
+      if (!c.standard) continue;
+      const tall = Math.max(...c.groups.map((p) => p.z + p.group.h));
+      const need = tall + (s.sizeTop ?? s.top) + (s.sizeBase ?? 25);
+      const H = heights.find((h) => h * IN >= need - 1e-6);
+      if (H === undefined || H * IN >= c.outer.H - 1e-6) continue;
+      const b = { L: c.outer.L / IN, W: c.outer.W / IN, H };
+      const outer = { L: b.L * IN, W: b.W * IN, H: H * IN };
+      if (c.gross > ((s.maxDensity || Infinity) * (outer.L * outer.W * outer.H)) / 1e9) continue;
+      const fit = { placed: c.groups, used: new Set(c.groups.map((p) => p.group)), net: c.net, vol: c.groups.reduce((a, p) => a + p.group.side ** 2 * p.group.h, 0) };
+      const f1 = (v: number) => (Number.isInteger(v) ? String(v) : v.toFixed(1));
+      crates[k] = { ...makeCrate(c.no, b, fit, s), id: c.id, no: c.no, standard: false, name: `Custom ${f1(b.L)} × ${f1(b.W)} × ${f1(H)} in` };
     }
   }
   return crates;
@@ -585,7 +605,7 @@ function levelLayout(
     const left = new Map(fams.map((f) => [f, [...f.count]]));
     const out: PlacedGroup[] = [];
     // surfaces squares may stand on: a free top (side, height) at x, y (corner)
-    let surfaces: { x: number; y: number; side: number; z: number }[] = [];
+    let surfaces: { x: number; y: number; side: number; bore: number; z: number }[] = [];
     const cell = (side: number) => {
       const spot = floor.find(side + gap, side + gap, false, 'corner');
       if (!spot) return null;
@@ -608,14 +628,14 @@ function levelLayout(
             if (T - sf.z < f.pitch - 1e-6) continue;
             // only a straight column: on a square of nearly its own size, never on a much bigger one; a small gasket
             // only on its own size
-            const column = mayStackOn(f.side, sf.side, share, (s.mixFrom ?? 0) * 25.4);
+            const column = mayStackOn({ side: f.side, bore: f.template[0].bore }, sf, share, s);
             if (column && (!best || sf.z > best.z)) best = sf;
           }
           if (!best) {
             // a new column, as wide as the family that starts it
             const at = cell(f.side);
             if (!at) return null;
-            best = { ...at, side: f.side, z: 0 };
+            best = { ...at, side: f.side, bore: f.template[0].bore, z: 0 };
             surfaces.push(best);
           }
           // as many layers as fit under T, at most maxPile in one square
@@ -654,7 +674,7 @@ function levelLayout(
           out.push({ group: g, x: best.x + off, y: best.y + off, z: best.z });
           if (best.z + g.h > T + 1e-6) return null;
           // the column's top is the next surface: as wide as this square
-          const next = { x: best.x + off, y: best.y + off, side: f.side, z: best.z + g.h };
+          const next = { x: best.x + off, y: best.y + off, side: f.side, bore: f.template[0].bore, z: best.z + g.h };
           surfaces = surfaces.filter((x) => x !== best);
           surfaces.push(next);
           pos += m;

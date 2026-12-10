@@ -53,21 +53,17 @@ describe("the works' packing history", () => {
 
   it('lays every crate out level: no column sticking up above the rest', () => {
     const asNew = (o: Order) => ({ ...DEFAULTS, crateSizes: boxSizes(train.filter((x) => x.prn !== o.prn)) });
-    // 261000055: in every crate, from 775 mm squares down to 48 mm, no column more than 15 % above the middle one
-    const o = usable.find((x) => x.prn === '261000055')!;
-    for (const crate of makePlan(orderLines(o).lines, asNew(o)).crates) {
-      const tops = columnTops(crate).sort((a, b) => a - b);
-      expect(tops[tops.length - 1] / tops[Math.floor(tops.length / 2)], crate.name).toBeLessThan(1.15);
-    }
+    // (gaskets of different sizes never stand on each other, so a crate of many sizes with a few pieces each has
+    // columns only as tall as its pieces make them: those cannot be levelled; a size with many pieces is spread)
     // across the history, a column more than 25 % above its crate's median only where there is too little to level
-    // (one or two pieces a line, or a few pieces of many sizes beside a full column): 1 crate of 132
+    // (one or two pieces a line, or a few pieces of many sizes beside a full column): 8 crates of 151
     let sticking = 0;
     for (const x of usable)
       for (const c of makePlan(orderLines(x).lines, asNew(x)).crates) {
         const t = columnTops(c).sort((a, b) => a - b);
         if (t.length > 1 && t[t.length - 1] > t[Math.floor(t.length / 2)] * 1.25 && t[t.length - 1] > t[Math.floor(t.length / 2)] + 15) sticking++;
       }
-    expect(sticking).toBeLessThanOrEqual(2);
+    expect(sticking).toBeLessThanOrEqual(9);
   });
 
   it('makes crates to measure close to the works', () => {
@@ -91,7 +87,7 @@ describe("the works' packing history", () => {
 
 // the shipped defaults reached (compaction rules: nesting from 6", 1 t/m³, no mountains, uniform crates):
 // made to measure 33.8 train / 31.7 test; standard sizes 39.7 / 42.9 (crates laid out level over the floor)
-// (lower since the works' spacing rules, 50 mm to the walls and round a nested gasket, no small gasket nested, no
-// small stack on a bigger one and none of different sizes on each other under 7", only stacked on its own size or
-// inside: from 32.8 / 30.7 / 38.7 / 41.9. The packing lists were packed closer than that, small on big.)
-const FLOOR = { madeTrain: 23.4, madeTest: 29.0, sizesTrain: 28.7, sizesTest: 36.5 };
+// (lower since the works' spacing rules, 50 mm to the walls and round a nested gasket, no small gasket nested, and no
+// gaskets of different sizes on each other, only stacked on their own size or inside: from 32.8 / 30.7 / 38.7 / 41.9.
+// The packing lists were packed closer than that, different sizes on each other.)
+const FLOOR = { madeTrain: 22.6, madeTest: 27.2, sizesTrain: 26.2, sizesTest: 32.0 };
