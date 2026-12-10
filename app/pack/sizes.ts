@@ -491,9 +491,9 @@ function unevenness(placed: PlacedGroup[]): { top: number; air: number } {
 interface Family {
   side: number;
   pitch: number; // the tallest layer of the template: a full layer of host and nested rings
-  layers: number; // layers in the tower: the most any slot of the template needs
+  layers: number; // layers in the tower: the host ring's pieces (a nested ring has no more than its host)
   template: Pile[]; // positions of the host and the nested rings in one square
-  count: number[]; // pieces of each template slot, bottom up: slot i has pieces in layers 0 .. count[i] - 1
+  count: number[]; // pieces of each template slot; cut into squares, a nested slot goes with its host's layers, pro rata
   host: number[]; // for each slot, the slot whose bore it sits in (-1: the host itself)
   kg: number[]; // kg per piece of each slot
 }
@@ -553,8 +553,6 @@ function levelLayout(
   }
   if (!fams.length) return null;
 
-  /** A cut may start at layer a if every ring with pieces from a on still has, from a on, the ring it sits in. */
-  const cutOk = (f: Family, a: number) => f.count.every((n, i) => n <= a || f.host[i] < 0 || f.count[f.host[i]] > a);
 
   // size classes: the widest family left and every family at least `share` of its side
   const order = [...fams].sort((a, b) => b.side - a.side || b.pitch - a.pitch);
@@ -575,6 +573,8 @@ function levelLayout(
    */
   const layout = (inner: { L: number; W: number }, T: number): PlacedGroup[] | null => {
     const floor = new MaxRects({ x: 0, y: 0, w: inner.L - 2 * wall + gap, h: inner.W - 2 * wall + gap });
+    // pieces of each slot of each family not yet laid out
+    const left = new Map(fams.map((f) => [f, [...f.count]]));
     const out: PlacedGroup[] = [];
     // surfaces squares may stand on: a free top (side, height) at x, y (corner)
     let surfaces: { x: number; y: number; side: number; z: number; direct: boolean }[] = [];
@@ -620,9 +620,8 @@ function levelLayout(
             best = { ...at, side: f.side, z: 0, direct: true };
             surfaces.push(best);
           }
-          // as many layers as fit under T, at most maxPile in one square, cut where no nested ring loses its host
-          let m = Math.min(f.layers - pos, maxLayers(f.pitch), Math.floor((T - best.z) / f.pitch + 1e-9));
-          while (m > 0 && pos + m < f.layers && !cutOk(f, pos + m)) m--;
+          // as many layers as fit under T, at most maxPile in one square
+          const m = Math.min(f.layers - pos, maxLayers(f.pitch), Math.floor((T - best.z) / f.pitch + 1e-9));
           if (m <= 0) {
             // this surface cannot take a cut of this family: close it and look again
             const closed = best;
@@ -630,9 +629,24 @@ function levelLayout(
             if (closed.z === 0) return null; // not even a fresh floor cell
             continue;
           }
+          // the host ring takes these m layers; each nested ring its share of what is left of it, in proportion to the
+          // layers its own host gets here, one inside each gasket round it and no taller than that stack
+          const rest = left.get(f)!;
+          const got = f.template.map(() => 0);
+          f.template.forEach((t, slot) => {
+            const h = f.host[slot];
+            if (h < 0) got[slot] = Math.min(rest[slot], m);
+            else if (got[h] > 0) {
+              const pt = t.pitch ?? t.thk + s.sheet;
+              const ph = f.template[h].pitch ?? f.template[h].thk + s.sheet;
+              const share = Math.ceil((rest[slot] * got[h]) / (rest[h] + got[h]) - 1e-9);
+              got[slot] = Math.min(rest[slot], share, got[h], Math.floor((got[h] * ph) / pt + 1e-9));
+            }
+            rest[slot] -= got[slot];
+          });
           const piles: Pile[] = [];
           f.template.forEach((t, slot) => {
-            const n = Math.max(0, Math.min(f.count[slot], pos + m) - pos);
+            const n = got[slot];
             if (n > 0) piles.push({ ...t, id: `${t.line}.v${c.no}.${++serial}`, n, h: +(n * (t.pitch ?? t.thk + s.sheet)).toFixed(2), kg: f.kg[slot] * n });
           });
           const layers = layerHeights(piles, s.sheet);
@@ -647,6 +661,8 @@ function levelLayout(
           surfaces.push(next);
           pos += m;
         }
+        // nested rings the layers could not hold: not this level line
+        if (left.get(f)!.some((n) => n > 0)) return null;
       }
     }
     return out;

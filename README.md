@@ -155,7 +155,7 @@ front wall (the centre of gravity is a tie-breaker; Settings can bring the old f
 back), and crates are stacked on the deck whenever that is shorter. The centre of gravity is a matter for the deck only:
 stacks are not moved about inside a crate for it, and the crate view shows none. Every standard crate is then laid out
 again level and spread over its floor (`level`): its squares fall into families (a line, or a host line with
-the same lines nested in it), each a tower of layers that can be cut where no nested ring loses its host;
+the same lines nested in it), each a tower of layers that can be cut anywhere, the nested rings going with their host's layers pro rata (never more, nor taller, than the stack round them);
 families within 80 % in size share columns; for a level line T every class is filled up to T, on the highest
 surface that takes it first (a column's top, or a level grid on a much wider one) and a new floor cell only
 when none can, so every column reaches T but the last. The lowest T that fits the floor is found by bisection,

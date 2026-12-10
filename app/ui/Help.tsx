@@ -54,12 +54,13 @@ const TOPICS: { id: string; title: string; body: ReactNode }[] = [
           stack's OD — one under every <i>Gaskets to a cardboard</i>.
         </p>
         <p>
-          <b>Nesting.</b> Smaller stacks stand inside the bore of bigger ones, on the same cardboard squares: the largest first, each into the tightest bore that still has room. The
-          first goes in the centre; the rest on rings round it, evenly spaced. A nested stack's own bore takes smaller stacks again. Each layer is as high as the cardboard plus the
-          thickest gasket on it.
+          <b>Nesting.</b> A stack inside a stack: one gasket inside each gasket of the stack round it, on the same cardboard, so a nested stack never has more gaskets than the
+          stack round it, nor stands taller. Each bore takes as many stacks of the largest line that fits as it has room for, spread out evenly: one in the centre; two, three
+          or more round it, as far from each other as from the bore. A nested stack's own bore takes smaller stacks again. Only gaskets over 6" nest; with <i>Small gaskets nest
+          too</i> on, smaller ones go inside them as well. Each layer is as high as the cardboard plus the thickest gasket on it.
         </p>
         <p>
-          <b>Clearances.</b> <i>Round a nested stack</i> is kept between a stack and the bore it stands in; <i>Between stacks</i> between stacks and between squares; <i>To the crate wall</i>{' '}
+          <b>Clearances.</b> <i>Nested gasket to the bore, all round</i> is kept between a nested stack and the bore it stands in (and at least as much between stacks in one bore); <i>Between stacks</i> between stacks and between squares; <i>To the crate wall</i>{' '}
           round the squares; <i>Under the lid</i> above the tallest stack.
         </p>
         <p>

@@ -168,6 +168,9 @@ function check(plan: Plan, lines: Line[], s: Settings) {
       expect(bigEnough(host!, s), `${p.id} nests in ${host!.id}, not over ${s.nestFrom}"`).toBe(true);
       expect(mayNest(p, s), `${p.id} is not over ${s.nestFrom}" and small gaskets do not nest`).toBe(true);
       expect(host!.od - p.od, `${p.id} in ${host!.id}: OD ${s.nestStep} mm smaller`).toBeGreaterThanOrEqual((s.nestStep ?? 0) - E);
+      // a stack inside a stack: one gasket inside each gasket round it, never more
+      expect(p.n, `${p.id} in ${host!.id}`).toBeLessThanOrEqual(host!.n);
+      expect(p.h, `${p.id} in ${host!.id}`).toBeLessThanOrEqual(host!.h + E);
     }
 
   // no mountains in any crate: a square on another is a column (nearly its size) or a cell of a grid, never centred small on big
@@ -210,23 +213,30 @@ describe('planner', () => {
     expect(some.groups.length).toBeLessThan(makePlan(even, DEFAULTS).groups.length);
   });
 
-  it('nests a stack only if it is no taller than the stack round it', () => {
-    // 8" rings in a stack of 5 go inside a 20" stack of 5; a stack of 20 of them would tower over it and does not
+  it('nests a stack inside a stack: as many gaskets as the stack round it, the rest stacked on their own', () => {
+    // a 20" stack of 5 and 20 rings of 8": 5 go inside it, one to each 20" gasket; 15 stand on their own
     const twenty = { ...line('twenty', 590, 500, 4.5, 5, 2.1), size: 20 };
-    const short = { ...line('in', 273, 219, 4.5, 5, 0.7), size: 8 };
-    const tall = { ...short, qty: 20 };
-    expect(makePlan([twenty, short], DEFAULTS).piles.find((p) => p.line === 'in')!.depth).toBe(1);
-    expect(makePlan([twenty, tall], DEFAULTS).piles.find((p) => p.line === 'in')!.depth).toBe(0);
+    const eight = { ...line('in', 273, 219, 4.5, 20, 0.7), size: 8 };
+    const plan = makePlan([twenty, eight], DEFAULTS);
+    check(plan, [twenty, eight], DEFAULTS);
+    expect(plan.piles.filter((p) => p.line === 'in' && p.depth === 1).map((p) => p.n)).toEqual([5]);
+    expect(plan.piles.filter((p) => p.line === 'in' && p.depth === 0).reduce((a, p) => a + p.n, 0)).toBe(15);
   });
 
-  it('nests a gasket only with its clearance from the bore and its step in OD', () => {
-    const at = (lines: Line[]) => makePlan(lines, DEFAULTS).piles.find((p) => p.line === 'in')!.depth;
-    // a 400 mm bore: 300 mm OD keeps 50 mm all round and nests; 310 mm would keep 45 mm and does not
-    expect(at([line('host', 500, 400, 3, 1), line('in', 300, 250, 3, 1)])).toBe(1);
-    expect(at([line('host', 500, 400, 3, 1), line('in', 310, 250, 3, 1)])).toBe(0);
-    // a thin ring, 410 OD on a 400 bore: 300 mm OD keeps 50 mm clear but is only 110 mm smaller in OD, not 120
-    expect(at([line('host', 410, 400, 3, 1), line('in', 300, 250, 3, 1)])).toBe(0);
-    expect(at([line('host', 420, 400, 3, 1), line('in', 300, 250, 3, 1)])).toBe(1);
+  it('spreads the stacks in a bore out evenly: as far from each other as from the bore', () => {
+    // a 36" bore (914 mm) takes three 8" stacks (308 mm), 50 mm apart at least: they stand round the middle,
+    // the gaps between them and to the bore alike
+    const big = { ...line('big', 991, 914, 4.5, 4, 3.8), size: 36 };
+    const eight = { ...line('in', 308, 216, 4.5, 30, 0.8), size: 8 };
+    const plan = makePlan([big, eight], DEFAULTS);
+    check(plan, [big, eight], DEFAULTS);
+    const g = plan.groups.find((x) => x.piles[0].line === 'big')!;
+    const kids = g.piles.filter((p) => p.depth === 1);
+    expect(kids.map((p) => p.n)).toEqual([4, 4, 4]);
+    const toBore = kids.map((p) => 914 / 2 - Math.hypot(p.x, p.y) - 308 / 2);
+    const between = kids.map((p, i) => Math.hypot(p.x - kids[(i + 1) % 3].x, p.y - kids[(i + 1) % 3].y) - 308);
+    for (const d of [...toBore, ...between]) expect(Math.abs(d - toBore[0])).toBeLessThan(1);
+    expect(toBore[0]).toBeGreaterThanOrEqual(50);
   });
 
   it('nests only gaskets over 6": a 4" ring takes nothing and goes nowhere, unless small ones may nest', () => {
