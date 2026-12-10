@@ -286,6 +286,21 @@ describe('planner', () => {
     expect(on.piles.reduce((a, q) => a + q.n, 0)).toBe(51);
   });
 
+  it('fills the cells of a grid on a big square before stacking in one: no tower in a corner', () => {
+    // one big stack, and many small rings with no room beside it: they stand on it in a level grid, spread over its
+    // cells, not piled up in one corner cell
+    const lines = [{ ...line('big', 280, 216, 4.5, 12, 0.6), family: 'SPW' as const, size: 8 }, { ...line('small', 105, 56, 4.5, 30, 0.1), family: 'SPW' as const, size: 2 }];
+    const s = { ...DEFAULTS, crateSizes: [{ L: 17, W: 17, H: 11 }, { L: 21, W: 21, H: 10 }] };
+    const plan = makePlan(lines, s);
+    check(plan, lines, s);
+    expect(plan.crates).toHaveLength(1);
+    const c = plan.crates[0];
+    const cells = new Set(c.groups.filter((g) => g.group.piles[0].line === 'small').map((g) => `${Math.round(g.x)},${Math.round(g.y)}`));
+    expect(cells.size).toBeGreaterThanOrEqual(2);
+    const tops = c.groups.filter((g) => g.group.piles[0].line === 'small').map((g) => g.z + g.group.h);
+    expect(Math.max(...tops) - Math.min(...tops)).toBeLessThan(30);
+  });
+
   it('shares crates of one size out evenly, and uses few sizes', () => {
     // 1 200 kg of one 24" ring, in 42 kg stacks: over the 300 kg limit, so several crates of one size, alike in
     // weight; the last stack may take a smaller box when one more big crate would cost more volume than it saves

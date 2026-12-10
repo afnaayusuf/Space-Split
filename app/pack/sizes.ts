@@ -600,7 +600,9 @@ function levelLayout(
             if (T - sf.z < f.pitch - 1e-6) continue;
             const column = sf.direct && f.side <= sf.side + 1e-6 && f.side >= share * sf.side - 1e-6;
             const grid = Math.floor((sf.side + gap) / (f.side + gap) + 1e-9) >= 2;
-            if ((column || grid) && (!best || sf.z > best.z)) best = sf;
+            // a free cell of a grid already laid on a wider top: one square to the cell
+            const inCell = !sf.direct && f.side <= sf.side + 1e-6;
+            if ((column || grid || inCell) && (!best || sf.z > best.z)) best = sf;
           }
           if (best && !(best.direct && f.side >= share * best.side - 1e-6 && f.side <= best.side + 1e-6)) {
             // a much wider top: a level grid of cells, each as wide as this family's squares
