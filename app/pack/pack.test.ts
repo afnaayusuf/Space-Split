@@ -173,16 +173,14 @@ function check(plan: Plan, lines: Line[], s: Settings) {
       expect(p.h, `${p.id} in ${host!.id}`).toBeLessThanOrEqual(host!.h + E);
     }
 
-  // no mountains in any crate: a square on another is a column (nearly its size) or a cell of a grid, never centred small on big
+  // nothing small on anything big: a square above the floor stands straight on one at least as wide, and is at least
+  // `stackShare` of its side (stacked), never a smaller one on a much bigger one, alone or side by side
   if (s.stackShare)
     for (const c of plan.crates) {
       for (const pg of c.groups.filter((q) => q.z > E)) {
-        const under = c.groups.find((q) => Math.abs(q.z + q.group.h - pg.z) < E && q.x <= pg.x + E && q.y <= pg.y + E && q.x + q.group.side >= pg.x + pg.group.side - E && q.y + q.group.side >= pg.y + pg.group.side - E)!;
-        const centred = Math.abs(under.x + under.group.side / 2 - (pg.x + pg.group.side / 2)) < 1 && Math.abs(under.y + under.group.side / 2 - (pg.y + pg.group.side / 2)) < 1;
-        // the middle cell of an odd grid is centred too: a mountain is a centred square too wide to be one of a grid of two or more across
-        const pileGap = c.standard ? (s.sizeGap ?? s.pile) : s.pile;
-        const grid = Math.floor((under.group.side + pileGap) / (pg.group.side + pileGap) + 1e-9) >= 2;
-        if (centred && !grid) expect(pg.group.side, `crate ${c.no}: a small square centred on a big one`).toBeGreaterThanOrEqual(s.stackShare * under.group.side - E);
+        const under = c.groups.find((q) => Math.abs(q.z + q.group.h - pg.z) < E && q.x <= pg.x + E && q.y <= pg.y + E && q.x + q.group.side >= pg.x + pg.group.side - E && q.y + q.group.side >= pg.y + pg.group.side - E);
+        expect(under, `crate ${c.no}: a square standing on nothing`).toBeTruthy();
+        expect(pg.group.side, `crate ${c.no}: a ${Math.round(pg.group.side)} mm square on a ${Math.round(under!.group.side)} mm one`).toBeGreaterThanOrEqual(s.stackShare * under!.group.side - E);
       }
     }
 }
@@ -286,19 +284,17 @@ describe('planner', () => {
     expect(on.piles.reduce((a, q) => a + q.n, 0)).toBe(51);
   });
 
-  it('fills the cells of a grid on a big square before stacking in one: no tower in a corner', () => {
-    // one big stack, and many small rings with no room beside it: they stand on it in a level grid, spread over its
-    // cells, not piled up in one corner cell
+  it('never stands small stacks on a much bigger one: they stand on the floor beside it', () => {
+    // one big stack and many small rings: the small ones go on the floor (stacked on their own size at most), not on top
     const lines = [{ ...line('big', 280, 216, 4.5, 12, 0.6), family: 'SPW' as const, size: 8 }, { ...line('small', 105, 56, 4.5, 30, 0.1), family: 'SPW' as const, size: 2 }];
-    const s = { ...DEFAULTS, crateSizes: [{ L: 17, W: 17, H: 11 }, { L: 21, W: 21, H: 10 }] };
+    const s = { ...DEFAULTS, crateSizes: [{ L: 17, W: 17, H: 11 }, { L: 21, W: 21, H: 10 }, { L: 24, W: 24, H: 12 }] };
     const plan = makePlan(lines, s);
     check(plan, lines, s);
-    expect(plan.crates).toHaveLength(1);
-    const c = plan.crates[0];
-    const cells = new Set(c.groups.filter((g) => g.group.piles[0].line === 'small').map((g) => `${Math.round(g.x)},${Math.round(g.y)}`));
-    expect(cells.size).toBeGreaterThanOrEqual(2);
-    const tops = c.groups.filter((g) => g.group.piles[0].line === 'small').map((g) => g.z + g.group.h);
-    expect(Math.max(...tops) - Math.min(...tops)).toBeLessThan(30);
+    for (const c of plan.crates)
+      for (const g of c.groups.filter((x) => x.group.piles[0].line === 'small')) {
+        const onBig = c.groups.some((b) => b.group.piles[0].line === 'big' && Math.abs(b.z + b.group.h - g.z) < 1 && g.x >= b.x - 1 && g.x + g.group.side <= b.x + b.group.side + 1);
+        expect(onBig).toBe(false);
+      }
   });
 
   it('shares crates of one size out evenly, and uses few sizes', () => {

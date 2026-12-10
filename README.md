@@ -148,7 +148,8 @@ shows each: gaskets nest (gaskets over 6" nominal, inside bigger ones; one in mm
 is wider than a 6" pipe; smaller ones too with the switch on), squares fill standard boxes,
 and crates fill the deck.
 No crate is over 1 t/m³ gross. Inside a box a square rides on another only as a straight
-column (at least 80 % of its side) or as one cell of a level grid, never centred small on big.
+column (at least 80 % of its side): never a smaller one on a bigger one, alone or side by side. A small
+stack goes on the floor, stacked on its own size, or inside a bigger one.
 Crates of one size have their contents shared out evenly; a smaller last crate becomes one
 more of the size before it when that costs at most half a crate. The load starts at the
 front wall (the centre of gravity is a tie-breaker; Settings can bring the old front gap
@@ -157,11 +158,12 @@ stacks are not moved about inside a crate for it, and the crate view shows none.
 again level and spread over its floor (`level`): its squares fall into families (a line, or a host line with
 the same lines nested in it), each a tower of layers that can be cut anywhere, the nested rings going with their host's layers pro rata (never more, nor taller, than the stack round them);
 families within 80 % in size share columns; for a level line T every class is filled up to T, on the highest
-surface that takes it first (a column's top, or a level grid on a much wider one) and a new floor cell only
+surface that takes it first (a column's top, of nearly its own size) and a new floor cell only
 when none can, so every column reaches T but the last. The lowest T that fits the floor is found by bisection,
 in the smallest box that takes a level layout; crates of one size keep one size, and a crate moves to a
-smaller box only of a size the order already uses. `npm run levels` measures it (crates with a column more
-than 25 % above the rest: 15.4 % -> 3.3 % on the history). In the Crates view,
+smaller box only of a size the order already uses. A crate that still has a column sticking up moves to the
+smallest box, up to twice its volume, where it lies level. `npm run levels` measures it (crates with a column
+more than 25 % and 15 mm above the rest: 1 of 132 on the history, 1 of 3 108 on 1 000 random PRNs). In the Crates view,
 tapping a stack (or its row in the packing order) opens up its column, the stack and every stack above or
 below it: each rises above the one it stood on, one level per gasket size, each size labelled, while the
 rest of the crate stays as packed. `npm run compaction`

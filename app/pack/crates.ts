@@ -178,8 +178,9 @@ export function packCrates(groups: Group[], s: Settings, deckW: number): Crate[]
         // a much smaller square does not ride on a big one: it goes in a box of its own size
         if (s.onTop > 0 && g.side < s.onTop * c.top) continue;
         const split = Math.floor((c.top + pile) / (g.side + pile) + 1e-9);
-        // no mountains: a square rides on another as a column (nearly its size) or a cell of a grid, never centred small on big
-        if ((s.stackShare ?? 0) > 0 && g.side < s.stackShare! * c.top - 1e-6 && split < 2) continue;
+        // on another square only as a straight column (nearly its size), never a smaller one on a much bigger one;
+        // an empty floor cell may be shared out side by side
+        if ((s.stackShare ?? 0) > 0 && g.side < s.stackShare! * c.top - 1e-6 && (split < 2 || c.h > 1e-6)) continue;
         const direct = c.top <= g.side / 0.8 || split < 2;
         const waste = direct ? c.top - g.side : (c.top + pile) / split - pile - g.side;
         if (!best || waste < best.waste - 1e-6 || (Math.abs(waste - best.waste) < 1e-6 && c.h < best.c.h)) best = { c, waste, k: direct ? 1 : split };

@@ -10,8 +10,8 @@ import { layerHeights, nestGap } from './nest';
  * Compaction comes first, at three tiers: gaskets nest (nest.ts), squares fill
  * standard boxes, and crates fill the deck (load.ts). Inside a box the squares
  * lie flat side by side; one rides on another only as a straight column (nearly
- * the same size) or as one cell of a level grid on a much bigger square, never
- * as a smaller square centred on a bigger one (a "mountain" that can tip). No
+ * the same size), never a smaller square on a bigger one, alone or side by side
+ * (a small stack goes on the floor, on its own size, or inside a bigger one). No
  * box is heavier than `maxDensity` allows for its size.
  *
  * Each crate is the smallest standard box that takes everything left, or failing
@@ -99,7 +99,7 @@ function fitInto(groups: Group[], inner: { L: number; W: number; H: number }, s:
     return true;
   };
 
-  // on a square close to its own size (a column), or as one cell of a level grid on a much bigger one
+  // on a square close to its own size (a column); with no `stackShare`, also side by side on a much bigger one
   const onTop = (g: Group) => {
     let best: { c: Column; waste: number; k: number } | null = null;
     for (const c of columns) {
@@ -107,8 +107,8 @@ function fitInto(groups: Group[], inner: { L: number; W: number; H: number }, s:
       if (s.onTop > 0 && g.side < s.onTop * c.top) continue;
       const split = Math.floor((c.top + pile) / (g.side + pile) + 1e-9);
       const column = g.side >= (share || 0.8) * c.top - 1e-6;
-      // neither a column nor a grid: a small square centred on a big one, the start of a mountain
-      if (share > 0 && !column && split < 2) continue;
+      // on top of another square only as a straight column, nearly its size: never a smaller one on a much bigger one
+      if (share > 0 && !column) continue;
       const direct = column || split < 2;
       const waste = direct ? c.top - g.side : (c.top + pile) / split - pile - g.side;
       if (!best || waste < best.waste - 1e-6 || (Math.abs(waste - best.waste) < 1e-6 && c.h < best.c.h)) best = { c, waste, k: direct ? 1 : split };
@@ -400,6 +400,8 @@ export function packStandard(groups: Group[], s: Settings, deckW: number, sizes:
       for (const b of boxes) {
         const v = b.L * b.W * b.H * IN ** 3;
         if (v > volNow + 1e-6) break; // smallest first: none bigger than they are
+        // nor wider: a flatter box of less volume would only spread the stacks thin over a bigger floor
+        if (b.L * b.W * IN ** 2 > same[0].outer.L * same[0].outer.W + 1e-6) continue;
         const fits = same.map((c) => levelLayout(c, b, s, insideOf, capsOf));
         if (fits.some((f) => !f)) continue;
         // in their own box only if it makes them lower (or as low and more level)
@@ -421,24 +423,28 @@ export function packStandard(groups: Group[], s: Settings, deckW: number, sizes:
       for (const b of boxes) {
         const v = b.L * b.W * b.H * IN ** 3;
         if (v >= volNow - 1e-6) break;
-        if (!inUse.has(nameOf(b))) continue;
+        if (!inUse.has(nameOf(b)) || b.L * b.W * IN ** 2 > c.outer.L * c.outer.W + 1e-6) continue;
         const fit = levelLayout(c, b, s, insideOf, capsOf);
         if (!fit) continue;
         crates[k] = { ...makeCrate(c.no, b, fit, s), id: c.id, no: c.no };
         break;
       }
     }
-    // last, a crate that still has a column sticking up goes into any box no bigger where it lies level, a new size
-    // or not: wider gaps can leave a crate's squares no way to spread over its own floor
+    // last, a crate that still has a column sticking up goes into the smallest box where it lies level, a new size or
+    // not, up to twice its volume: small squares stand only on the floor or on their own size, and a tight box can
+    // leave them no floor to spread over (across the history and 1 000 random PRNs this costs under 0.5 % of volume)
     for (let k = 0; k < crates.length; k++) {
       const c = crates[k];
       if (!c.standard || !sticksUp(c.groups)) continue;
       const volNow = c.outer.L * c.outer.W * c.outer.H;
+      // the level the rest of the crate stands at: the tall columns come down to it, nothing is spread thinner
+      const tops = columnTops(c.groups).sort((a, b) => a - b);
+      const level = tops[Math.floor(tops.length / 2)];
       for (const b of boxes) {
         const v = b.L * b.W * b.H * IN ** 3;
-        if (v > volNow + 1e-6) break;
+        if (v > volNow * 2 + 1e-6) break;
         if (nameOf(b) === c.name) continue;
-        const fit = levelLayout(c, b, s, insideOf, capsOf);
+        const fit = levelLayout(c, b, s, insideOf, capsOf, level);
         if (!fit || sticksUp(fit.placed)) continue;
         crates[k] = { ...makeCrate(c.no, b, fit, s), id: c.id, no: c.no };
         break;
@@ -502,12 +508,11 @@ interface Family {
  * A crate's squares laid out again in box b, level and spread over the floor; null if they cannot be.
  *
  * The squares fall into families (a line, or a host line with the same lines nested in its bore, in the same
- * places): each family is a tower of identical layers that may be cut into squares at any layer where no nested
- * ring loses the ring it sits in, no square higher than `maxPile`. Families whose sides are within `stackShare` of
+ * places): each family is a tower of layers that may be cut into squares at any layer, its nested rings going with
+ * their host's layers pro rata, no square higher than `maxPile`. Families whose sides are within `stackShare` of
  * each other form a size class. For a level line T, the classes are laid widest first, each filled up to T: on the
- * highest surface that can take it (the top of a column already started, as a straight column, or a level grid of
- * cells when two or more fit across a much wider top), and on a new floor cell, as wide as the family, only when no
- * surface can. So every column reaches T but the last, whose top takes the smaller squares. Fewer floor cells as T
+ * highest surface that can take it (the top of a column already started, of nearly its own size), and on a new floor
+ * cell, as wide as the family, only when no surface can. So every column reaches T but the last. Fewer floor cells as T
  * rises, so the lowest T that fits is found by bisection; of that layout and the one at full height, the lower (then
  * the more level) is kept. Squares that carry nothing (non-stackable gaskets) stand alone on the floor.
  */
@@ -517,6 +522,7 @@ function levelLayout(
   s: Settings,
   insideOf: (b: StdSize, s: Settings) => { L: number; W: number; H: number },
   capsOf: (b: StdSize) => Caps,
+  minT = 0,
 ): Fit | null {
   const gap = s.sizeGap ?? s.pile;
   const wall = s.sizeGap ?? s.wall;
@@ -567,9 +573,8 @@ function levelLayout(
   /**
    * Every square laid out under a level line T, or null if it cannot be. The squares that carry nothing go on the
    * floor first. Then the size classes, widest first, each filled up to T: on the highest surface that can take it
-   * first (the top of a column already started, as a straight column, or a level grid of cells when two or more fit
-   * across a much wider top), and on a new floor cell only when no surface can. So every column reaches the level
-   * line but the last, whose top in turn takes the smaller squares.
+   * first (the top of a column already started, of nearly its own size), and on a new floor cell only when no surface
+   * can. So every column reaches the level line but the last.
    */
   const layout = (inner: { L: number; W: number }, T: number): PlacedGroup[] | null => {
     const floor = new MaxRects({ x: 0, y: 0, w: inner.L - 2 * wall + gap, h: inner.W - 2 * wall + gap });
@@ -577,7 +582,7 @@ function levelLayout(
     const left = new Map(fams.map((f) => [f, [...f.count]]));
     const out: PlacedGroup[] = [];
     // surfaces squares may stand on: a free top (side, height) at x, y (corner)
-    let surfaces: { x: number; y: number; side: number; z: number; direct: boolean }[] = [];
+    let surfaces: { x: number; y: number; side: number; z: number }[] = [];
     const cell = (side: number) => {
       const spot = floor.find(side + gap, side + gap, false, 'corner');
       if (!spot) return null;
@@ -598,28 +603,15 @@ function levelLayout(
           let best: (typeof surfaces)[number] | null = null;
           for (const sf of surfaces) {
             if (T - sf.z < f.pitch - 1e-6) continue;
-            const column = sf.direct && f.side <= sf.side + 1e-6 && f.side >= share * sf.side - 1e-6;
-            const grid = Math.floor((sf.side + gap) / (f.side + gap) + 1e-9) >= 2;
-            // a free cell of a grid already laid on a wider top: one square to the cell
-            const inCell = !sf.direct && f.side <= sf.side + 1e-6;
-            if ((column || grid || inCell) && (!best || sf.z > best.z)) best = sf;
-          }
-          if (best && !(best.direct && f.side >= share * best.side - 1e-6 && f.side <= best.side + 1e-6)) {
-            // a much wider top: a level grid of cells, each as wide as this family's squares
-            const k = Math.floor((best.side + gap) / (f.side + gap) + 1e-9);
-            const sub = (best.side + gap) / k - gap;
-            surfaces = surfaces.filter((x) => x !== best);
-            const subs = [];
-            for (let u = 0; u < k; u++) for (let v = 0; v < k; v++) subs.push({ x: best.x + u * (sub + gap), y: best.y + v * (sub + gap), side: sub, z: best.z, direct: false });
-            surfaces.push(...subs);
-            best = { ...subs[0], direct: true }; // a cell of the grid: the class's columns stand on it
-            surfaces[surfaces.length - subs.length] = best;
+            // only a straight column: on a square of nearly its own size, never on a much bigger one
+            const column = f.side <= sf.side + 1e-6 && f.side >= share * sf.side - 1e-6;
+            if (column && (!best || sf.z > best.z)) best = sf;
           }
           if (!best) {
             // a new column, as wide as the family that starts it
             const at = cell(f.side);
             if (!at) return null;
-            best = { ...at, side: f.side, z: 0, direct: true };
+            best = { ...at, side: f.side, z: 0 };
             surfaces.push(best);
           }
           // as many layers as fit under T, at most maxPile in one square
@@ -653,12 +645,12 @@ function levelLayout(
           });
           const layers = layerHeights(piles, s.sheet);
           const g: Group = { id: `${c.id}.v${serial}`, side: f.side, h: +layers.reduce((a, x) => a + x, 0).toFixed(2), kg: piles.reduce((a, q) => a + q.kg, 0), layers, piles, noTop: false };
-          // centred on the surface's own square (a grid cell: in its cell)
+          // centred on the square below
           const off = (best.side - f.side) / 2;
           out.push({ group: g, x: best.x + off, y: best.y + off, z: best.z });
           if (best.z + g.h > T + 1e-6) return null;
           // the column's top is the next surface: as wide as this square
-          const next = { x: best.x + off, y: best.y + off, side: f.side, z: best.z + g.h, direct: true };
+          const next = { x: best.x + off, y: best.y + off, side: f.side, z: best.z + g.h };
           surfaces = surfaces.filter((x) => x !== best);
           surfaces.push(next);
           pos += m;
@@ -677,14 +669,15 @@ function levelLayout(
   if (c.groups.length > 1 ? kgAll > caps.kg + 1e-6 : kgAll > caps.first + 1e-6) return null;
   const inner = insideOf(b, s);
   const Tmax = inner.H - top;
-  if (Tmax < lowest - 1e-6 || fixed.some((g) => g.h > Tmax + 1e-6)) return null;
+  if (Tmax < Math.max(lowest, minT) - 1e-6 || fixed.some((g) => g.h > Tmax + 1e-6)) return null;
   const at = (T: number) => {
     const placed = layout(inner, T);
     return placed && pieces(placed.map((p) => p.group)) === all ? placed : null;
   };
   if (!at(Tmax)) return null;
   // the lowest level line that still fits: bisection (more floor cells as T falls)
-  let lo = lowest;
+  // (no lower than `minT`: a crate moved to a roomier box keeps its stacks' height, not thinned out over the floor)
+  let lo = Math.max(lowest, minT);
   let hi = Tmax;
   if (at(lo)) hi = lo;
   else

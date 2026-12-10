@@ -60,14 +60,14 @@ describe("the works' packing history", () => {
       expect(tops[tops.length - 1] / tops[Math.floor(tops.length / 2)], crate.name).toBeLessThan(1.15);
     }
     // across the history, a column more than 25 % above its crate's median only where there is too little to level
-    // (one or two pieces a line, or a few pieces of many sizes beside a full column): 5 crates of 131
+    // (one or two pieces a line, or a few pieces of many sizes beside a full column): 1 crate of 132
     let sticking = 0;
     for (const x of usable)
       for (const c of makePlan(orderLines(x).lines, asNew(x)).crates) {
         const t = columnTops(c).sort((a, b) => a - b);
         if (t.length > 1 && t[t.length - 1] > t[Math.floor(t.length / 2)] * 1.25 && t[t.length - 1] > t[Math.floor(t.length / 2)] + 15) sticking++;
       }
-    expect(sticking).toBeLessThanOrEqual(5);
+    expect(sticking).toBeLessThanOrEqual(2);
   });
 
   it('makes crates to measure close to the works', () => {
@@ -91,6 +91,7 @@ describe("the works' packing history", () => {
 
 // the shipped defaults reached (compaction rules: nesting from 6", 1 t/m³, no mountains, uniform crates):
 // made to measure 33.8 train / 31.7 test; standard sizes 39.7 / 42.9 (crates laid out level over the floor)
-// (lower since the works' spacing rules, 50 mm between stacks, to the walls and round a nested gasket, and no small
-// gasket nested: from 32.8 / 30.7 / 38.7 / 41.9. The packing lists were packed closer than that.)
-const FLOOR = { madeTrain: 25.7, madeTest: 31.6, sizesTrain: 28.5, sizesTest: 34.2 };
+// (lower since the works' spacing rules, 50 mm between stacks, to the walls and round a nested gasket, no small
+// gasket nested, and no small stack on a bigger one, only stacked on its own size or inside: from 32.8 / 30.7 / 38.7 /
+// 41.9. The packing lists were packed closer than that, small on big.)
+const FLOOR = { madeTrain: 22.1, madeTest: 28.9, sizesTrain: 26.2, sizesTest: 32.8 };
