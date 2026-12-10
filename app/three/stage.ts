@@ -3,7 +3,7 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import type { Crate, Load, Settings } from '../model/types';
 import { Contents, LoadXray, ShapeCache, type SquareProxy } from './contents';
 import { dressTruck } from './custom';
-import { buildCrate, buildOpenCrate, buildVehicle, contactShadow, CRATE_COLORS, DARK, LIGHT, M, placeAt, squareTag, type CrateMesh, type Palette } from './models';
+import { buildCrate, buildOpenCrate, buildVehicle, contactShadow, CRATE_COLORS, DARK, LIGHT, M, placeAt, sizeTag, squareTag, type CrateMesh, type Palette } from './models';
 
 export type ViewName = '3d' | 'side' | 'top' | 'rear';
 
@@ -97,7 +97,11 @@ export class Stage {
   private step = Infinity;
   /** The open crate's contents and its squares' tags, and how far apart they are pulled. */
   private open: Contents | null = null;
+  private openGroup: THREE.Group | null = null;
   private tags: THREE.Sprite[] = [];
+  /** The square shown on its own in the crate view, and the labels of its sizes. */
+  private focused: number | null = null;
+  private focusTags: THREE.Sprite[] = [];
   private explode = 0;
   private ro: ResizeObserver;
   private down = { x: 0, y: 0 };
@@ -200,7 +204,10 @@ export class Stage {
     this.root.clear();
     this.shown = [];
     this.open = null;
+    this.openGroup = null;
     this.tags = [];
+    this.focused = null;
+    this.focusTags = [];
     this.live.clear();
     this.xrayMesh = null;
     this.holder = null;
@@ -275,18 +282,8 @@ export class Stage {
     g.add(contents);
     this.open = contents;
     this.live.add(contents);
-    // the crate's centre of gravity: a pin through the load
-    const blue = new THREE.MeshBasicMaterial({ color: this.palette.accent, transparent: true, opacity: 0.95, depthTest: false, depthWrite: false });
-    const gx = M(c.cog.x);
-    const gz = -M(c.cog.y);
-    const gy = -H / 2 + M(c.cog.z);
-    const dot = new THREE.Mesh(new THREE.SphereGeometry(0.035, 16, 10), blue);
-    dot.position.set(gx, gy, gz);
-    dot.renderOrder = 10;
-    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.005, H + 0.25, 6), blue);
-    stem.position.set(gx, 0.125, gz);
-    stem.renderOrder = 10;
-    g.add(dot, stem);
+    this.openGroup = g;
+    this.focusTags = [];
     // order tags only where they can be read: a crate of hundreds of small squares would be a wall of them
     if (contents.squares.length <= TAGGED)
       for (const sq of contents.squares) {
@@ -322,6 +319,77 @@ export class Stage {
     this.invalidate();
   }
 
+  /**
+   * Shows one square of the open crate on its own: the other squares and its cardboard go, and its stacks are lifted
+   * apart into a tower, the widest at the bottom, each size with a label; null puts the crate back.
+   */
+  focusSquare(i: number | null, colorOf: (line: string) => string) {
+    if (!this.open || !this.openGroup) return;
+    for (const t of this.focusTags) {
+      this.openGroup.remove(t);
+      t.material.map?.dispose();
+      t.material.dispose();
+    }
+    this.focusTags = [];
+    this.focused = i;
+    const c = this.open.crate;
+    if (i === null || !c.groups[i]) {
+      this.focused = null;
+      this.open.setFocus(null);
+      this.layoutSquares();
+      this.frameCrate(c);
+      this.setView(this.view);
+      this.invalidate();
+      return;
+    }
+    const sq = this.open.squares[i];
+    sq.position.copy(sq.userData.home);
+    const g = c.groups[i].group;
+    const sheet = this.settings?.sheet ?? 1;
+    // where each layer's gaskets sit in the square (as contents.ts draws them)
+    const tops: number[] = [];
+    let y = 0;
+    for (const l of g.layers) {
+      tops.push(y + sheet);
+      y += l;
+    }
+    // one level per size of gasket, the widest at the bottom; stacks of one size stand side by side on their level
+    const levels = new Map<string, { od: number; bore: number; piles: number[] }>();
+    g.piles.forEach((q, k) => {
+      const key = `${Math.round(q.od)}x${Math.round(q.bore)}`;
+      const l = levels.get(key) ?? { od: q.od, bore: q.bore, piles: [] };
+      l.piles.push(k);
+      levels.set(key, l);
+    });
+    const lifts = new Array<number>(g.piles.length).fill(0);
+    const bottom = M(tops[0]);
+    const ks = Math.min(0.8, Math.max(0.22, M(g.side) * 0.55)); // labels in step with the stack
+    let at = 0; // m above where the square's first stack starts
+    for (const l of [...levels.values()].sort((a, b) => b.od - a.od)) {
+      const piles = l.piles.map((k) => g.piles[k]);
+      const height = Math.max(...piles.map((q) => M(tops[q.n - 1] + q.thk - tops[0])));
+      for (const k of l.piles) lifts[k] = at - bottom;
+      const pcs = piles.reduce((a, q) => a + q.n, 0);
+      const tag = sizeTag(`${Math.round(l.od)} × ${Math.round(l.bore)} mm`, `${pcs} pcs${piles.length > 1 ? ` · ${piles.length} stacks` : ''}`, colorOf(piles[0].line));
+      tag.scale.set(ks, ks / 4, 1);
+      // beside the outermost stack of the level
+      const edge = Math.max(...piles.map((q) => M(q.x) + M(q.od / 2)));
+      tag.position.set(sq.position.x + edge + 0.06, sq.position.y + at + height / 2, sq.position.z);
+      this.openGroup.add(tag);
+      this.focusTags.push(tag);
+      at += height + Math.max(0.06, M(g.side) * 0.08);
+    }
+    // the squares' own tags would only clutter it
+    for (const t of this.tags) t.visible = false;
+    this.open.setFocus(i, lifts);
+    const H = M(c.outer.H);
+    const side = M(g.side);
+    this.size.set(side * 2.4, at + 0.4, side * 2.4);
+    this.centre.set(sq.position.x + side * 0.35, sq.position.y + H / 2 + at / 2, sq.position.z);
+    this.setView(this.view);
+    this.invalidate();
+  }
+
   private layoutSquares() {
     if (!this.open) return;
     const f = this.explode;
@@ -335,7 +403,7 @@ export class Stage {
       const tag = this.tags[i];
       if (tag) {
         tag.position.set(at.x, at.y + M(sq.userData.h) + 0.2, at.z);
-        tag.visible = f > 0.01;
+        tag.visible = f > 0.01 && this.focused === null;
       }
     });
     this.open.sync();
@@ -529,6 +597,12 @@ export class Stage {
     const r = this.renderer.domElement.getBoundingClientRect();
     const ray = new THREE.Raycaster();
     ray.setFromCamera(new THREE.Vector2(((cx - r.left) / r.width) * 2 - 1, -((cy - r.top) / r.height) * 2 + 1), this.camera);
+    if (this.open) {
+      // the crate view: the square (stack) under the pointer, as "square:<index>"
+      const hit = ray.intersectObjects(this.open.meshList, false).find((h) => h.instanceId !== undefined);
+      const i = hit ? this.open.squareOf(hit.object, hit.instanceId!) : null;
+      return i === null ? null : `square:${i}`;
+    }
     const hits = ray.intersectObjects(
       this.shown.filter((s) => s.mesh.group.visible).map((s) => s.mesh.body),
       false,

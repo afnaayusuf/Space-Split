@@ -207,7 +207,8 @@ export function packCrates(groups: Group[], s: Settings, deckW: number): Crate[]
     }
     left = left.filter((g) => !used.has(g));
 
-    // balance: the heaviest cell first, each to the free grid position that keeps the centre of gravity nearest the middle
+    // balance (only with `crateBalance`: the centre of gravity matters on the deck, not in the crate): the heaviest
+    // cell first, each to the free grid position that keeps the centre of gravity nearest the middle
     // cells in use: the first ones filled, and any empty cell a smaller square went into
     const filled = Math.max(cells, ...placed.map((p) => p.cell + 1));
     const aUsed = Math.min(a, filled);
@@ -226,7 +227,7 @@ export function packCrates(groups: Group[], s: Settings, deckW: number): Crate[]
     let mx = 0;
     let my = 0;
     const move = new Map<number, { dx: number; dy: number }>();
-    for (const c of [...weight.keys()].sort((p, q) => weight[q] - weight[p])) {
+    for (const c of s.crateBalance ? [...weight.keys()].sort((p, q) => weight[q] - weight[p]) : []) {
       let pick = -1;
       let bestM = Infinity;
       for (const n of free) {
@@ -243,7 +244,8 @@ export function packCrates(groups: Group[], s: Settings, deckW: number): Crate[]
       move.set(c, { dx: spotX(pick) - spotX(c), dy: spotY(pick) - spotY(c) });
     }
     for (const p of placed) {
-      const d = move.get(p.cell)!;
+      const d = move.get(p.cell);
+      if (!d) continue;
       p.x += d.dx;
       p.y += d.dy;
     }

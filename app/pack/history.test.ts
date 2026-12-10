@@ -64,5 +64,5 @@ describe("the works' packing history", () => {
 });
 
 // the shipped defaults reached (compaction rules: nesting from 6", 1 t/m³, no mountains, uniform crates):
-// made to measure 33.8 train / 31.7 test; standard sizes 41.5 / 44.2
-const FLOOR = { madeTrain: 32.8, madeTest: 30.7, sizesTrain: 40.5, sizesTest: 43.2 };
+// made to measure 33.8 train / 31.7 test; standard sizes 40.8 / 42.7 (stacks re-divided to fill the floor)
+const FLOOR = { madeTrain: 32.8, madeTest: 30.7, sizesTrain: 39.8, sizesTest: 41.7 };

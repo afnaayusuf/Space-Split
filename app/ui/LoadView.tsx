@@ -28,11 +28,6 @@ interface Props {
   busy: boolean;
 }
 
-/** Where a crate's centre of gravity sits: how far off its middle along and across, and how high. */
-export function cogText(c: Crate): string {
-  const off = Math.hypot(c.cog.x, c.cog.y);
-  return off < 15 ? `centred · ${n0(c.cog.z)} mm up` : `${n0(off)} mm off centre · ${n0(c.cog.z)} mm up`;
-}
 
 /** The handling marks the crate carries. */
 export function marks(c: Crate): string {
@@ -337,10 +332,6 @@ export function LoadView(p: Props) {
               <div>
                 <dt>Fill</dt>
                 <dd>{pct(sel.fill)}</dd>
-              </div>
-              <div>
-                <dt>Centre of gravity</dt>
-                <dd>{cogText(sel)}</dd>
               </div>
               {marks(sel) && (
                 <div>

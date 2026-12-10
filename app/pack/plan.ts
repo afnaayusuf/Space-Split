@@ -126,8 +126,9 @@ export function makePlan(lines: Line[], s: Settings): Plan {
   return {
     lines: good.length,
     pieces: good.reduce((a, g) => a + g.qty, 0),
-    piles,
-    groups,
+    // the stacks and squares as they ended up in the crates (a crate may have re-divided its stacks to fill its floor)
+    piles: crates.flatMap((c) => c.groups.flatMap((pg) => pg.group.piles)),
+    groups: crates.flatMap((c) => c.groups.map((pg) => pg.group)),
     crates,
     loads,
     skipped,

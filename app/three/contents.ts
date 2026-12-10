@@ -68,25 +68,27 @@ export interface SquareProxy extends THREE.Object3D {
 
 /** Collects instances by shape: per instance its matrix, its owner and its colour. */
 class Batches {
-  private map = new Map<THREE.BufferGeometry, { base: number[]; owner: number[]; color: number[] }>();
+  private map = new Map<THREE.BufferGeometry, { base: number[]; owner: number[]; part: number[]; color: number[] }>();
   private col = new THREE.Color();
-  add(geometry: THREE.BufferGeometry, owner: number, m: ArrayLike<number>, hex: string) {
+  /** `part`: -1 for cardboard, k for the square's k-th stack of gaskets. */
+  add(geometry: THREE.BufferGeometry, owner: number, m: ArrayLike<number>, hex: string, part = -1) {
     let b = this.map.get(geometry);
-    if (!b) this.map.set(geometry, (b = { base: [], owner: [], color: [] }));
+    if (!b) this.map.set(geometry, (b = { base: [], owner: [], part: [], color: [] }));
     for (let i = 0; i < 16; i++) b.base.push(m[i]);
     b.owner.push(owner);
+    b.part.push(part);
     this.col.set(hex);
     b.color.push(this.col.r, this.col.g, this.col.b);
   }
   /** One instanced mesh per shape, sharing one material. */
-  build(): { mesh: THREE.InstancedMesh; base: Float32Array; owner: Uint32Array }[] {
+  build(): { mesh: THREE.InstancedMesh; base: Float32Array; owner: Uint32Array; part: Int32Array }[] {
     const material = new THREE.MeshLambertMaterial({ color: '#ffffff' });
     return [...this.map].map(([geometry, b]) => {
       const mesh = new THREE.InstancedMesh(geometry, material, b.owner.length);
       mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(b.color), 3);
       mesh.frustumCulled = false; // instances spread past the shape's own bounds
       mesh.userData.shared = true; // the geometry belongs to the cache
-      return { mesh, base: new Float32Array(b.base), owner: new Uint32Array(b.owner) };
+      return { mesh, base: new Float32Array(b.base), owner: new Uint32Array(b.owner), part: new Int32Array(b.part) };
     });
   }
 }
@@ -106,7 +108,7 @@ function walk(
   shapes: ShapeCache,
   detail: 'layers' | 'stacks',
   lite: boolean,
-  add: (geometry: THREE.BufferGeometry, square: SquareProxy, m: number[], hex: string) => void,
+  add: (geometry: THREE.BufferGeometry, square: SquareProxy, m: number[], hex: string, part?: number) => void,
 ): SquareProxy[] {
   const { L, W, H } = c.outer;
   const board = lite ? shapes.sheet : shapes.box;
@@ -131,12 +133,12 @@ function walk(
       y += g.layers[k];
     }
     // the gaskets
-    for (const q of g.piles) {
+    g.piles.forEach((q, part) => {
       const { geometry: geo, scale: k1 } = shapes.ring(q.od, q.bore, lite);
       const hex = colorOf(q.line);
-      if (detail === 'layers') for (let k = 0; k < q.n; k++) add(geo, sq, mat(k1, M(q.thk), k1, M(q.x), M(tops[k]), M(-q.y)), hex);
-      else add(geo, sq, mat(k1, M(tops[q.n - 1] + q.thk - tops[0]), k1, M(q.x), M(tops[0]), M(-q.y)), hex);
-    }
+      if (detail === 'layers') for (let k = 0; k < q.n; k++) add(geo, sq, mat(k1, M(q.thk), k1, M(q.x), M(tops[k]), M(-q.y)), hex, part);
+      else add(geo, sq, mat(k1, M(tops[q.n - 1] + q.thk - tops[0]), k1, M(q.x), M(tops[0]), M(-q.y)), hex, part);
+    });
     return sq;
   });
 }
@@ -146,32 +148,59 @@ export class Contents extends THREE.Group {
   /** One per square, in packing order. */
   readonly squares: SquareProxy[];
   readonly detail: 'layers' | 'stacks';
-  private meshes: { mesh: THREE.InstancedMesh; base: Float32Array; owner: Uint32Array }[];
+  readonly crate: Crate;
+  private meshes: { mesh: THREE.InstancedMesh; base: Float32Array; owner: Uint32Array; part: Int32Array }[];
+  /** One square shown on its own: the others and its cardboard hidden, each of its stacks lifted by `lifts[k]` (m). */
+  private focus: { square: number; lifts: number[] } | null = null;
 
   constructor(c: Crate, s: Settings, colorOf: (line: string) => string, p: Palette, shapes: ShapeCache) {
     super();
+    this.crate = c;
     const rings = c.groups.reduce((a, pg) => a + pg.group.piles.reduce((b, q) => b + q.n, 0), 0);
     this.detail = rings > MAX_RINGS ? 'stacks' : 'layers';
     const batches = new Batches();
-    this.squares = walk(c, s, colorOf, p, shapes, this.detail, false, (geo, sq, m, hex) => batches.add(geo, sq.userData.index, m, hex));
+    this.squares = walk(c, s, colorOf, p, shapes, this.detail, false, (geo, sq, m, hex, part) => batches.add(geo, sq.userData.index, m, hex, part));
     this.meshes = batches.build();
     for (const m of this.meshes) this.add(m.mesh);
     this.sync();
   }
 
+  /** Shows one square on its own, its stacks lifted apart by `lifts` (m, one per stack); null shows them all again. */
+  setFocus(square: number | null, lifts: number[] = []) {
+    this.focus = square === null ? null : { square, lifts };
+    this.sync();
+  }
+
+  /** The square an instance belongs to, from a ray hit on one of the meshes. */
+  squareOf(mesh: THREE.Object3D, instance: number): number | null {
+    const m = this.meshes.find((x) => x.mesh === mesh);
+    return m ? m.owner[instance] : null;
+  }
+
+  get meshList(): THREE.InstancedMesh[] {
+    return this.meshes.map((m) => m.mesh);
+  }
+
   /** Moves every instance with its square. Squares only move, so this adds each square's position to its instances. */
   sync() {
-    for (const { mesh, base, owner } of this.meshes) {
+    const f = this.focus;
+    for (const { mesh, base, owner, part } of this.meshes) {
       const out = mesh.instanceMatrix.array as Float32Array;
       out.set(base);
       for (let i = 0; i < owner.length; i++) {
-        const sq = this.squares[owner[i]].position;
         const o = i * 16;
+        // another square, or the focused square's cardboard: collapsed to nothing
+        if (f && (owner[i] !== f.square || part[i] < 0)) {
+          out.fill(0, o, o + 16);
+          continue;
+        }
+        const sq = this.squares[owner[i]].position;
         out[o + 12] += sq.x;
-        out[o + 13] += sq.y;
+        out[o + 13] += sq.y + (f ? f.lifts[part[i]] ?? 0 : 0);
         out[o + 14] += sq.z;
       }
       mesh.instanceMatrix.needsUpdate = true;
+      mesh.computeBoundingSphere();
     }
   }
 

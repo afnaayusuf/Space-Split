@@ -1,9 +1,9 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { Crate, Line, Plan, Settings } from '../model/types';
 import type { ViewName } from '../three/stage';
 import { dims, kg, n0, pct, plural } from './format';
 import { Icon } from './icons';
-import { classColors, cogText, marks } from './LoadView';
+import { classColors, marks } from './LoadView';
 import { CrateStage } from './Stage3D';
 import { Headroom } from './Headroom';
 
@@ -25,6 +25,8 @@ export function CratesView(p: Props) {
   const [truck, setTruck] = useState<number | 'all'>('all');
   const [view, setView] = useState<ViewName>('3d');
   const [apart, setApart] = useState(false);
+  /** The stack shown on its own (its index in the crate), or null. */
+  const [focus, setFocus] = useState<number | null>(null);
   const colors = useMemo(() => classColors(plan), [plan]);
   const where = useMemo(() => {
     const m = new Map<string, { truck: number; step: number; on: string }>();
@@ -34,6 +36,23 @@ export function CratesView(p: Props) {
   const shown = plan.crates.filter((c) => truck === 'all' || where.get(c.id)?.truck === truck);
   const sel = plan.crates.find((c) => c.id === p.selected) ?? shown[0] ?? null;
   const items = sel ? p.contents(sel) : [];
+  // a different crate, or a new plan: back to the whole crate
+  useEffect(() => setFocus(null), [sel?.id, plan]);
+  const stack = sel && focus !== null ? sel.groups[focus]?.group ?? null : null;
+  // the stack's sizes, one row per size and line: its stacks side by side, its pieces counted together
+  const sizes = useMemo(() => {
+    if (!stack) return [];
+    const rows = new Map<string, { id: string; od: number; bore: number; line: string; n: number; stacks: number; nested: boolean }>();
+    for (const q of stack.piles) {
+      const key = `${Math.round(q.od)}x${Math.round(q.bore)}|${q.line}`;
+      const r = rows.get(key) ?? { id: key, od: q.od, bore: q.bore, line: q.line, n: 0, stacks: 0, nested: q.depth > 0 };
+      r.n += q.n;
+      r.stacks++;
+      rows.set(key, r);
+    }
+    return [...rows.values()].sort((a, b) => b.od - a.od || b.n - a.n);
+  }, [stack]);
+  const sizeCount = new Set(sizes.map((r) => `${Math.round(r.od)}x${Math.round(r.bore)}`)).size;
   const order = sel ? sel.groups.map((pg, i) => ({ i, side: pg.group.side, pieces: pg.group.piles.reduce((a, q) => a + q.n, 0), lines: new Set(pg.group.piles.map((q) => q.line)).size, on: pg.z > 0 })) : [];
 
   return (
@@ -81,7 +100,7 @@ export function CratesView(p: Props) {
 
       <main className="stagebox">
         {sel ? (
-          <CrateStage crate={sel} settings={p.settings} colorOf={p.colorOf} dark={p.dark} view={view} explode={apart ? 1 : 0}>
+          <CrateStage crate={sel} settings={p.settings} colorOf={p.colorOf} dark={p.dark} view={view} explode={apart && focus === null ? 1 : 0} focus={focus} onFocus={(i) => setFocus(i === focus ? null : i)}>
             <div className="stage-top">
               <div className="crate-badge">
                 <span className="crate-badge-no">{sel.no}</span>
@@ -90,6 +109,16 @@ export function CratesView(p: Props) {
                   <span>{dims(sel.inner.L, sel.inner.W, sel.inner.H)} inside</span>
                 </span>
               </div>
+              {stack && (
+                <div className="focus-bar">
+                  <span>
+                    <b>Stack {focus! + 1}</b> · {plural(sizeCount, 'size')} · {n0(sizes.reduce((a, q) => a + q.n, 0))} pcs
+                  </span>
+                  <button type="button" className="btn" onClick={() => setFocus(null)}>
+                    Back to the crate
+                  </button>
+                </div>
+              )}
             </div>
             <div className="stage-tools" role="toolbar" aria-label="View">
               <button type="button" className={`round${view === '3d' ? ' is-on' : ''}`} aria-label="3D view" title="3D view" onClick={() => setView('3d')}>
@@ -102,7 +131,7 @@ export function CratesView(p: Props) {
                 <Icon name="side" />
               </button>
               <span className="tool-gap" />
-              <button type="button" className={`round${apart ? ' is-on' : ''}`} aria-pressed={apart} aria-label="Pull the squares apart" title="Pull the squares apart" onClick={() => setApart(!apart)}>
+              <button type="button" className={`round${apart ? ' is-on' : ''}`} aria-pressed={apart} aria-label="Pull the squares apart" title="Pull the squares apart" disabled={focus !== null} onClick={() => setApart(!apart)}>
                 <Icon name="explode" />
               </button>
             </div>
@@ -142,10 +171,6 @@ export function CratesView(p: Props) {
                   <dt>Fill</dt>
                   <dd>{pct(sel.fill)}</dd>
                 </div>
-                <div>
-                  <dt>Centre of gravity</dt>
-                  <dd>{cogText(sel)}</dd>
-                </div>
                 {marks(sel) && (
                   <div>
                     <dt>Handling</dt>
@@ -162,6 +187,36 @@ export function CratesView(p: Props) {
                 )}
               </dl>
             </section>
+            {stack && (
+              <section className="card">
+                <header className="card-head">
+                  <h3>
+                    Stack {focus! + 1} <span className="muted">· {plural(sizeCount, 'size')}</span>
+                  </h3>
+                </header>
+                <ul className="contents">
+                  {sizes.map((q) => {
+                    const g = p.lines.get(q.line);
+                    return (
+                      <li key={q.id}>
+                        <span className="dot" style={{ background: p.colorOf(q.line) }} />
+                        <span className="grow">
+                          <b>
+                            {n0(q.od)} × {n0(q.bore)} mm
+                          </b>
+                          <span className="muted small clip">
+                            {g ? `SL ${g.sl} · ` : ''}
+                            {q.nested ? 'nested in the bore' : 'the stack itself'}
+                            {q.stacks > 1 ? ` · ${q.stacks} stacks` : ''}
+                          </span>
+                        </span>
+                        <b>{n0(q.n)} pcs</b>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </section>
+            )}
             <section className="card card-list">
               <header className="card-head">
                 <h3>
@@ -170,7 +225,7 @@ export function CratesView(p: Props) {
               </header>
               <ol className="order-list">
                 {order.map((o) => (
-                  <li key={o.i} className="order-row">
+                  <li key={o.i} className={`order-row is-tap${focus === o.i ? ' is-on' : ''}`} role="button" tabIndex={0} title="Show this stack on its own" onClick={() => setFocus(focus === o.i ? null : o.i)} onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && setFocus(focus === o.i ? null : o.i)}>
                     <span className="order-no">{o.i + 1}</span>
                     <span className="grow">
                       <b>{n0(o.side)} mm square</b>

@@ -146,7 +146,12 @@ column (at least 80 % of its side) or as one cell of a level grid, never centred
 Crates of one size have their contents shared out evenly; a smaller last crate becomes one
 more of the size before it when that costs at most half a crate. The load starts at the
 front wall (the centre of gravity is a tie-breaker; Settings can bring the old front gap
-back), and crates are stacked on the deck whenever that is shorter. `npm run compaction`
+back), and crates are stacked on the deck whenever that is shorter. The centre of gravity is a matter for the deck only:
+stacks are not moved about inside a crate for it, and the crate view shows none. A crate whose floor has room
+for one more of its stacks has like stacks (the same host line with the same lines nested in it) re-divided
+over more, lower ones, when that gives a smaller box or the same box with lower stacks. In the Crates view,
+tapping a stack (or its row in the packing order) shows it on its own, one level per gasket size, each
+labelled. `npm run compaction`
 measures every tier on the history against the previous engine and against the packing
 lists' own boxes on the same trailer.
 

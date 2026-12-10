@@ -80,12 +80,16 @@ interface CrateProps {
   view: ViewName;
   /** 0 = packed, 1 = pulled fully apart. */
   explode: number;
+  /** The square (stack) shown on its own, its sizes lifted apart; null for the whole crate. */
+  focus: number | null;
+  /** A tap on a square (its index), or on nothing (null). */
+  onFocus: (square: number | null) => void;
   children?: ReactNode;
 }
 
-/** One open crate with its cardboard squares and gaskets; pull it apart or step through the packing. */
+/** One open crate with its cardboard squares and gaskets; pull it apart, or tap a stack to see it on its own. */
 export function CrateStage(p: CrateProps) {
-  const { host, stage, failed } = useStage();
+  const { host, stage, failed } = useStage((id) => p.onFocus(id?.startsWith('square:') ? Number(id.slice(7)) : null));
   const shown = useRef('');
   useEffect(() => {
     if (!stage) return;
@@ -97,6 +101,7 @@ export function CrateStage(p: CrateProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [stage, p.crate, p.settings, p.colorOf, p.dark]);
   useEffect(() => stage?.setExplode(p.explode, p.crate), [stage, p.explode, p.crate]);
+  useEffect(() => stage?.focusSquare(p.focus, p.colorOf), [stage, p.focus, p.crate, p.settings, p.colorOf, p.dark]);
   useEffect(() => {
     if (shown.current) stage?.setView(p.view);
   }, [stage, p.view]);

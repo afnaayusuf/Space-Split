@@ -453,6 +453,36 @@ export function squareTag(no: number, pieces: number, accent: string): THREE.Spr
   return sp;
 }
 
+/** A label for one size of gasket in a stack shown on its own: its colour, its size and its count. */
+export function sizeTag(text: string, sub: string, hex: string): THREE.Sprite {
+  const c = document.createElement('canvas');
+  c.width = 512;
+  c.height = 128;
+  const x = c.getContext('2d')!;
+  x.fillStyle = 'rgba(255,255,255,0.94)';
+  x.beginPath();
+  x.roundRect(8, 8, 496, 112, 28);
+  x.fill();
+  x.fillStyle = hex;
+  x.beginPath();
+  x.arc(60, 64, 20, 0, Math.PI * 2);
+  x.fill();
+  x.fillStyle = '#11161d';
+  x.textBaseline = 'middle';
+  x.font = '600 40px Urbanist, Inter, system-ui, sans-serif';
+  x.fillText(text, 100, 48);
+  x.fillStyle = '#5b6472';
+  x.font = '500 28px Urbanist, Inter, system-ui, sans-serif';
+  x.fillText(sub, 100, 90);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false, transparent: true }));
+  sp.scale.set(0.64, 0.16, 1);
+  sp.center.set(0, 0.5); // anchored at its left edge, beside the rings
+  sp.renderOrder = 20;
+  return sp;
+}
+
 /** An open crate for the crate view: skid base and floor, four see-through sides, no lid. */
 export function buildOpenCrate(c: Crate, s: Settings, p: Palette): THREE.Group {
   const g = new THREE.Group();

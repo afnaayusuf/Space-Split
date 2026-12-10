@@ -1,6 +1,7 @@
-import type { Crate, Group, PlacedGroup, Settings } from '../model/types';
+import type { Crate, Group, Pile, PlacedGroup, Settings } from '../model/types';
 import { crateTare, packCrates } from './crates';
 import { MaxRects } from './maxRects';
+import { layerHeights } from './nest';
 
 /**
  * Crates from a list of standard sizes, so the crate makers build the same
@@ -293,6 +294,76 @@ export function packStandard(groups: Group[], s: Settings, deckW: number, sizes:
     const taken = new Set(made.groups.map((p) => p.group));
     crates.push(snapToRange({ ...made, id: `k${crates.length + 1}`, no: crates.length + 1, name: `Custom ${made.name}`, standard: false }, boxes, s, deckW));
     left = left.filter((g) => !taken.has(g));
+  }
+
+  // floor to spare: a family of like stacks (the same host line with the same lines nested in it) has its gaskets
+  // re-divided over more, lower stacks of the same layout, side by side, when that gives a smaller standard box, or
+  // the same box with lower stacks (three tall stacks in a 2 x 2 box become four lower ones: no empty cell)
+  if (s.resplit) {
+    const pile = s.sizeGap ?? s.pile;
+    const topOf = (placed: PlacedGroup[]) => Math.max(...placed.map((pg) => pg.z + pg.group.h));
+    for (let k = 0; k < crates.length; k++) {
+      const c = crates[k];
+      if (!c.standard) continue;
+      const floorUsed = c.groups.filter((pg) => pg.z < 1e-6).reduce((a, pg) => a + (pg.group.side + pile) ** 2, 0);
+      const free = c.inner.L * c.inner.W - floorUsed;
+      const key = (g: Group) => `${g.piles[0].line}#${[...new Set(g.piles.map((q) => q.line))].sort().join('|')}`;
+      const families = new Map<string, Group[]>();
+      for (const pg of c.groups) {
+        const g = pg.group;
+        if (g.noTop || !g.piles.every((q) => q.stack) || Math.max(...g.piles.map((q) => q.n)) < 2) continue;
+        families.set(key(g), [...(families.get(key(g)) ?? []), g]);
+      }
+      const volNow = c.outer.L * c.outer.W * c.outer.H;
+      const highNow = topOf(c.groups);
+      let best: { b: StdSize; fit: Fit; vol: number; high: number } | null = null;
+      for (const fam of families.values()) {
+        if (free < (fam[0].side + pile) ** 2) continue; // no room on the floor for one more of these
+        const template = fam.reduce((a, g) => (g.piles.length > a.piles.length ? g : a));
+        // every piece of the family, by line; how many stacks of each line the template has
+        const pieces = new Map<string, number>();
+        for (const g of fam) for (const q of g.piles) pieces.set(q.line, (pieces.get(q.line) ?? 0) + q.n);
+        const slots = new Map<string, number>();
+        for (const q of template.piles) slots.set(q.line, (slots.get(q.line) ?? 0) + 1);
+        if ([...pieces.keys()].some((l) => !slots.has(l))) continue; // a line the template has no place for
+        const others = c.groups.filter((pg) => !fam.includes(pg.group)).map((pg) => pg.group);
+        for (let m = fam.length + 1; m <= fam.length + 4; m++) {
+          // the family's pieces of each line shared out evenly over m stacks x that line's places in the template
+          const share = new Map([...pieces].map(([l, n]) => [l, { n, places: m * slots.get(l)!, given: 0 }]));
+          // every stack of the layout keeps at least one piece, or a nested ring would lose the ring it sits in
+          if ([...share.values()].some((e) => e.n < e.places)) continue;
+          const fresh: Group[] = [];
+          for (let j = 0; j < m; j++) {
+            const piles: Pile[] = [];
+            for (const t of template.piles) {
+              const e = share.get(t.line)!;
+              const base = Math.floor(e.n / e.places);
+              const n = base + (e.given < e.n - base * e.places ? 1 : 0);
+              e.given++;
+              if (!n) continue;
+              const pitch = t.pitch ?? t.thk + s.sheet;
+              piles.push({ ...t, id: `${t.id}.r${k}.${j + 1}`, n, h: +(n * pitch).toFixed(2), kg: (t.kg / t.n) * n });
+            }
+            if (!piles.length || piles[0].line !== template.piles[0].line) continue;
+            const layers = layerHeights(piles, s.sheet);
+            fresh.push({ id: `${template.id}.r${k}.${j + 1}`, side: template.side, h: +layers.reduce((a, x) => a + x, 0).toFixed(2), kg: piles.reduce((a, q) => a + q.kg, 0), layers, piles, noTop: false });
+          }
+          if (fresh.reduce((a, g) => a + g.piles.reduce((b, q) => b + q.n, 0), 0) !== [...pieces.values()].reduce((a, n) => a + n, 0)) continue;
+          const all = [...others, ...fresh].sort((a, x) => x.side - a.side || x.h - a.h);
+          for (const b of boxes) {
+            const v = b.L * b.W * b.H * IN ** 3;
+            if (v > volNow + 1e-6) break; // smallest first: none bigger than now
+            const fit = bestFit(all, b, capsOf(b));
+            if (!fit || fit.used.size !== all.length) continue;
+            const high = topOf(fit.placed);
+            const better = v < volNow - 1e-6 ? !best || v < best.vol - 1e-6 || (Math.abs(v - best.vol) < 1e-6 && high < best.high - 1) : !best ? high < highNow - 1 : best.vol >= volNow - 1e-6 && high < best.high - 1;
+            if (better) best = { b, fit, vol: v, high };
+            break; // the smallest box that takes them all, for this split
+          }
+        }
+      }
+      if (best) crates[k] = { ...makeCrate(c.no, best.b, best.fit, s), id: c.id, no: c.no };
+    }
   }
 
   // uniformity: crates of one standard size alike in weight and fill, and as few sizes as compaction allows

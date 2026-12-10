@@ -1721,3 +1721,28 @@ input[type='checkbox'] {
 .compaction-head {
   margin: 14px 0 4px;
 }
+
+/* one stack of a crate shown on its own */
+.focus-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 8px;
+  padding: 8px 8px 8px 14px;
+  border-radius: 12px;
+  background: var(--glass);
+  backdrop-filter: blur(10px);
+  box-shadow: var(--shadow);
+  font-size: 14px;
+  pointer-events: auto;
+}
+.order-row.is-tap {
+  cursor: pointer;
+  border-radius: 10px;
+}
+.order-row.is-tap:hover {
+  background: var(--surface-2);
+}
+.order-row.is-tap.is-on {
+  background: var(--accent-soft);
+}

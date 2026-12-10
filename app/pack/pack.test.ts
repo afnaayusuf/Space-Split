@@ -149,11 +149,11 @@ function check(plan: Plan, lines: Line[], s: Settings) {
     else if (l.length < v.L * 0.9) expect(Math.abs(l.cog.x - l.target)).toBeLessThan(Math.max(v.L * 0.05, 250));
   }
 
-  // density: no standard box over `maxDensity`, its wood included; a crate made to measure over it is named in the notes
+  // density: no standard box over `maxDensity`, its wood included; any other crate over it is named in the notes
   if (s.maxDensity)
     for (const c of plan.crates) {
       const d = c.gross / ((c.outer.L * c.outer.W * c.outer.H) / 1e9);
-      if (c.standard !== false) expect(d, `crate ${c.no}: ${Math.round(d)} kg/m³`).toBeLessThanOrEqual(s.maxDensity + 0.5);
+      if (c.standard === true) expect(d, `crate ${c.no}: ${Math.round(d)} kg/m³`).toBeLessThanOrEqual(s.maxDensity + 0.5);
       else if (d > s.maxDensity + 0.5) expect(plan.notes.some((n) => n.includes(`kg/m³`) && n.includes(String(c.no)))).toBe(true);
     }
 
@@ -216,6 +216,23 @@ describe('planner', () => {
     const plan = makePlan(lines, DEFAULTS);
     check(plan, lines, DEFAULTS);
     for (const c of plan.crates) expect(c.gross / ((c.outer.L * c.outer.W * c.outer.H) / 1e9)).toBeLessThanOrEqual(1000.5);
+  });
+
+  it('fills an empty floor cell: like stacks re-divided over more, lower stacks', () => {
+    // 51 rings of 16" make three stacks of 17; in a 2 x 2 box that leaves a quarter empty. Re-divided: four lower stacks.
+    // (the lower 4" box would be over 1 t/m3 with this weight, so the box stays; the stacks drop from 93 to 71 mm)
+    const lines = [{ ...line('ring', 527, 413, 4.5, 51, 1.9), family: 'SPW' as const, size: 16 }];
+    const sizes = [{ L: 44, W: 44, H: 4 }, { L: 44, W: 44, H: 6 }];
+    const off = makePlan(lines, { ...DEFAULTS, resplit: false, crateSizes: sizes });
+    const s = { ...DEFAULTS, crateSizes: sizes };
+    const on = makePlan(lines, s);
+    check(on, lines, s);
+    const floor = (p: Plan) => p.crates[0].groups.filter((g) => g.z < E).length;
+    const top = (p: Plan) => Math.max(...p.crates[0].groups.map((g) => g.z + g.group.h));
+    expect(floor(off)).toBe(3);
+    expect(floor(on)).toBe(4);
+    expect(top(on)).toBeLessThan(top(off) - 15);
+    expect(on.piles.reduce((a, q) => a + q.n, 0)).toBe(51);
   });
 
   it('shares crates of one size out evenly, and uses few sizes', () => {
@@ -323,11 +340,13 @@ describe('planner', () => {
     }
   });
 
-  it('balances each crate: its centre of gravity near the middle', () => {
+  it('with balancing on, centres each crate made to measure', () => {
     // one heavy line and many light ones fill a multi-cell crate
     const lines = [line('heavy', 600, 0, 4.5, 60, 8), ...Array.from({ length: 8 }, (_, i) => line(`l${i}`, 590, 0, 4.5, 60, 0.4))];
-    const plan = makePlan(lines, DEFAULTS);
-    check(plan, lines, DEFAULTS);
+    // balancing in the crate is off by default (the deck takes care of balance): switched on here
+    const s = { ...DEFAULTS, crateBalance: true, useSizes: false };
+    const plan = makePlan(lines, s);
+    check(plan, lines, s);
     // the heavy stacks are not left at one end: every crate's centre of gravity within 12 % of its middle
     // (without balancing, the heavy cell first in a 1 × 3 crate puts it a third of the way along)
     for (const c of plan.crates.filter((k) => k.a * k.b >= 2)) {

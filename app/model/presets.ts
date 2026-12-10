@@ -116,6 +116,8 @@ export const DEFAULTS: Settings = {
   sizeAlone: 800,
   uniform: true,
   stackShare: 0.8,
+  crateBalance: false,
+  resplit: true,
   deckWall: 50,
   deckGap: 40,
   deckTop: 100,
