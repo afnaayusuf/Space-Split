@@ -65,21 +65,47 @@ interface Orbit {
 interface Host {
   pile: Pile;
   group: number;
-  /** Free radius of the bore: half the ID less the clearance. */
-  R: number;
+  /** Half the bore. A stack nested in it keeps its clearance (`nestGap`) from this. */
+  B: number;
   centre: Pile | null;
   orbits: Orbit[];
-  /** Smallest radius known not to fit any more. */
+  /** Smallest radius plus clearance known not to fit any more. */
   fail: number;
 }
 
 /**
- * Nests smaller stacks inside the bores of bigger ones. Stacks go in largest
- * first, each into the tightest bore that still has room, so big bores are
- * kept for big stacks. Inside a bore the first stack goes in the centre; the
- * rest stand on concentric orbits round it, evenly spaced, with `ring`
- * clearance to the bore and `pile` clearance between stacks. A nested stack's
- * own bore takes smaller stacks in turn.
+ * A gasket over `nestFrom` inches nominal (one given in mm: a bore wider than
+ * that pipe, 6" pipe being 168.3 mm). Only these nest: they go inside bigger
+ * ones and take smaller ones in their bore. With `nestSmall`, smaller gaskets
+ * may go inside them too, but never take anything themselves.
+ */
+export function bigEnough(p: Pick<Pile, 'size' | 'bore'>, s: Pick<Settings, 'nestFrom'>): boolean {
+  const from = s.nestFrom ?? 0;
+  return !from || (p.size ? p.size > from : p.bore > (from + 0.625) * 25.4);
+}
+
+/** Clear room, radially, between a nested gasket's OD and the bore it stands in: `ring`, or `ringSmall` for a small gasket. */
+export function nestGap(p: Pick<Pile, 'size' | 'bore'>, s: Pick<Settings, 'nestFrom' | 'ring' | 'ringSmall'>): number {
+  return bigEnough(p, s) ? s.ring : (s.ringSmall ?? s.ring);
+}
+
+/** May `p` go inside some bigger gasket at all? */
+export function mayNest(p: Pick<Pile, 'size' | 'bore'>, s: Pick<Settings, 'nestFrom' | 'nestSmall'>): boolean {
+  return bigEnough(p, s) || !!s.nestSmall;
+}
+
+/**
+ * Nests smaller stacks inside the bores of bigger ones. Only gaskets over
+ * `nestFrom` inches nest, both the one inside and the one round it; with
+ * `nestSmall` the smaller gaskets may go inside them too, but nothing goes
+ * inside a small one. A nested gasket is at least `nestStep` smaller in OD
+ * than the one round it and keeps `ring` (a small one: `ringSmall`) clear of
+ * its bore all round, and stands no taller than the stack round it. Stacks go
+ * in largest first, each into the tightest bore that still has room, so big
+ * bores are kept for big stacks. Inside a bore the
+ * first stack goes in the centre; the rest stand on concentric orbits round
+ * it, evenly spaced, `pile` apart. A nested stack's own bore takes smaller
+ * stacks in turn.
  *
  * Every stack that fits no bore starts a group: a cardboard square as wide as
  * its OD, carrying it and everything nested in it, layer by layer.
@@ -89,30 +115,29 @@ export function nest(piles: Pile[], s: Settings): Group[] {
   const groups: { root: Pile; piles: Pile[] }[] = [];
   const hosts: Host[] = []; // by free radius, smallest first
 
-  // only a gasket over `nestFrom` inches nominal takes others; one given in mm, if its bore is wider than that pipe (6" pipe: 168.3 mm)
-  const from = s.nestFrom ?? 0;
-  const bigEnough = (p: Pile) => !from || (p.size ? p.size > from : p.bore > (from + 0.625) * 25.4);
+  const odStep = s.nestStep ?? 0;
   const addHost = (p: Pile, group: number) => {
-    const R = p.bore / 2 - s.ring;
-    if (R < 8 || p.rib || (s.nestMax > 0 && p.od > s.nestMax) || !bigEnough(p)) return;
-    const h: Host = { pile: p, group, R, centre: null, orbits: [], fail: Infinity };
+    const B = p.bore / 2;
+    if (B - Math.min(s.ring, s.ringSmall ?? s.ring) < 8 || p.rib || (s.nestMax > 0 && p.od > s.nestMax) || !bigEnough(p, s)) return;
+    const h: Host = { pile: p, group, B, centre: null, orbits: [], fail: Infinity };
     let lo = 0;
     let hi = hosts.length;
     while (lo < hi) {
       const mid = (lo + hi) >> 1;
-      if (hosts[mid].R < R) lo = mid + 1;
+      if (hosts[mid].B < B) lo = mid + 1;
       else hi = mid;
     }
     hosts.splice(lo, 0, h);
   };
 
-  /** A place for a stack of radius r in this bore (relative to the bore centre) and the orbit it uses, or null. */
-  const placeIn = (h: Host, r: number): { x: number; y: number; orbit: Orbit | null } | null => {
-    if (r > h.R + 1e-6 || r >= h.fail) return null;
+  /** A place for stack p (radius r, clearance `gap` to the bore) in this bore, relative to the bore centre, and the orbit it uses, or null. */
+  const placeIn = (h: Host, p: Pile, r: number, gap: number): { x: number; y: number; orbit: Orbit | null } | null => {
+    const R = h.B - gap;
+    if (r > R + 1e-6 || r + gap >= h.fail || p.od > h.pile.od - odStep + 1e-6) return null;
     if (!h.centre) return { x: 0, y: 0, orbit: null };
     // a free slot on an orbit made for stacks no more than twice as wide
     for (const o of h.orbits) {
-      if (o.used < o.angles.length && o.slot >= r - 1e-6 && o.slot <= r * 2) {
+      if (o.used < o.angles.length && o.slot >= r - 1e-6 && o.slot <= r * 2 && o.rho + r <= R + 1e-6) {
         const a = o.angles[o.used];
         return { x: o.rho * Math.cos(a), y: o.rho * Math.sin(a), orbit: o };
       }
@@ -121,7 +146,7 @@ export function nest(piles: Pile[], s: Settings): Group[] {
     const last = h.orbits[h.orbits.length - 1];
     const inner = last ? last.rho + last.slot : h.centre.od / 2;
     const rho = inner + s.pile + r;
-    if (rho + r > h.R + 1e-6) return null;
+    if (rho + r > R + 1e-6) return null;
     const half = Math.asin(Math.min(1, (r + s.pile / 2) / rho));
     const count = Math.max(1, Math.floor(Math.PI / half + 1e-9));
     const step = (2 * Math.PI) / count;
@@ -143,20 +168,24 @@ export function nest(piles: Pile[], s: Settings): Group[] {
     const r = p.od / 2;
     let placed = false;
     // a non-stackable gasket stands alone: nested in a bore it would have the host's next cardboard on top
-    if (s.nest && p.stack) {
+    // a small gasket nests only with `nestSmall`, and then never takes anything itself (addHost)
+    if (s.nest && p.stack && mayNest(p, s)) {
+      const gap = nestGap(p, s);
       // first host with a big enough bore
       let lo = 0;
       let hi = hosts.length;
       while (lo < hi) {
         const mid = (lo + hi) >> 1;
-        if (hosts[mid].R < r) lo = mid + 1;
+        if (hosts[mid].B - gap < r) lo = mid + 1;
         else hi = mid;
       }
       for (let i = lo; i < hosts.length && !placed; i++) {
         const h = hosts[i];
-        const at = placeIn(h, r);
+        // it goes inside the stack round it, no taller (a gasket's leeway): towering over it, it would leave the space round it empty
+        if (p.h > h.pile.h + (p.pitch ?? p.thk) + 1e-6) continue;
+        const at = placeIn(h, p, r, gap);
         if (!at) {
-          h.fail = Math.min(h.fail, r);
+          if (p.od <= h.pile.od - odStep + 1e-6) h.fail = Math.min(h.fail, r + gap);
           continue;
         }
         take(h, p, at);

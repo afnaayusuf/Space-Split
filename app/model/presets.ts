@@ -78,9 +78,9 @@ export const CRATE_SIZES: { L: number; W: number; H: number }[] = [
 ];
 
 export const DEFAULTS: Settings = {
-  ring: 15,
-  pile: 10,
-  wall: 10,
+  ring: 50,
+  pile: 50,
+  wall: 50,
   top: 25,
   sheet: 1,
   sheetEvery: 5,
@@ -90,6 +90,9 @@ export const DEFAULTS: Settings = {
   nest: true,
   nestMax: 0,
   nestFrom: 6,
+  nestSmall: false,
+  ringSmall: 50,
+  nestStep: 120,
   maxDensity: 1000,
   crateMaxSide: 2300,
   crateMaxH: 500,
@@ -111,7 +114,6 @@ export const DEFAULTS: Settings = {
   crateSizes: CRATE_SIZES,
   sizeWall: 3,
   sizeBase: 10,
-  sizeGap: 10,
   sizeTop: 15,
   sizeAlone: 800,
   uniform: true,

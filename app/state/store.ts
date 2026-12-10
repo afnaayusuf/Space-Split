@@ -42,8 +42,11 @@ function write(key: string, value: unknown): boolean {
 /** Crate settings as 3.1 shipped them, before they were tuned to the works' history. */
 const EARLIER_DEFAULTS: Record<string, unknown> = { ring: 10, pile: 20, wall: 30, top: 40, sheet: 3, maxPile: 300, crateMaxSide: 2300, crateMaxH: 1000, crateMaxKg: 2000, board: 22, skid: 100 };
 
-/** Saved settings carry this, so the upgrade from the 3.1 defaults runs once and never resets a value chosen later. */
-const SETTINGS_VERSION = 2;
+/** Clearances before the works' spacing rules (5 cm round nested gaskets, between stacks and to the walls). */
+const GAPS_BEFORE: Record<string, unknown> = { ring: 15, pile: 10, wall: 10 };
+
+/** Saved settings carry this, so each upgrade of the defaults runs once and never resets a value chosen later. */
+const SETTINGS_VERSION = 3;
 
 /** Settings as saved, with anything missing (a newer version's fields) from the defaults and anything dropped left out. */
 export function loadSettings(): Settings {
@@ -53,7 +56,9 @@ export function loadSettings(): Settings {
   const out: Record<string, unknown> = { ...defaults };
   for (const k of Object.keys(defaults)) if (k in s && typeof s[k] === typeof defaults[k]) out[k] = s[k];
   // settings saved before the tuned defaults: a value still at the old default moves to today's
-  if (!(Number(s.version) >= SETTINGS_VERSION)) for (const [k, was] of Object.entries(EARLIER_DEFAULTS)) if (s[k] === was) out[k] = defaults[k];
+  if (!(Number(s.version) >= 2)) for (const [k, was] of Object.entries(EARLIER_DEFAULTS)) if (s[k] === was) out[k] = defaults[k];
+  // settings saved before the spacing rules: a clearance still at the old default moves to today's
+  if (!(Number(s.version) >= 3)) for (const [k, was] of Object.entries(GAPS_BEFORE)) if (s[k] === was) out[k] = defaults[k];
   // the vehicle list is the current catalogue, with the user's edits to any type kept by id
   const saved = new Map((Array.isArray(s.vehicles) ? (s.vehicles as Vehicle[]) : []).map((v) => [v.id, v]));
   out.vehicles = DEFAULTS.vehicles.map((v) => ({ ...v, ...(saved.get(v.id) ?? {}) }));

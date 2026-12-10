@@ -66,7 +66,7 @@ function SizeList({ value, onChange }: { value: Size[]; onChange: (v: Size[]) =>
   );
 }
 
-function Toggle({ on, onChange, label }: { on: boolean; onChange: (v: boolean) => void; label: string }) {
+export function Toggle({ on, onChange, label }: { on: boolean; onChange: (v: boolean) => void; label: string }) {
   return (
     <button type="button" role="switch" aria-checked={on} className={`toggle${on ? ' is-on' : ''}`} onClick={() => onChange(!on)}>
       <span className="toggle-track">
@@ -114,7 +114,7 @@ export function SettingsSheet({ settings, onChange, onClose, truckName, onTruckF
           <section>
             <h3>Gaskets in the crate</h3>
             <div className="grid2">
-              <Num label="Round a nested stack" unit="mm" value={s.ring} onChange={(ring) => set({ ring })} />
+              <Num label="Nested gasket to the bore, all round" unit="mm" value={s.ring} onChange={(ring) => set({ ring })} />
               <Num label="Between stacks" unit="mm" value={s.pile} onChange={(pile) => set({ pile })} />
               <Num label="To the crate wall" unit="mm" value={s.wall} onChange={(wall) => set({ wall })} />
               <Num label="Under the lid" unit="mm" value={s.top} onChange={(top) => set({ top })} />
@@ -126,9 +126,25 @@ export function SettingsSheet({ settings, onChange, onClose, truckName, onTruckF
               <Num label="Spiral wound bow" unit="% of OD" step={0.25} value={+(s.bow * 100).toFixed(3)} onChange={(v) => set({ bow: v / 100 })} />
               <Num label="Nest in bores up to" unit="mm OD" value={s.nestMax} onChange={(nestMax) => set({ nestMax })} />
             </div>
-            <Toggle label="Nest small stacks inside bigger ones" on={s.nest} onChange={(nest) => set({ nest })} />
+            <Toggle label="Nest gaskets inside bigger ones" on={s.nest} onChange={(nest) => set({ nest })} />
+            {s.nest && (
+              <>
+                <div className="grid2">
+                  <Num label="Nest only gaskets over" unit="inch" step={1} value={s.nestFrom ?? 0} onChange={(nestFrom) => set({ nestFrom })} />
+                  <Num label="Nested gasket smaller in OD by" unit="mm" step={10} value={s.nestStep ?? 0} onChange={(nestStep) => set({ nestStep })} />
+                </div>
+                <Toggle label="Small gaskets nest too (if the client allows)" on={!!s.nestSmall} onChange={(nestSmall) => set({ nestSmall })} />
+                {s.nestSmall && (
+                  <div className="grid2">
+                    <Num label="Small gasket to the bore, all round" unit="mm" step={5} value={s.ringSmall ?? s.ring} onChange={(ringSmall) => set({ ringSmall })} />
+                  </div>
+                )}
+                <p className="muted small">
+                  Gaskets over {s.nestFrom ?? 0}" go inside bigger ones, {s.ring} mm clear of the bore all round. Smaller gaskets nest only with the switch on, and only inside one over {s.nestFrom ?? 0}"; nothing goes inside a small gasket.
+                </p>
+              </>
+            )}
             <div className="grid2">
-              <Num label="Nest only in gaskets over" unit="inch" step={1} value={s.nestFrom ?? 0} onChange={(nestFrom) => set({ nestFrom })} />
               <Num label="Most per m³ of crate" unit="kg" step={50} value={s.maxDensity ?? 0} onChange={(maxDensity) => set({ maxDensity })} />
               <Num label="A square rides on one at least" unit="% of its side" step={5} value={Math.round((s.stackShare ?? 0) * 100)} onChange={(v) => set({ stackShare: v / 100 })} />
             </div>
@@ -146,7 +162,6 @@ export function SettingsSheet({ settings, onChange, onClose, truckName, onTruckF
                 <div className="grid2">
                   <Num label="Box side" unit="mm" step={1} value={s.sizeWall ?? 3} onChange={(sizeWall) => set({ sizeWall })} />
                   <Num label="Floor and lid" unit="mm" step={1} value={s.sizeBase ?? 10} onChange={(sizeBase) => set({ sizeBase })} />
-                  <Num label="Between stacks and to the side" unit="mm" step={1} value={s.sizeGap ?? 3} onChange={(sizeGap) => set({ sizeGap })} />
                   <Num label="Under the lid" unit="mm" step={1} value={s.sizeTop ?? 15} onChange={(sizeTop) => set({ sizeTop })} />
                 </div>
                 <SizeList value={s.crateSizes ?? CRATE_SIZES} onChange={(crateSizes) => set({ crateSizes })} />

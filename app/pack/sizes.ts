@@ -1,7 +1,7 @@
 import type { Crate, Group, Pile, PlacedGroup, Settings } from '../model/types';
 import { crateTare, packCrates } from './crates';
 import { MaxRects } from './maxRects';
-import { layerHeights } from './nest';
+import { layerHeights, nestGap } from './nest';
 
 /**
  * Crates from a list of standard sizes, so the crate makers build the same
@@ -52,6 +52,22 @@ interface Caps {
 }
 
 const vol = (g: Group) => g.side * g.side * g.h;
+
+/** For each place in a list of squares, the lowest, lightest and smallest square from there on; kept while the list is tried in box after box. */
+const suffixes = new WeakMap<Group[], { lowest: Float64Array; lightest: Float64Array; smallest: Float64Array }>();
+function suffixOf(groups: Group[]) {
+  let out = suffixes.get(groups);
+  if (out && out.lowest.length === groups.length) return out;
+  const n = groups.length;
+  out = { lowest: new Float64Array(n), lightest: new Float64Array(n), smallest: new Float64Array(n) };
+  for (let i = n - 1, m = Infinity, k = Infinity, v = Infinity; i >= 0; i--) {
+    out.lowest[i] = m = Math.min(m, groups[i].h);
+    out.lightest[i] = k = Math.min(k, groups[i].kg);
+    out.smallest[i] = v = Math.min(v, vol(groups[i]));
+  }
+  suffixes.set(groups, out);
+  return out;
+}
 
 /** What of `groups` (largest first) fits in a box `inner`, laid out `flat` or stacked. */
 function fitInto(groups: Group[], inner: { L: number; W: number; H: number }, s: Settings, flat: boolean, caps: Caps): Fit {
@@ -116,23 +132,36 @@ function fitInto(groups: Group[], inner: { L: number; W: number; H: number }, s:
   };
 
   // the lowest stack from each one on: once nothing left could still go in, stop looking
-  const lowest = new Array<number>(groups.length);
-  for (let i = groups.length - 1, m = Infinity; i >= 0; i--) lowest[i] = m = Math.min(m, groups[i].h);
+  // and the lightest and the smallest: once even they would be too much, nothing further goes in
+  const { lowest, lightest, smallest } = suffixOf(groups);
+  // (the answer holds while nothing more is placed and the lowest stack left is the same)
+  let fullAt = -1;
+  let fullLow = NaN;
+  let fullWas = false;
   const full = (i: number) => {
+    if (placed.length === fullAt && lowest[i] === fullLow) return fullWas;
+    fullAt = placed.length;
+    fullLow = lowest[i];
     const side = groups[groups.length - 1].side + pile; // sorted largest first: the last is the narrowest
-    if (floor.largest >= side * side - 1e-6) return false;
-    return columns.every((c) => c.closed || c.h + lowest[i] > hc + 1e-6);
+    fullWas = floor.largest < side * side - 1e-6 && columns.every((c) => c.closed || c.h + lowest[i] > hc + 1e-6);
+    return fullWas;
   };
+  // a square that found no place: one like it (same side, height, lid) later finds none either, as the box only fills up
+  const failed = new Set<number>();
+  const keyOf = (g: Group) => Math.round(g.side * 100) * 1e7 + Math.round(g.h * 100) * 2 + (g.noTop ? 1 : 0);
 
   for (let i = 0; i < groups.length; i++) {
     const g = groups[i];
+    if (used.size && (net + lightest[i] > caps.kg + 1e-6 || filled + smallest[i] > room + 1e-6)) break;
     const tooMuch = used.size ? net + g.kg > caps.kg + 1e-6 || filled + vol(g) > room + 1e-6 || (alone && g.side < 0.8 * lead) : g.kg > caps.first + 1e-6;
     if (g.h > hc + 1e-6 || tooMuch) {
       if (i === 0) break; // the box is chosen for the first square: no use going on without it
       continue;
     }
-    const ok = flat ? onFloor(g) || onTop(g) : onTop(g) || onFloor(g);
+    const key = keyOf(g);
+    const ok = !failed.has(key) && (flat ? onFloor(g) || onTop(g) : onTop(g) || onFloor(g));
     if (!ok) {
+      failed.add(key);
       if (i === 0 || full(i)) break;
       continue;
     }
@@ -399,11 +428,42 @@ export function packStandard(groups: Group[], s: Settings, deckW: number, sizes:
         break;
       }
     }
+    // last, a crate that still has a column sticking up goes into any box no bigger where it lies level, a new size
+    // or not: wider gaps can leave a crate's squares no way to spread over its own floor
+    for (let k = 0; k < crates.length; k++) {
+      const c = crates[k];
+      if (!c.standard || !sticksUp(c.groups)) continue;
+      const volNow = c.outer.L * c.outer.W * c.outer.H;
+      for (const b of boxes) {
+        const v = b.L * b.W * b.H * IN ** 3;
+        if (v > volNow + 1e-6) break;
+        if (nameOf(b) === c.name) continue;
+        const fit = levelLayout(c, b, s, insideOf, capsOf);
+        if (!fit || sticksUp(fit.placed)) continue;
+        crates[k] = { ...makeCrate(c.no, b, fit, s), id: c.id, no: c.no };
+        break;
+      }
+    }
   }
   return crates;
 }
 
+/** A column more than a quarter, and more than 15 mm, above the crate's middle column. */
+export function sticksUp(placed: PlacedGroup[]): boolean {
+  const tops = columnTops(placed).sort((a, b) => a - b);
+  const top = tops[tops.length - 1];
+  const mid = tops[Math.floor(tops.length / 2)];
+  return tops.length > 1 && top > mid * 1.25 && top > mid + 15;
+}
+
 // ---------------------------------------------------------------------------------------------- level layout
+
+/** The top of each column: every square on the floor, with what stands on it (in the order of the floor squares). */
+function columnTops(placed: PlacedGroup[]): number[] {
+  return placed
+    .filter((p) => p.z < 1e-6)
+    .map((f) => Math.max(f.z + f.group.h, ...placed.filter((g) => g.z > 1e-6 && g.x >= f.x - 1 && g.y >= f.y - 1 && g.x + g.group.side <= f.x + f.group.side + 1 && g.y + g.group.side <= f.y + f.group.side + 1).map((g) => g.z + g.group.h)));
+}
 
 /**
  * Whether layout a is better than b in the same box: its highest top lower (the empty space under the level line,
@@ -422,9 +482,7 @@ function better(a: PlacedGroup[], b: PlacedGroup[]): boolean {
  */
 function unevenness(placed: PlacedGroup[]): { top: number; air: number } {
   const floor = placed.filter((p) => p.z < 1e-6);
-  const topOf = (f: PlacedGroup) =>
-    Math.max(f.z + f.group.h, ...placed.filter((g) => g.z > 1e-6 && g.x >= f.x - 1 && g.y >= f.y - 1 && g.x + g.group.side <= f.x + f.group.side + 1 && g.y + g.group.side <= f.y + f.group.side + 1).map((g) => g.z + g.group.h));
-  const tops = floor.map(topOf);
+  const tops = columnTops(placed);
   const top = Math.max(0, ...tops);
   return { top, air: floor.reduce((a, f, i) => a + f.group.side * f.group.side * (top - tops[i]), 0) };
 }
@@ -488,7 +546,7 @@ function levelLayout(
         count[i] += q.n;
       }
     // each slot's host: the slot one level shallower whose bore holds it
-    const host = template.map((q) => (q.depth === 0 ? -1 : template.findIndex((t) => t.depth === q.depth - 1 && Math.hypot(t.x - q.x, t.y - q.y) + q.od / 2 <= t.bore / 2 - s.ring + 0.5)));
+    const host = template.map((q) => (q.depth === 0 ? -1 : template.findIndex((t) => t.depth === q.depth - 1 && Math.hypot(t.x - q.x, t.y - q.y) + q.od / 2 <= t.bore / 2 - nestGap(q, s) + 0.5)));
     if (host.some((h, i) => h < 0 && template[i].depth > 0)) return null;
     const pitch = Math.max(...template.map((q) => q.pitch ?? q.thk + s.sheet));
     fams.push({ side: groups[0].side, pitch, layers: Math.max(...count), template, count, host, kg: template.map((q) => q.kg / q.n) });

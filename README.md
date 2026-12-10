@@ -7,8 +7,12 @@ Upload a PRN and WaveForce:
    drawn as the square with the ring raised off it;
 2. **nests** the smaller stacks inside the bores of the bigger ones, on the same
    cardboard squares — largest first, each into the tightest bore with room, the
-   first in the centre and the rest on evenly spaced rings round it — with
-   clearance round every stack;
+   first in the centre and the rest on evenly spaced rings round it. Only gaskets
+   over 6″ nest, both the one inside and the one round it; a nested gasket keeps
+   **50 mm clear of the bore all round**, is at least 120 mm smaller in OD and
+   stands no taller than the stack round it. Smaller gaskets nest only with
+   **Small gaskets nest too** on (some clients do not want it), and then only
+   inside a gasket over 6″, 50 mm clear; nothing goes inside a small gasket;
 3. packs the squares into **crates made to measure**: each crate is a grid of cells
    the size of its largest square, filled with squares nearly as big, smaller
    squares stacked on bigger ones; the grid is chosen to use the least deck area
@@ -130,7 +134,8 @@ What the history taught (each one a setting, explained in Help):
   largest square; small squares share the big box when there is room (**fill**);
 - a spiral wound gasket takes about **1 % of its OD** in height (it is not flat);
   a cardboard square to every 5 gaskets;
-- the wall clearance is tight: 10 mm plus the 22 mm plank;
+- the works' spacing rules: **50 mm between stacks** and **50 mm to the crate walls**
+  (standard boxes and crates made to measure alike), 50 mm round a nested gasket;
 - nothing nests in a bore over 1000 mm OD, nor in a gasket **WITH RIB** (pass-partition
   ribs across the bore);
 - the 300 kg box limit is the works' written rule; the history did not need a limit.
@@ -139,8 +144,9 @@ Large Series B spiral wound (ASME B16.47 B, class 150, 26–36″) are read from
 ASME B16.20 sizes; they are not on the works' chart, so check them and add weights.
 
 **Compaction first.** The planner packs for compaction at three tiers, and the Load screen
-shows each: gaskets nest (a gasket over 6" nominal takes smaller ones in its bore; one in mm,
-if its bore is wider than a 6" pipe), squares fill standard boxes, and crates fill the deck.
+shows each: gaskets nest (gaskets over 6" nominal, inside bigger ones; one in mm, if its bore
+is wider than a 6" pipe; smaller ones too with the switch on), squares fill standard boxes,
+and crates fill the deck.
 No crate is over 1 t/m³ gross. Inside a box a square rides on another only as a straight
 column (at least 80 % of its side) or as one cell of a level grid, never centred small on big.
 Crates of one size have their contents shared out evenly; a smaller last crate becomes one

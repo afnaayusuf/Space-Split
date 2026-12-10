@@ -1717,6 +1717,17 @@ input[type='checkbox'] {
 .headroom-note {
   margin: 10px 0 0;
 }
+.headroom-nest {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.headroom-nest .toggle {
+  margin: 0;
+}
+.headroom-nest p {
+  margin: 4px 0 0;
+}
 
 .compaction-head {
   margin: 14px 0 4px;

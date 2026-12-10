@@ -4,7 +4,7 @@
  *   vite-node scripts/levels.ts [settings JSON]
  *
  * Per crate: the columns (squares standing on one floor cell, one on another) and their tops. "Sticks up": a
- * column more than 25 % above the crate's median column top. "Floor": the share of the floor under squares.
+ * column more than 25 % (and 15 mm) above the crate's median column top. "Floor": the share of the floor under squares.
  */
 import { DEFAULTS } from '../app/model/presets';
 import type { Crate, Line, Settings } from '../app/model/types';
@@ -30,7 +30,7 @@ function measure(crates: Crate[], acc: { n: number; stick: number; floor: number
     });
     const sorted = [...tops].sort((a, b) => a - b);
     const med = sorted[Math.floor(sorted.length / 2)];
-    if (tops.length > 1 && Math.max(...tops) > med * 1.25) acc.stick++;
+    if (tops.length > 1 && Math.max(...tops) > med * 1.25 && Math.max(...tops) > med + 15) acc.stick++;
     if (tops.length > 1) acc.spread += (Math.max(...tops) - Math.min(...tops)) / Math.max(...tops);
     const gap = c.standard ? (S.sizeGap ?? S.pile) : S.pile;
     const wall = c.standard ? (S.sizeGap ?? S.wall) : S.wall;

@@ -44,7 +44,7 @@ function run(label: string, base: Settings) {
         if (pg.z < 1e-6) continue;
         const cx = pg.x + pg.group.side / 2, cy = pg.y + pg.group.side / 2;
         const under = c.groups.find((q) => Math.abs(q.z + q.group.h - pg.z) < 0.5 && q.x <= pg.x + 0.5 && q.y <= pg.y + 0.5 && q.x + q.group.side >= pg.x + pg.group.side - 0.5 && q.y + q.group.side >= pg.y + pg.group.side - 0.5);
-        const grid = under && Math.floor((under.group.side + (base.sizeGap ?? 10)) / (pg.group.side + (base.sizeGap ?? 10)) + 1e-9) >= 2;
+        const grid = under && Math.floor((under.group.side + (base.sizeGap ?? base.pile)) / (pg.group.side + (base.sizeGap ?? base.pile)) + 1e-9) >= 2;
         if (under && !grid && pg.group.side < 0.8 * under.group.side && Math.abs(under.x + under.group.side / 2 - cx) < 1 && Math.abs(under.y + under.group.side / 2 - cy) < 1) t.mountains++;
       }
     }

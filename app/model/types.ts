@@ -51,8 +51,8 @@ export interface Vehicle {
 
 export interface Settings {
   /** Gasket clearances. */
-  ring: number; // round a stack nested in a bore
-  pile: number; // between stacks side by side
+  ring: number; // radially, between a nested gasket's OD and the bore round it
+  pile: number; // between stacks side by side, on the floor or in one bore
   wall: number; // stack to crate wall
   top: number; // above the tallest stack, under the lid
   sheet: number; // cardboard square between gaskets
@@ -62,7 +62,10 @@ export interface Settings {
   maxPile: number; // tallest single stack
   nest: boolean;
   nestMax: number; // largest OD whose bore takes other stacks; 0 = any
-  nestFrom?: number; // only gaskets over this nominal size (inches) take others in their bore; one in mm only if its bore is wider than that pipe; 0 = any
+  nestFrom?: number; // only gaskets over this nominal size (inches) nest, inside a bigger one or taking smaller ones; one in mm if its bore is wider than that pipe; 0 = any
+  nestSmall?: boolean; // gaskets up to `nestFrom` may go inside one over it too (they take nothing themselves)
+  ringSmall?: number; // radially, between such a small gasket's OD and the bore round it
+  nestStep?: number; // a nested gasket is at least this much smaller in OD than the one round it
   maxDensity?: number; // most a crate may weigh, gross, per m³ of its outside; 0 = no limit
   /** Crates are made to measure, within these. */
   crateMaxSide: number; // longest inside side
@@ -87,7 +90,7 @@ export interface Settings {
   crateSizes?: { L: number; W: number; H: number }[];
   sizeWall?: number; // a standard box's side, each side (mm)
   sizeBase?: number; // a standard box's floor and lid together (mm)
-  sizeGap?: number; // in a standard box: between stacks and to the walls (mm)
+  sizeGap?: number; // in a standard box: between stacks and to the walls (mm); unset = `pile` and `wall`, as in a crate made to measure
   sizeTop?: number; // in a standard box: above the tallest stack (mm)
   sizePick?: 'volume' | 'fill'; // when no standard box takes everything left: the one taking the most, or the one it fills best
   sizeAlone?: number; // a gasket this wide (mm) or more shares its box only with gaskets close to its size; 0 = off

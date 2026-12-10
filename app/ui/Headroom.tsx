@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { DEFAULTS } from '../model/presets';
 import type { Plan, Settings } from '../model/types';
+import { Toggle } from './SettingsSheet';
 
 const MAX = 100;
 const STEP = 5;
@@ -68,6 +69,16 @@ export function Headroom({ settings, plan, busy, onChange }: { settings: Setting
           </>
         )}
       </p>
+      {settings.nest && (
+        <div className="headroom-nest">
+          <Toggle label={`Small gaskets nest too (up to ${settings.nestFrom ?? 0}")`} on={!!settings.nestSmall} onChange={(nestSmall) => onChange({ ...settings, nestSmall })} />
+          <p className="small muted">
+            {settings.nestSmall
+              ? `Inside gaskets over ${settings.nestFrom ?? 0}", ${settings.ringSmall ?? settings.ring} mm clear all round.`
+              : `Off: only gaskets over ${settings.nestFrom ?? 0}" nest, ${settings.ring} mm clear all round.`}
+          </p>
+        </div>
+      )}
     </section>
   );
 }
