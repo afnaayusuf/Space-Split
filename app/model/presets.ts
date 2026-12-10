@@ -79,7 +79,7 @@ export const CRATE_SIZES: { L: number; W: number; H: number }[] = [
 
 export const DEFAULTS: Settings = {
   ring: 50,
-  pile: 50,
+  pile: 10,
   wall: 50,
   top: 25,
   sheet: 1,
@@ -118,6 +118,7 @@ export const DEFAULTS: Settings = {
   sizeAlone: 800,
   uniform: true,
   stackShare: 0.8,
+  mixFrom: 7,
   crateBalance: false,
   level: true,
   deckWall: 50,

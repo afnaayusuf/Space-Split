@@ -47,6 +47,17 @@ const upInch = (v: number) => Math.ceil(v / INCH - 1e-9) * INCH;
  * With `evenSplit`, squares of a size that need more than one crate are shared
  * out evenly — 40 gaskets in two crates of 20, not 30 and 10.
  */
+/**
+ * May a square `upper` mm wide stand straight on one `under` mm wide? Only no wider than it and at least `share` of
+ * its side (a column, not a small one on a big one), and gaskets of different sizes only when both are at least
+ * `mixMm` across: smaller ones stack on their own size alone, or stand on the floor.
+ */
+export function mayStackOn(upper: number, under: number, share: number, mixMm: number): boolean {
+  if (upper > under + 1e-6) return false;
+  if (share > 0 && upper < share * under - 1e-6) return false;
+  return !(mixMm > 0 && Math.abs(upper - under) > 0.5 && Math.min(upper, under) < mixMm - 1e-6);
+}
+
 export function packCrates(groups: Group[], s: Settings, deckW: number): Crate[] {
   const { pile } = s;
   const hCap = Math.max(0, s.crateMaxH - s.top);
@@ -81,7 +92,7 @@ export function packCrates(groups: Group[], s: Settings, deckW: number): Crate[]
       const hs: number[] = [];
       for (const g of list) {
         let at = -1;
-        if (s.stackSame) at = hs.findIndex((h, n) => h + g.h <= hc + 1e-6 && !st[n][st[n].length - 1].noTop);
+        if (s.stackSame) at = hs.findIndex((h, n) => h + g.h <= hc + 1e-6 && !st[n][st[n].length - 1].noTop && mayStackOn(g.side, st[n][st[n].length - 1].side, 0, (s.mixFrom ?? 0) * 25.4));
         if (at < 0) {
           st.push([g]);
           hs.push(g.h);
@@ -181,6 +192,8 @@ export function packCrates(groups: Group[], s: Settings, deckW: number): Crate[]
         // on another square only as a straight column (nearly its size), never a smaller one on a much bigger one;
         // an empty floor cell may be shared out side by side
         if ((s.stackShare ?? 0) > 0 && g.side < s.stackShare! * c.top - 1e-6 && (split < 2 || c.h > 1e-6)) continue;
+        // a small gasket stacks only on its own size
+        if (c.h > 1e-6 && !mayStackOn(g.side, c.top, 0, (s.mixFrom ?? 0) * 25.4)) continue;
         const direct = c.top <= g.side / 0.8 || split < 2;
         const waste = direct ? c.top - g.side : (c.top + pile) / split - pile - g.side;
         if (!best || waste < best.waste - 1e-6 || (Math.abs(waste - best.waste) < 1e-6 && c.h < best.c.h)) best = { c, waste, k: direct ? 1 : split };

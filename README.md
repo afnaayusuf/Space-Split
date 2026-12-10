@@ -134,8 +134,11 @@ What the history taught (each one a setting, explained in Help):
   largest square; small squares share the big box when there is room (**fill**);
 - a spiral wound gasket takes about **1 % of its OD** in height (it is not flat);
   a cardboard square to every 5 gaskets;
-- the works' spacing rules: **50 mm between stacks** and **50 mm to the crate walls**
-  (standard boxes and crates made to measure alike), 50 mm round a nested gasket;
+- the works' spacing rules: **10 mm between stacks** side by side, **50 mm to the crate walls**
+  (standard boxes and crates made to measure alike), and 50 mm round a nested gasket and between
+  stacks in one bore;
+- gaskets of **different sizes never stand on each other under 7″ across**: a small stack goes on
+  the floor, on a stack of its own size, or inside a bigger one;
 - nothing nests in a bore over 1000 mm OD, nor in a gasket **WITH RIB** (pass-partition
   ribs across the bore);
 - the 300 kg box limit is the works' written rule; the history did not need a limit.

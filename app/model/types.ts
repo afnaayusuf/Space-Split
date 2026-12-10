@@ -98,7 +98,8 @@ export interface Settings {
   uniform?: boolean; // crates of one standard size have their contents shared out evenly, alike in weight and fill
   crateBalance?: boolean; // move the stacks about a crate made to measure to bring its centre of gravity to the middle (off: the deck takes care of balance)
   level?: boolean; // every standard crate laid out again level and spread over the floor, in the smallest box where that can be done
-  stackShare?: number; // a square rides on another only if at least this share of its side (a column), or as one cell of a level grid; 0 = any
+  stackShare?: number; // a square rides on another only if at least this share of its side (a column); 0 = any
+  mixFrom?: number; // gaskets of different sizes stand on each other only if both are at least this many inches across (OD); smaller ones only on their own size; 0 = any
   /** On the vehicle. */
   deckWall: number;
   deckGap: number;

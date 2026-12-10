@@ -16,7 +16,7 @@ const CLASSIC: Settings = {
   ...{ ring: 10, pile: 20, wall: 30, top: 40, sheet: 3, sheetEvery: 1, bow: 0, maxPile: 300, nestMax: 0 },
   ...{ crateMaxSide: 2300, crateMaxH: 1000, crateMaxKg: 2000, board: 22, skid: 100, lightKg: 0, skidKg: 0 },
   ...{ square: false, stackSame: false, fill: 0, aspect: 0, onTop: 0, inch: false, card: 3, wallPct: 0, evenSplit: false, useSizes: false },
-  ...{ nestFrom: 0, maxDensity: 0, cogShift: true, stackShare: 0 },
+  ...{ nestFrom: 0, maxDensity: 0, cogShift: true, stackShare: 0, mixFrom: 0 },
 };
 
 function line(id: string, od: number, bore: number, thk: number, qty: number, kg = 1): Line {
@@ -183,6 +183,14 @@ function check(plan: Plan, lines: Line[], s: Settings) {
         expect(pg.group.side, `crate ${c.no}: a ${Math.round(pg.group.side)} mm square on a ${Math.round(under!.group.side)} mm one`).toBeGreaterThanOrEqual(s.stackShare * under!.group.side - E);
       }
     }
+  // gaskets of different sizes stand on each other only when both are at least `mixFrom` inches across
+  if (s.mixFrom)
+    for (const c of plan.crates)
+      for (const pg of c.groups.filter((q) => q.z > E)) {
+        const under = c.groups.find((q) => Math.abs(q.z + q.group.h - pg.z) < E && q.x <= pg.x + E && q.y <= pg.y + E && q.x + q.group.side >= pg.x + pg.group.side - E && q.y + q.group.side >= pg.y + pg.group.side - E);
+        if (!under || Math.abs(under.group.side - pg.group.side) <= 0.5) continue;
+        expect(Math.min(under.group.side, pg.group.side), `crate ${c.no}: ${Math.round(pg.group.side)} mm on ${Math.round(under.group.side)} mm, under ${s.mixFrom}"`).toBeGreaterThanOrEqual(s.mixFrom * 25.4 - E);
+      }
 }
 
 describe('planner', () => {
@@ -295,6 +303,20 @@ describe('planner', () => {
         const onBig = c.groups.some((b) => b.group.piles[0].line === 'big' && Math.abs(b.z + b.group.h - g.z) < 1 && g.x >= b.x - 1 && g.x + g.group.side <= b.x + b.group.side + 1);
         expect(onBig).toBe(false);
       }
+  });
+
+  it('never stacks gaskets of different sizes under 7": each stands on the floor or on its own size', () => {
+    // 2" and 1.5" rings (105 and 86 mm: nearly alike, but both small): never one on the other
+    const lines = [{ ...line('two', 105, 56, 4.5, 60, 0.1), family: 'SPW' as const, size: 2 }, { ...line('one', 86, 45, 4.5, 60, 0.08), family: 'SPW' as const, size: 1.5 }];
+    for (const s of [DEFAULTS, { ...DEFAULTS, useSizes: false }]) {
+      const plan = makePlan(lines, s);
+      check(plan, lines, s);
+      for (const c of plan.crates)
+        for (const g of c.groups.filter((q) => q.z > E)) {
+          const under = c.groups.find((q) => Math.abs(q.z + q.group.h - g.z) < E && q.x <= g.x + E && q.y <= g.y + E && q.x + q.group.side >= g.x + g.group.side - E && q.y + q.group.side >= g.y + g.group.side - E)!;
+          expect(under.group.piles[0].line).toBe(g.group.piles[0].line);
+        }
+    }
   });
 
   it('shares crates of one size out evenly, and uses few sizes', () => {

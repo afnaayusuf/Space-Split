@@ -1,5 +1,5 @@
 import type { Crate, Group, Pile, PlacedGroup, Settings } from '../model/types';
-import { crateTare, packCrates } from './crates';
+import { crateTare, mayStackOn, packCrates } from './crates';
 import { MaxRects } from './maxRects';
 import { layerHeights, nestGap } from './nest';
 
@@ -81,6 +81,7 @@ function fitInto(groups: Group[], inner: { L: number; W: number; H: number }, s:
   const wall = s.sizeGap ?? s.wall;
   const hc = inner.H - (s.sizeTop ?? s.top);
   const share = s.stackShare ?? 0;
+  const mix = (s.mixFrom ?? 0) * 25.4;
   const floor = new MaxRects({ x: 0, y: 0, w: inner.L - 2 * wall + pile, h: inner.W - 2 * wall + pile });
   let columns: Column[] = [];
   const placed: PlacedGroup[] = [];
@@ -107,8 +108,10 @@ function fitInto(groups: Group[], inner: { L: number; W: number; H: number }, s:
       if (s.onTop > 0 && g.side < s.onTop * c.top) continue;
       const split = Math.floor((c.top + pile) / (g.side + pile) + 1e-9);
       const column = g.side >= (share || 0.8) * c.top - 1e-6;
-      // on top of another square only as a straight column, nearly its size: never a smaller one on a much bigger one
+      // on top of another square only as a straight column, nearly its size: never a smaller one on a much bigger one,
+      // and a small gasket only on its own size
       if (share > 0 && !column) continue;
+      if (!mayStackOn(g.side, c.top, 0, mix)) continue;
       const direct = column || split < 2;
       const waste = direct ? c.top - g.side : (c.top + pile) / split - pile - g.side;
       if (!best || waste < best.waste - 1e-6 || (Math.abs(waste - best.waste) < 1e-6 && c.h < best.c.h)) best = { c, waste, k: direct ? 1 : split };
@@ -603,8 +606,9 @@ function levelLayout(
           let best: (typeof surfaces)[number] | null = null;
           for (const sf of surfaces) {
             if (T - sf.z < f.pitch - 1e-6) continue;
-            // only a straight column: on a square of nearly its own size, never on a much bigger one
-            const column = f.side <= sf.side + 1e-6 && f.side >= share * sf.side - 1e-6;
+            // only a straight column: on a square of nearly its own size, never on a much bigger one; a small gasket
+            // only on its own size
+            const column = mayStackOn(f.side, sf.side, share, (s.mixFrom ?? 0) * 25.4);
             if (column && (!best || sf.z > best.z)) best = sf;
           }
           if (!best) {

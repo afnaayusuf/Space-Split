@@ -147,6 +147,7 @@ export function SettingsSheet({ settings, onChange, onClose, truckName, onTruckF
             <div className="grid2">
               <Num label="Most per m³ of crate" unit="kg" step={50} value={s.maxDensity ?? 0} onChange={(maxDensity) => set({ maxDensity })} />
               <Num label="A square rides on one at least" unit="% of its side" step={5} value={Math.round((s.stackShare ?? 0) * 100)} onChange={(v) => set({ stackShare: v / 100 })} />
+              <Num label="Different sizes stacked only over" unit="inch OD" step={0.5} value={s.mixFrom ?? 0} onChange={(mixFrom) => set({ mixFrom })} />
             </div>
             <Toggle label="Crates of one size alike in weight, few sizes" on={!!s.uniform} onChange={(uniform) => set({ uniform })} />
           </section>

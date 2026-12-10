@@ -91,7 +91,7 @@ describe("the works' packing history", () => {
 
 // the shipped defaults reached (compaction rules: nesting from 6", 1 t/m³, no mountains, uniform crates):
 // made to measure 33.8 train / 31.7 test; standard sizes 39.7 / 42.9 (crates laid out level over the floor)
-// (lower since the works' spacing rules, 50 mm between stacks, to the walls and round a nested gasket, no small
-// gasket nested, and no small stack on a bigger one, only stacked on its own size or inside: from 32.8 / 30.7 / 38.7 /
-// 41.9. The packing lists were packed closer than that, small on big.)
-const FLOOR = { madeTrain: 22.1, madeTest: 28.9, sizesTrain: 26.2, sizesTest: 32.8 };
+// (lower since the works' spacing rules, 50 mm to the walls and round a nested gasket, no small gasket nested, no
+// small stack on a bigger one and none of different sizes on each other under 7", only stacked on its own size or
+// inside: from 32.8 / 30.7 / 38.7 / 41.9. The packing lists were packed closer than that, small on big.)
+const FLOOR = { madeTrain: 23.4, madeTest: 29.0, sizesTrain: 28.7, sizesTest: 36.5 };
