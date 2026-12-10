@@ -221,6 +221,7 @@ export function readPrn(rows: string[][]): PrnRead {
       od: +od.toFixed(2),
       bore: +bore.toFixed(2),
       thk: +thk.toFixed(2),
+      size: od > 0 && sizeFrom === 'table' ? size : 0,
       qty,
       kg: +kg.toFixed(4),
       material,

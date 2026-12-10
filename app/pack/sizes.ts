@@ -6,12 +6,20 @@ import { MaxRects } from './maxRects';
  * Crates from a list of standard sizes, so the crate makers build the same
  * boxes again and again, instead of a new size for every order.
  *
- * The squares are tried in every standard box, smallest first, laid out flat
- * (side by side, smaller ones on top only when the floor is full) and stacked
- * (squares on one another first); a box takes them if they fit inside it with
- * the clearances. The smallest box that takes everything left wins; when none
- * does, the box that takes the most. Only a square too big for every standard
- * box gets a crate made to measure, marked as such (`custom`).
+ * Compaction comes first, at three tiers: gaskets nest (nest.ts), squares fill
+ * standard boxes, and crates fill the deck (load.ts). Inside a box the squares
+ * lie flat side by side; one rides on another only as a straight column (nearly
+ * the same size) or as one cell of a level grid on a much bigger square, never
+ * as a smaller square centred on a bigger one (a "mountain" that can tip). No
+ * box is heavier than `maxDensity` allows for its size.
+ *
+ * Each crate is the smallest standard box that takes everything left, or failing
+ * that, the one taking the most. With `uniform`, crates that came out one size
+ * then have their contents shared out evenly over that many crates of that size,
+ * alike in weight and fill, at no cost in volume. A square too big for every
+ * standard box gets a crate made to
+ * measure (`standard: false`), its sides rounded up to sizes already on the list
+ * where the list goes that far; beyond it (an outlier) it stays as made.
  */
 
 const IN = 25.4;
@@ -36,23 +44,32 @@ interface Fit {
   vol: number;
 }
 
+interface Caps {
+  kg: number; // most a box may carry once it has one square
+  first: number; // most its first square may weigh (the density limit: a single stack heavier than crateMaxKg is allowed, a too-dense box is not)
+  room: number; // most gasket volume in it
+}
+
+const vol = (g: Group) => g.side * g.side * g.h;
+
 /** What of `groups` (largest first) fits in a box `inner`, laid out `flat` or stacked. */
-function fitInto(groups: Group[], inner: { L: number; W: number; H: number }, s: Settings, flat: boolean): Fit {
+function fitInto(groups: Group[], inner: { L: number; W: number; H: number }, s: Settings, flat: boolean, caps: Caps): Fit {
   // a big gasket's box carries only squares close to its size: smaller ones go in a box of their own
   const lead = groups[0]?.side ?? 0;
   const alone = (s.sizeAlone ?? 0) > 0 && lead >= s.sizeAlone!;
   // room left in a box: no more than `sizeFill` of its inside in gaskets
-  const room = (s.sizeFill ?? 0) > 0 ? s.sizeFill! * inner.L * inner.W * inner.H : Infinity;
+  const room = Math.min(caps.room, (s.sizeFill ?? 0) > 0 ? s.sizeFill! * inner.L * inner.W * inner.H : Infinity);
   // standard boxes are packed as the works packs them, closer than a crate made to measure
   const pile = s.sizeGap ?? s.pile;
   const wall = s.sizeGap ?? s.wall;
   const hc = inner.H - (s.sizeTop ?? s.top);
+  const share = s.stackShare ?? 0;
   const floor = new MaxRects({ x: 0, y: 0, w: inner.L - 2 * wall + pile, h: inner.W - 2 * wall + pile });
   let columns: Column[] = [];
   const placed: PlacedGroup[] = [];
   const used = new Set<Group>();
   let net = 0;
-  let vol = 0;
+  let filled = 0;
 
   const onFloor = (g: Group) => {
     const spot = floor.find(g.side + pile, g.side + pile, false, 'corner');
@@ -65,14 +82,17 @@ function fitInto(groups: Group[], inner: { L: number; W: number; H: number }, s:
     return true;
   };
 
-  // on a square close to its own size, or several side by side on a much bigger one (as crates.ts does)
+  // on a square close to its own size (a column), or as one cell of a level grid on a much bigger one
   const onTop = (g: Group) => {
     let best: { c: Column; waste: number; k: number } | null = null;
     for (const c of columns) {
       if (c.closed || c.top + 1e-6 < g.side || c.h + g.h > hc + 1e-6) continue;
       if (s.onTop > 0 && g.side < s.onTop * c.top) continue;
       const split = Math.floor((c.top + pile) / (g.side + pile) + 1e-9);
-      const direct = c.top <= g.side / 0.8 || split < 2;
+      const column = g.side >= (share || 0.8) * c.top - 1e-6;
+      // neither a column nor a grid: a small square centred on a big one, the start of a mountain
+      if (share > 0 && !column && split < 2) continue;
+      const direct = column || split < 2;
       const waste = direct ? c.top - g.side : (c.top + pile) / split - pile - g.side;
       if (!best || waste < best.waste - 1e-6 || (Math.abs(waste - best.waste) < 1e-6 && c.h < best.c.h)) best = { c, waste, k: direct ? 1 : split };
     }
@@ -105,7 +125,8 @@ function fitInto(groups: Group[], inner: { L: number; W: number; H: number }, s:
 
   for (let i = 0; i < groups.length; i++) {
     const g = groups[i];
-    if (g.h > hc + 1e-6 || (used.size && (net + g.kg > s.crateMaxKg + 1e-6 || vol + g.side * g.side * g.h > room || (alone && g.side < 0.8 * lead)))) {
+    const tooMuch = used.size ? net + g.kg > caps.kg + 1e-6 || filled + vol(g) > room + 1e-6 || (alone && g.side < 0.8 * lead) : g.kg > caps.first + 1e-6;
+    if (g.h > hc + 1e-6 || tooMuch) {
       if (i === 0) break; // the box is chosen for the first square: no use going on without it
       continue;
     }
@@ -116,9 +137,9 @@ function fitInto(groups: Group[], inner: { L: number; W: number; H: number }, s:
     }
     used.add(g);
     net += g.kg;
-    vol += g.side * g.side * g.h;
+    filled += vol(g);
   }
-  return { placed, used, net, vol };
+  return { placed, used, net, vol: filled };
 }
 
 /** A standard box's inside: its sides and its floor and lid take `sizeWall` and `sizeBase`. */
@@ -128,15 +149,28 @@ const insideOf = (b: StdSize, s: Settings) => ({
   H: b.H * IN - (s.sizeBase ?? 25),
 });
 
+/** The wood of a box: light boxes thin-sided on no skids, heavier ones in plank on skids. */
+function wood(outer: { L: number; W: number; H: number }, net: number, s: Settings) {
+  const light = net <= (s.lightKg ?? 0);
+  const board = light ? s.lightBoard : s.board;
+  const skid = light || net <= (s.skidKg ?? 0) ? 0 : s.skid;
+  return { board, skid, tare: crateTare(outer, s, board, skid) };
+}
+
+/** Most gaskets a box of this outside size may hold without going over `maxDensity`, its own wood included. */
+function densityCap(outer: { L: number; W: number; H: number }, s: Settings): number {
+  if (!(s.maxDensity ?? 0)) return Infinity;
+  const allowed = (s.maxDensity! * outer.L * outer.W * outer.H) / 1e9; // kg, gross
+  const heavy = allowed - wood(outer, Infinity, s).tare;
+  const light = Math.min(s.lightKg ?? 0, allowed - wood(outer, 0, s).tare);
+  return Math.max(heavy, light, 0);
+}
+
 function makeCrate(n: number, b: StdSize, fit: Fit, s: Settings): Crate {
   const outer = { L: b.L * IN, W: b.W * IN, H: b.H * IN };
   const inner = insideOf(b, s);
   const net = fit.net;
-  // the wood weighs what a crate's wood weighs: light boxes thin-sided on no skids, heavier ones in plank on skids
-  const light = net <= (s.lightKg ?? 0);
-  const board = light ? s.lightBoard : s.board;
-  const skid = light || net <= (s.skidKg ?? 0) ? 0 : s.skid;
-  const tare = crateTare(outer, s, board, skid);
+  const { board, skid, tare } = wood(outer, net, s);
   const gross = net + tare;
   const at = (f: (p: PlacedGroup) => number) => fit.placed.reduce((t, p) => t + p.group.kg * f(p), 0) / Math.max(net, 1e-9);
   const side = (outer.L - inner.L) / 2;
@@ -168,44 +202,157 @@ function makeCrate(n: number, b: StdSize, fit: Fit, s: Settings): Crate {
   };
 }
 
+/**
+ * A crate made to measure, its outside rounded up to sides and heights already on
+ * the standard list, so a custom crate is a decent step on the range, not a size
+ * of its own; beyond the list's largest it stays as made (an outlier).
+ */
+function snapToRange(c: Crate, boxes: StdSize[], s: Settings, deckW: number): Crate {
+  const sides = [...new Set(boxes.flatMap((b) => [b.L, b.W]))].sort((a, b) => a - b);
+  const heights = [...new Set(boxes.map((b) => b.H))].sort((a, b) => a - b);
+  const up = (mm: number, list: number[]) => {
+    const v = list.find((x) => x * IN >= mm - 1e-6);
+    return v === undefined ? mm : v * IN;
+  };
+  const outer = { L: up(c.outer.L, sides), W: up(c.outer.W, sides), H: up(c.outer.H, heights) };
+  // never rounded past what goes across a deck: a side that fitted keeps fitting
+  if (Math.min(outer.L, outer.W) > deckW + 1e-6 && Math.min(c.outer.L, c.outer.W) <= deckW + 1e-6) {
+    if (c.outer.W <= c.outer.L) outer.W = c.outer.W;
+    else outer.L = c.outer.L;
+  }
+  const dL = outer.L - c.outer.L;
+  const dW = outer.W - c.outer.W;
+  const dH = outer.H - c.outer.H;
+  if (dL < 1e-6 && dW < 1e-6 && dH < 1e-6) return c;
+  const inner = { L: c.inner.L + dL, W: c.inner.W + dW, H: c.inner.H + dH };
+  const tare = crateTare(outer, s, c.board ?? s.board, c.skid ?? s.skid);
+  const net = c.net;
+  const gross = net + tare;
+  // the gaskets stay where they are from the inside corner, so their centre of gravity, measured from the
+  // crate's middle, moves back by half the growth; the wood's stays in the middle (crates.ts: cog = net·g / gross)
+  const n = Math.max(net, 1e-9);
+  const gx = (c.cog.x * c.gross) / n - dL / 2;
+  const gy = (c.cog.y * c.gross) / n - dW / 2;
+  const gz = (c.cog.z * c.gross - (c.tare * c.outer.H) / 2) / n;
+  const cog = { x: (net * gx) / gross, y: (net * gy) / gross, z: (net * gz + (tare * outer.H) / 2) / gross };
+  const vol = c.fill * c.inner.L * c.inner.W * c.inner.H;
+  const f1 = (v: number) => (Number.isInteger(v) ? String(v) : v.toFixed(1));
+  return { ...c, outer, inner, tare, gross, cog, fill: vol / (inner.L * inner.W * inner.H), name: `Custom ${f1(outer.L / IN)} × ${f1(outer.W / IN)} × ${f1(outer.H / IN)} in` };
+}
+
 /** Packs the squares into standard sizes; a square no standard box takes gets a crate made to measure. */
 export function packStandard(groups: Group[], s: Settings, deckW: number, sizes: StdSize[]): Crate[] {
   // a box must go across the deck (its short side), or no vehicle could carry it
   const boxes = [...sizes]
     .filter((b) => b.L > 0 && b.W > 0 && b.H > 0 && Math.min(b.L, b.W) * IN <= deckW + 1e-6)
     .sort((a, b) => a.L * a.W * a.H - b.L * b.W * b.H);
+  const outerOf = (b: StdSize) => ({ L: b.L * IN, W: b.W * IN, H: b.H * IN });
+  const capsOf = (b: StdSize, extra?: Partial<Caps>): Caps => {
+    const dense = densityCap(outerOf(b), s);
+    return { kg: Math.min(s.crateMaxKg, dense, extra?.kg ?? Infinity), first: dense, room: extra?.room ?? Infinity };
+  };
+  const bestFit = (list: Group[], b: StdSize, caps: Caps): Fit | null => {
+    const inner = insideOf(b, s);
+    if (inner.L <= 0 || inner.W <= 0 || inner.H <= 0) return null;
+    let best: Fit | null = null;
+    for (const flat of [true, false]) {
+      const fit = fitInto(list, inner, s, flat, caps);
+      if (!fit.used.has(list[0])) continue;
+      if (!best || fit.vol > best.vol + 1e-6 || (Math.abs(fit.vol - best.vol) < 1e-6 && fit.used.size > best.used.size)) best = fit;
+    }
+    return best;
+  };
+
+  const sizeOf = (c: Crate): StdSize => ({ L: c.outer.L / IN, W: c.outer.W / IN, H: c.outer.H / IN });
   let left = [...groups].sort((a, b) => b.side - a.side || b.h - a.h);
   const crates: Crate[] = [];
+  const add = (b: StdSize, fit: Fit) => {
+    crates.push(makeCrate(crates.length + 1, b, fit, s));
+    left = left.filter((g) => !fit.used.has(g));
+  };
+
   while (left.length) {
+    // the smallest box that takes everything left; failing that, the one taking the most
     let best: { b: StdSize; fit: Fit } | null = null;
     for (const b of boxes) {
-      const inner = insideOf(b, s);
-      if (inner.L <= 0 || inner.W <= 0 || inner.H <= 0) continue;
-      for (const flat of [true, false]) {
-        const fit = fitInto(left, inner, s, flat);
-        if (!fit.used.has(left[0])) continue; // a box is chosen for the biggest square left
-        const all = fit.used.size === left.length;
-        const bestAll = best !== null && best.fit.used.size === left.length;
-        // the smallest box taking everything; failing that, the one taking the most (volume), the smaller on a tie
-        // the box it fills best, or the one taking the most, the smaller on a tie
-        const share = (f: Fit, x: StdSize) => f.vol / (x.L * x.W * x.H);
-        const better = s.sizePick === 'fill' ? best !== null && share(fit, b) > share(best.fit, best.b) * 1.02 : best !== null && fit.vol > best.fit.vol * 1.02;
-        if (!best || (all && !bestAll) || (!bestAll && !all && better)) best = { b, fit };
-      }
+      const fit = bestFit(left, b, capsOf(b));
+      if (!fit) continue;
+      const all = fit.used.size === left.length;
+      const bestAll = best !== null && best.fit.used.size === left.length;
+      const share = (f: Fit, x: StdSize) => f.vol / (x.L * x.W * x.H);
+      const better = s.sizePick === 'fill' ? best !== null && share(fit, b) > share(best.fit, best.b) * 1.02 : best !== null && fit.vol > best.fit.vol * 1.02;
+      if (!best || (all && !bestAll) || (!bestAll && !all && better)) best = { b, fit };
       if (best && best.fit.used.size === left.length) break; // boxes go smallest first: the first to take everything wins
     }
-    const chosen = best as { b: StdSize; fit: Fit } | null;
-    if (chosen) {
-      crates.push(makeCrate(crates.length + 1, chosen.b, chosen.fit, s));
-      const used = chosen.fit.used;
-      left = left.filter((g) => !used.has(g));
+    if (best) {
+      add(best.b, best.fit);
       continue;
     }
-    // too big for every standard box: a crate made to measure round the biggest square and what goes with it
+    // too big (or too dense) for every standard box: a crate made to measure round the biggest square, rounded up onto the range
     const made = packCrates(left, s, deckW)[0];
     const taken = new Set(made.groups.map((p) => p.group));
-    crates.push({ ...made, id: `k${crates.length + 1}`, no: crates.length + 1, name: `Custom ${made.name}`, standard: false });
+    crates.push(snapToRange({ ...made, id: `k${crates.length + 1}`, no: crates.length + 1, name: `Custom ${made.name}`, standard: false }, boxes, s, deckW));
     left = left.filter((g) => !taken.has(g));
+  }
+
+  // uniformity: crates of one standard size alike in weight and fill, and as few sizes as compaction allows
+  if (s.uniform) {
+    const volOf = (b: StdSize) => b.L * b.W * b.H * IN ** 3;
+    /** The squares shared out evenly over n crates of size b (weight and gasket volume each within 10 % of the mean), or null. */
+    const evenly = (these: Group[], b: StdSize, n: number): Fit[] | null => {
+      const list = [...these].sort((a, x) => x.side - a.side || x.h - a.h);
+      const kg = list.reduce((a, g) => a + g.kg, 0);
+      const space = list.reduce((a, g) => a + vol(g), 0);
+      const caps = capsOf(b, { kg: Math.max(...list.map((g) => g.kg), (kg / n) * 1.1), room: Math.max(...list.map(vol), (space / n) * 1.1) });
+      const out: Fit[] = [];
+      let rest = list;
+      for (let k = 0; k < n && rest.length; k++) {
+        const f = bestFit(rest, b, caps);
+        if (!f) return null;
+        out.push(f);
+        rest = rest.filter((g) => !f.used.has(g));
+      }
+      return rest.length || out.length !== n ? null : out;
+    };
+    const replace = (old: Crate[], b: StdSize, fits: Fit[]) => {
+      const nos = old.map((c) => c.no).sort((a, x) => a - x);
+      const keep = crates.filter((c) => !old.includes(c));
+      const fresh = fits.map((f, k) => makeCrate(nos[k] ?? 0, b, f, s));
+      crates.length = 0;
+      crates.push(...keep, ...fresh);
+    };
+    // a smaller last crate becomes one more crate of the size before it: at most one per size, at least half that
+    // size's volume, and only if its contents share out evenly over them all (so at most half a crate more per size)
+    const sizes = [...new Set(crates.filter((c) => c.standard).map((c) => c.name))]
+      .map((name) => crates.find((c) => c.name === name)!)
+      .sort((a, x) => x.outer.L * x.outer.W * x.outer.H - a.outer.L * a.outer.W * a.outer.H);
+    for (const big of sizes) {
+      const b = sizeOf(big);
+      const run = crates.filter((c) => c.name === big.name);
+      if (!run.length) continue; // merged into a bigger size already
+      const tail = crates
+        .filter((c) => c.standard && c.name !== big.name && c.outer.L * c.outer.W * c.outer.H < volOf(b) && c.outer.L * c.outer.W * c.outer.H >= 0.5 * volOf(b))
+        .sort((a, x) => x.outer.L * x.outer.W * x.outer.H - a.outer.L * a.outer.W * a.outer.H)[0];
+      if (!tail) continue;
+      const fits = evenly([...run, tail].flatMap((c) => c.groups.map((pg) => pg.group)), b, run.length + 1);
+      if (fits) replace([...run, tail], b, fits);
+    }
+    // crates that are one size: their contents shared out evenly over that many, at no cost in volume
+    for (const name of new Set(crates.filter((c) => c.standard).map((c) => c.name))) {
+      const same = crates.filter((c) => c.name === name);
+      if (same.length < 2) continue;
+      const nets = same.map((c) => c.net);
+      const fits = evenly(same.flatMap((c) => c.groups.map((pg) => pg.group)), sizeOf(same[0]), same.length);
+      if (!fits) continue;
+      const after = fits.map((f) => f.net);
+      if (Math.max(...after) - Math.min(...after) < Math.max(...nets) - Math.min(...nets)) replace(same, sizeOf(same[0]), fits);
+    }
+    // numbered and named in the order they stand: biggest first
+    crates.sort((a, x) => x.outer.L * x.outer.W * x.outer.H - a.outer.L * a.outer.W * a.outer.H);
+    crates.forEach((c, k) => {
+      c.no = k + 1;
+      c.id = `k${k + 1}`;
+    });
   }
   return crates;
 }

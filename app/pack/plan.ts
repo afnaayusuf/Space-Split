@@ -100,6 +100,24 @@ export function makePlan(lines: Line[], s: Settings): Plan {
   if (heavy) notes.push(`${heavy} ${heavy === 1 ? 'crate holds' : 'crates hold'} more than ${s.crateMaxKg} kg: one stack is heavier than the crate limit.`);
   const tall = crates.filter((c) => c.inner.H > s.crateMaxH).length;
   if (tall) notes.push(`${tall} ${tall === 1 ? 'crate is' : 'crates are'} taller than ${s.crateMaxH} mm inside: one stack needs the room.`);
+  // compaction, tier by tier: nesting, gaskets in crates, crates on the deck
+  const disc = (od: number) => od * od; // a stack's square, as it stands on a cardboard square
+  const allSquares = piles.reduce((a, p) => a + disc(p.od), 0);
+  const groupSquares = groups.reduce((a, g) => a + g.side * g.side, 0);
+  const gasketVol = crates.reduce((a, c) => a + c.groups.reduce((b, pg) => b + pg.group.side * pg.group.side * pg.group.h, 0), 0);
+  const insideVol = crates.reduce((a, c) => a + c.inner.L * c.inner.W * c.inner.H, 0);
+  const deckUsed = loads.reduce((a, l) => a + l.length * space(l.vehicle, s).W, 0);
+  const onFloor = loads.reduce((a, l) => a + l.placed.filter((p) => p.z < 1e-6).reduce((b, p) => b + p.L * p.W, 0), 0);
+  const density = (c: (typeof crates)[number]) => c.gross / ((c.outer.L * c.outer.W * c.outer.H) / 1e9);
+  const compaction = {
+    nested: allSquares ? 1 - groupSquares / allSquares : 0,
+    fill: insideVol ? gasketVol / insideVol : 0,
+    deck: deckUsed ? onFloor / deckUsed : 0,
+    metres: loads.reduce((a, l) => a + l.length, 0) / 1000,
+    densest: crates.length ? Math.max(...crates.map(density)) : 0,
+  };
+  const dense = s.maxDensity ? crates.filter((c) => density(c) > s.maxDensity! + 0.5) : [];
+  if (dense.length) notes.push(`${dense.length} ${dense.length === 1 ? 'crate is' : 'crates are'} over ${s.maxDensity} kg/m³: crate ${dense.map((c) => c.no).join(', ')} (one stack too dense for any box).`);
   const est = good.filter((g) => g.weightFrom === 'estimate').length;
   if (est) notes.push(`${est} ${est === 1 ? 'line has' : 'lines have'} an estimated weight.`);
 
@@ -120,5 +138,6 @@ export function makePlan(lines: Line[], s: Settings): Plan {
     ms: Math.round(t1 - t0),
     fleet,
     auto,
+    compaction,
   };
 }

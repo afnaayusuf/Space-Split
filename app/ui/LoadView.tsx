@@ -130,6 +130,31 @@ export function LoadView(p: Props) {
               <dd>{plan.loads.length}</dd>
             </div>
           </dl>
+          {plan.compaction && (
+            <>
+              <p className="eyebrow compaction-head">Compaction</p>
+              <dl className="leaders">
+                <div title="Floor area the stacks would take side by side, saved by nesting smaller gaskets inside the bores of bigger ones">
+                  <dt>Nesting saves</dt>
+                  <dd>{pct(plan.compaction.nested)}</dd>
+                </div>
+                <div title="Gasket volume over the crates' inside volume">
+                  <dt>Crates filled</dt>
+                  <dd>{pct(plan.compaction.fill)}</dd>
+                </div>
+                <div title="Crates' footprint on the floor over the deck area used (loading metres × clear width)">
+                  <dt>Deck used</dt>
+                  <dd>
+                    {pct(plan.compaction.deck)} · {plan.compaction.metres.toFixed(1)} m
+                  </dd>
+                </div>
+                <div title="The densest crate, gross kg per m³ of its outside">
+                  <dt>Densest crate</dt>
+                  <dd>{Math.round(plan.compaction.densest)} kg/m³</dd>
+                </div>
+              </dl>
+            </>
+          )}
         </section>
 
         <Headroom settings={p.settings} plan={plan} busy={p.busy} onChange={p.onSettings} />

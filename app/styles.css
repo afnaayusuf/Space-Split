@@ -1717,3 +1717,7 @@ input[type='checkbox'] {
 .headroom-note {
   margin: 10px 0 0;
 }
+
+.compaction-head {
+  margin: 14px 0 4px;
+}

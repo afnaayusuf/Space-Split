@@ -127,6 +127,12 @@ export function SettingsSheet({ settings, onChange, onClose, truckName, onTruckF
               <Num label="Nest in bores up to" unit="mm OD" value={s.nestMax} onChange={(nestMax) => set({ nestMax })} />
             </div>
             <Toggle label="Nest small stacks inside bigger ones" on={s.nest} onChange={(nest) => set({ nest })} />
+            <div className="grid2">
+              <Num label="Nest only in gaskets over" unit="inch" step={1} value={s.nestFrom ?? 0} onChange={(nestFrom) => set({ nestFrom })} />
+              <Num label="Most per m³ of crate" unit="kg" step={50} value={s.maxDensity ?? 0} onChange={(maxDensity) => set({ maxDensity })} />
+              <Num label="A square rides on one at least" unit="% of its side" step={5} value={Math.round((s.stackShare ?? 0) * 100)} onChange={(v) => set({ stackShare: v / 100 })} />
+            </div>
+            <Toggle label="Crates of one size alike in weight, few sizes" on={!!s.uniform} onChange={(uniform) => set({ uniform })} />
           </section>
 
           <section>
@@ -237,6 +243,7 @@ export function SettingsSheet({ settings, onChange, onClose, truckName, onTruckF
               ))}
             </div>
             <Toggle label="One crate across four" on={s.bridge} onChange={(bridge) => set({ bridge })} />
+            <Toggle label="Leave a gap at the front for the centre of gravity" on={!!s.cogShift} onChange={(cogShift) => set({ cogShift })} />
           </section>
 
           <section>

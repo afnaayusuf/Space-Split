@@ -63,5 +63,6 @@ describe("the works' packing history", () => {
   });
 });
 
-// the shipped defaults reached: made to measure 38.6 train / 41.0 test; standard sizes 46.8 / 43.9 (tuned: npm run tune:sizes)
-const FLOOR = { madeTrain: 37.6, madeTest: 40, sizesTrain: 45.8, sizesTest: 42.9 };
+// the shipped defaults reached (compaction rules: nesting from 6", 1 t/m³, no mountains, uniform crates):
+// made to measure 33.8 train / 31.7 test; standard sizes 41.5 / 44.2
+const FLOOR = { madeTrain: 32.8, madeTest: 30.7, sizesTrain: 40.5, sizesTest: 43.2 };

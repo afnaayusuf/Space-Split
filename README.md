@@ -138,6 +138,18 @@ What the history taught (each one a setting, explained in Help):
 Large Series B spiral wound (ASME B16.47 B, class 150, 26–36″) are read from the
 ASME B16.20 sizes; they are not on the works' chart, so check them and add weights.
 
+**Compaction first.** The planner packs for compaction at three tiers, and the Load screen
+shows each: gaskets nest (a gasket over 6" nominal takes smaller ones in its bore; one in mm,
+if its bore is wider than a 6" pipe), squares fill standard boxes, and crates fill the deck.
+No crate is over 1 t/m³ gross. Inside a box a square rides on another only as a straight
+column (at least 80 % of its side) or as one cell of a level grid, never centred small on big.
+Crates of one size have their contents shared out evenly; a smaller last crate becomes one
+more of the size before it when that costs at most half a crate. The load starts at the
+front wall (the centre of gravity is a tie-breaker; Settings can bring the old front gap
+back), and crates are stacked on the deck whenever that is shorter. `npm run compaction`
+measures every tier on the history against the previous engine and against the packing
+lists' own boxes on the same trailer.
+
 **Standard crate sizes.** Crates are picked from a list of standard sizes (Settings →
 Crates · standard sizes; it starts as every box size on the packing check lists that fits
 across a deck), so the crate makers build the same boxes again and again. Each crate is

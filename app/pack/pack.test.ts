@@ -15,6 +15,7 @@ const CLASSIC: Settings = {
   ...{ ring: 10, pile: 20, wall: 30, top: 40, sheet: 3, sheetEvery: 1, bow: 0, maxPile: 300, nestMax: 0 },
   ...{ crateMaxSide: 2300, crateMaxH: 1000, crateMaxKg: 2000, board: 22, skid: 100, lightKg: 0, skidKg: 0 },
   ...{ square: false, stackSame: false, fill: 0, aspect: 0, onTop: 0, inch: false, card: 3, wallPct: 0, evenSplit: false, useSizes: false },
+  ...{ nestFrom: 0, maxDensity: 0, cogShift: true, stackShare: 0 },
 };
 
 function line(id: string, od: number, bore: number, thk: number, qty: number, kg = 1): Line {
@@ -141,10 +142,44 @@ function check(plan: Plan, lines: Line[], s: Settings) {
         expect(new Set(under.map((u) => `${u.L}x${u.W}x${u.H}`)).size).toBe(1);
       }
     }
-    // centre of gravity near where it should be, when the load is long enough to put it there
+    // compaction first: the load starts at the front wall; only with `cogShift` is it moved for the balance,
+    // and then its centre of gravity is near where it should be when the load is long enough to put it there
     // (a crate on a 2 m pickup cannot always sit right on the point; 250 mm is the least asked)
-    if (l.length < v.L * 0.9) expect(Math.abs(l.cog.x - l.target)).toBeLessThan(Math.max(v.L * 0.05, 250));
+    if (!s.cogShift) expect(Math.min(...l.placed.map((p) => p.x)), `load ${l.no} starts at the front wall`).toBeCloseTo(s.deckWall, 3);
+    else if (l.length < v.L * 0.9) expect(Math.abs(l.cog.x - l.target)).toBeLessThan(Math.max(v.L * 0.05, 250));
   }
+
+  // density: no standard box over `maxDensity`, its wood included; a crate made to measure over it is named in the notes
+  if (s.maxDensity)
+    for (const c of plan.crates) {
+      const d = c.gross / ((c.outer.L * c.outer.W * c.outer.H) / 1e9);
+      if (c.standard !== false) expect(d, `crate ${c.no}: ${Math.round(d)} kg/m³`).toBeLessThanOrEqual(s.maxDensity + 0.5);
+      else if (d > s.maxDensity + 0.5) expect(plan.notes.some((n) => n.includes(`kg/m³`) && n.includes(String(c.no)))).toBe(true);
+    }
+
+  // nesting: a nested stack sits in the bore of a gasket over `nestFrom` inches (in mm: a bore wider than that pipe)
+  if (s.nestFrom) {
+    const bigEnough = (q: Plan['piles'][number]) => (q.size ? q.size > s.nestFrom! : q.bore > (s.nestFrom! + 0.625) * 25.4);
+    for (const g of plan.groups)
+      for (const p of g.piles.filter((q) => q.depth > 0)) {
+        const host = g.piles.find((q) => q.depth === p.depth - 1 && Math.hypot(p.x - q.x, p.y - q.y) + p.od / 2 <= q.bore / 2 - s.ring + E);
+        expect(host, `${p.id} sits in a bore`).toBeTruthy();
+        expect(bigEnough(host!), `${p.id} nests in ${host!.id}, not over ${s.nestFrom}"`).toBe(true);
+      }
+  }
+
+  // no mountains in any crate: a square on another is a column (nearly its size) or a cell of a grid, never centred small on big
+  if (s.stackShare)
+    for (const c of plan.crates) {
+      for (const pg of c.groups.filter((q) => q.z > E)) {
+        const under = c.groups.find((q) => Math.abs(q.z + q.group.h - pg.z) < E && q.x <= pg.x + E && q.y <= pg.y + E && q.x + q.group.side >= pg.x + pg.group.side - E && q.y + q.group.side >= pg.y + pg.group.side - E)!;
+        const centred = Math.abs(under.x + under.group.side / 2 - (pg.x + pg.group.side / 2)) < 1 && Math.abs(under.y + under.group.side / 2 - (pg.y + pg.group.side / 2)) < 1;
+        // the middle cell of an odd grid is centred too: a mountain is a centred square too wide to be one of a grid of two or more across
+        const pileGap = c.standard ? (s.sizeGap ?? s.pile) : s.pile;
+        const grid = Math.floor((under.group.side + pileGap) / (pg.group.side + pileGap) + 1e-9) >= 2;
+        if (centred && !grid) expect(pg.group.side, `crate ${c.no}: a small square centred on a big one`).toBeGreaterThanOrEqual(s.stackShare * under.group.side - E);
+      }
+    }
 }
 
 describe('planner', () => {
@@ -156,11 +191,45 @@ describe('planner', () => {
     const big = plan.groups.find((g) => g.piles[0].line === 'big')!;
     expect(big.piles.some((p) => p.line === 'mid')).toBe(true);
     expect(plan.groups.length).toBeLessThan(plan.piles.length);
-    // by default nothing nests in a bore over `nestMax` (1200 > 1000), but the mid stack still takes the small ones
+    // by default only gaskets over 6" take others: the big and mid bores do, the small one (100 mm bore) does not
     const works = makePlan(lines, DEFAULTS);
     check(works, lines, DEFAULTS);
-    expect(works.groups.find((g) => g.piles[0].line === 'big')!.piles).toHaveLength(1);
-    expect(works.groups.find((g) => g.piles[0].line === 'mid')!.piles.some((p) => p.line === 'small')).toBe(true);
+    expect(works.groups.find((g) => g.piles[0].line === 'big')!.piles.some((p) => p.line === 'mid')).toBe(true);
+    expect(works.piles.filter((p) => p.line === 'tiny').every((p) => !works.piles.some((q) => q.line === 'small' && q.depth === p.depth - 1 && Math.hypot(p.x - q.x, p.y - q.y) < q.bore / 2))).toBe(true);
+  });
+
+  it('nests only in gaskets over 6": a 4" ring takes nothing, a 10" ring does', () => {
+    const small = { ...line('four', 174.8, 106.4, 4.5, 10, 0.33), size: 4 };
+    const large = { ...line('ten', 339.7, 273.1, 4.5, 10, 0.9), size: 10 };
+    const ring = line('ring', 60, 30, 3, 10, 0.02);
+    for (const [host, nests] of [[small, false], [large, true]] as const) {
+      const lines = [host, ring];
+      const plan = makePlan(lines, DEFAULTS);
+      check(plan, lines, DEFAULTS);
+      expect(plan.piles.some((p) => p.line === 'ring' && p.depth > 0)).toBe(nests);
+    }
+  });
+
+  it('keeps every crate at or under 1 t/m³, wood included', () => {
+    // small dense rings: 900 kg of steel in pieces of 2 kg
+    const lines = [line('dense', 120, 60, 6, 450, 2)];
+    const plan = makePlan(lines, DEFAULTS);
+    check(plan, lines, DEFAULTS);
+    for (const c of plan.crates) expect(c.gross / ((c.outer.L * c.outer.W * c.outer.H) / 1e9)).toBeLessThanOrEqual(1000.5);
+  });
+
+  it('shares crates of one size out evenly, and uses few sizes', () => {
+    // 1 200 kg of one 24" ring, in 42 kg stacks: over the 300 kg limit, so several crates of one size, alike in
+    // weight; the last stack may take a smaller box when one more big crate would cost more volume than it saves
+    const lines = [{ ...line('ring', 717.6, 603.3, 4.5, 600, 2), size: 24 }];
+    const plan = makePlan(lines, DEFAULTS);
+    check(plan, lines, DEFAULTS);
+    expect(plan.crates.length).toBeGreaterThan(1);
+    expect(new Set(plan.crates.map((c) => c.name)).size).toBeLessThanOrEqual(2);
+    for (const name of new Set(plan.crates.map((c) => c.name))) {
+      const net = plan.crates.filter((c) => c.name === name).map((c) => c.net);
+      expect(Math.max(...net) / Math.min(...net), name).toBeLessThan(1.15);
+    }
   });
 
   it('nests nothing in a gasket with ribs across its bore', () => {
@@ -183,9 +252,9 @@ describe('planner', () => {
     const stackH = 30 * (4.5 + CLASSIC.sheet);
     const high = Math.floor((CLASSIC.crateMaxH - CLASSIC.top) / stackH);
     expect(c.inner.H).toBe(Math.ceil((high * stackH + CLASSIC.top) / 10) * 10);
-    // three such crates stand side by side across a 2.45 m deck
+    // three such crates stand side by side across a 2.45 m deck (on the floor; more may stand on them)
     const rows = new Map<number, number>();
-    for (const p of plan.loads[0].placed) rows.set(Math.round(p.x), (rows.get(Math.round(p.x)) ?? 0) + 1);
+    for (const p of plan.loads[0].placed.filter((q) => q.z < E)) rows.set(Math.round(p.x), (rows.get(Math.round(p.x)) ?? 0) + 1);
     expect(Math.max(...rows.values())).toBe(3);
   });
 

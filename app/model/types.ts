@@ -12,6 +12,8 @@ export interface Line {
   od: number;
   bore: number; // inside diameter
   thk: number;
+  /** Nominal size in inches (8 for an 8" gasket); 0 when the line gives its sizes in mm (NS, as per drawing). */
+  size?: number;
   qty: number;
   kg: number; // per piece
   material: string;
@@ -60,6 +62,8 @@ export interface Settings {
   maxPile: number; // tallest single stack
   nest: boolean;
   nestMax: number; // largest OD whose bore takes other stacks; 0 = any
+  nestFrom?: number; // only gaskets over this nominal size (inches) take others in their bore; one in mm only if its bore is wider than that pipe; 0 = any
+  maxDensity?: number; // most a crate may weigh, gross, per m³ of its outside; 0 = no limit
   /** Crates are made to measure, within these. */
   crateMaxSide: number; // longest inside side
   crateMaxH: number; // inside height
@@ -88,11 +92,14 @@ export interface Settings {
   sizePick?: 'volume' | 'fill'; // when no standard box takes everything left: the one taking the most, or the one it fills best
   sizeAlone?: number; // a gasket this wide (mm) or more shares its box only with gaskets close to its size; 0 = off
   sizeFill?: number; // a standard box is filled to at most this share of its inside; 0 = no limit
+  uniform?: boolean; // crates of one standard size have their contents shared out evenly, alike in weight and fill
+  stackShare?: number; // a square rides on another only if at least this share of its side (a column), or as one cell of a level grid; 0 = any
   /** On the vehicle. */
   deckWall: number;
   deckGap: number;
   deckTop: number;
   stacking: 'auto' | 'always' | 'never';
+  cogShift?: boolean; // leave a gap at the front of the deck to bring the centre of gravity onto its ideal point
   tiers: number; // most identical crates in one stack
   bridge: boolean;
   vehicleId: string;
@@ -122,6 +129,7 @@ export interface Pile {
   stack: boolean; // false: one gasket, nothing on top of it
   rotate: boolean;
   rib?: boolean; // ribs across the bore: nothing nests in it
+  size?: number; // the line's nominal size, inches (0: sizes in mm)
 }
 
 /**
@@ -217,6 +225,8 @@ export interface Plan {
   /** With the vehicle on Auto: how each vehicle type would do, best first. */
   fleet: FleetOption[];
   auto: boolean;
+  /** Compaction at its three tiers, 0–1, and the densest crate. Missing in older plans. */
+  compaction?: Compaction;
 }
 
 export interface FleetOption {
@@ -227,4 +237,12 @@ export interface FleetOption {
   kgUse: number; // payload used, 0–1, over all the vehicles
   lengthUse: number; // loading length used, 0–1
   chosen: boolean;
+}
+
+export interface Compaction {
+  nested: number; // floor area the stacks would take side by side, saved by nesting them in bores
+  fill: number; // gasket volume over the crates' inside volume
+  deck: number; // crates' footprint on the floor over the deck area used (loading metres × clear width)
+  metres: number; // loading metres, all vehicles
+  densest: number; // the densest crate, kg gross per m³ outside
 }

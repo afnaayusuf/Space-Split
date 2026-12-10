@@ -270,7 +270,8 @@ function arrange(rows: Row[], v: Vehicle, sp: Space, s: Settings) {
     }
     const length = pos - s.deckGap;
     const rel = m / kg;
-    const offset = Math.min(Math.max(target - rel, 0), Math.max(0, sp.L - length));
+    // compaction first: the load starts at the front wall; only with `cogShift` may it start further back for the balance
+    const offset = s.cogShift ? Math.min(Math.max(target - rel, 0), Math.max(0, sp.L - length)) : 0;
     const err = Math.abs(offset + rel - target);
     return { cost: err * 20 + offset, offset, length };
   };
@@ -381,15 +382,17 @@ function plan(crates: Crate[], v: Vehicle, s: Settings, stack: boolean): LoadRes
 }
 
 /**
- * Loads the crates. With stacking on "auto" the crates go single-high when one
- * vehicle takes them that way, and stacked (by the two rules above) only when
- * that saves a vehicle.
+ * Loads the crates. With stacking on "auto" the crates are stacked (by the two
+ * rules above) when that is more compact: fewer vehicles, or as many vehicles
+ * and less deck length; otherwise they go single-high.
  */
 export function loadCrates(crates: Crate[], v: Vehicle, s: Settings): LoadResult {
   if (s.stacking === 'never') return plan(crates, v, s, false);
   if (s.stacking === 'always') return plan(crates, v, s, true);
   const flat = plan(crates, v, s, false);
-  if (flat.loads.length <= 1) return flat;
   const stacked = plan(crates, v, s, true);
-  return stacked.loads.length < flat.loads.length ? stacked : flat;
+  const metres = (r: LoadResult) => r.loads.reduce((a, l) => a + l.length, 0);
+  if (stacked.stranded.length > flat.stranded.length) return flat;
+  if (stacked.loads.length !== flat.loads.length) return stacked.loads.length < flat.loads.length ? stacked : flat;
+  return metres(stacked) < metres(flat) * 0.99 ? stacked : flat;
 }

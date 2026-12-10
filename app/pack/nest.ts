@@ -32,7 +32,7 @@ export function makePiles(lines: Line[], s: Settings): Pile[] {
     let extra = g.qty - base * count;
     for (let k = 0; k < count; k++) {
       const n = base + (extra-- > 0 ? 1 : 0);
-      out.push({ id: `${g.id}.${k + 1}`, line: g.id, od: g.od, bore: g.bore, thk, pitch: layer, h: +(n * layer).toFixed(2), n, kg: n * g.kg, x: 0, y: 0, depth: 0, stack, rotate: canRotate(g), ...(g.rib ? { rib: true } : {}) });
+      out.push({ id: `${g.id}.${k + 1}`, line: g.id, od: g.od, bore: g.bore, thk, pitch: layer, h: +(n * layer).toFixed(2), n, kg: n * g.kg, x: 0, y: 0, depth: 0, stack, rotate: canRotate(g), ...(g.rib ? { rib: true } : {}), size: g.size ?? 0 });
     }
   }
   return out;
@@ -89,9 +89,12 @@ export function nest(piles: Pile[], s: Settings): Group[] {
   const groups: { root: Pile; piles: Pile[] }[] = [];
   const hosts: Host[] = []; // by free radius, smallest first
 
+  // only a gasket over `nestFrom` inches nominal takes others; one given in mm, if its bore is wider than that pipe (6" pipe: 168.3 mm)
+  const from = s.nestFrom ?? 0;
+  const bigEnough = (p: Pile) => !from || (p.size ? p.size > from : p.bore > (from + 0.625) * 25.4);
   const addHost = (p: Pile, group: number) => {
     const R = p.bore / 2 - s.ring;
-    if (R < 8 || p.rib || (s.nestMax > 0 && p.od > s.nestMax)) return;
+    if (R < 8 || p.rib || (s.nestMax > 0 && p.od > s.nestMax) || !bigEnough(p)) return;
     const h: Host = { pile: p, group, R, centre: null, orbits: [], fail: Infinity };
     let lo = 0;
     let hi = hosts.length;
