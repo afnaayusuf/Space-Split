@@ -189,6 +189,27 @@ describe('planner', () => {
     expect(Math.max(...rows.values())).toBe(3);
   });
 
+  it('leaves the headroom asked for under every lid, standard sizes and made to measure', () => {
+    const lines = [
+      line('a', 222.3, 157.2, 4.5, 40, 0.4),
+      line('b', 111.3, 55.6, 4.5, 60, 0.16),
+      line('c', 717.6, 603.3, 4.5, 6, 2.2),
+      line('d', 54.1, 14.2, 3, 100, 0.01),
+    ];
+    for (const useSizes of [true, false])
+      for (const room of [0, 15, 50, 100]) {
+        // the slider sets both: standard boxes' and crates made to measure (custom ones included)
+        const s = { ...DEFAULTS, useSizes, top: room, sizeTop: room };
+        const plan = makePlan(lines, s);
+        check(plan, lines, s);
+        // above the tallest stack of every crate, at least the room asked for, up to the lid
+        for (const c of plan.crates) {
+          const tallest = Math.max(...c.groups.map((pg) => pg.z + pg.group.h));
+          expect(c.inner.H - tallest, `crate ${c.no} with ${room} mm asked`).toBeGreaterThanOrEqual(room - E);
+        }
+      }
+  });
+
   it('keeps every rule on a mixed PRN of a few hundred lines', () => {
     let seed = 7;
     const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);

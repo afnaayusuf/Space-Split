@@ -5,6 +5,7 @@ import { dims, kg, n0, pct, plural } from './format';
 import { Icon } from './icons';
 import { classColors, cogText, marks } from './LoadView';
 import { CrateStage } from './Stage3D';
+import { Headroom } from './Headroom';
 
 interface Props {
   plan: Plan;
@@ -15,6 +16,8 @@ interface Props {
   dark: boolean;
   selected: string | null;
   onSelect: (id: string | null) => void;
+  onSettings: (s: Settings) => void;
+  busy: boolean;
 }
 
 export function CratesView(p: Props) {
@@ -36,6 +39,7 @@ export function CratesView(p: Props) {
   return (
     <div className="cratesview">
       <aside className="rail rail-left">
+        <Headroom settings={p.settings} plan={plan} busy={p.busy} onChange={p.onSettings} />
         <section className="card card-list">
           <header className="card-head">
             <h3>

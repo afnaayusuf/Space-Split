@@ -324,10 +324,11 @@ export default function App() {
           onSelect={setSelected}
           onOpenCrate={openCrate}
           onVehicle={(vehicleId) => setSettings({ ...settings, vehicleId })}
+          onSettings={setSettings}
           busy={busy}
         />
       ) : tab === 'crates' ? (
-        <CratesView plan={plan} settings={settings} lines={lines} colorOf={colorOf} contents={contents} dark={dark} selected={selected} onSelect={setSelected} />
+        <CratesView plan={plan} settings={settings} lines={lines} colorOf={colorOf} contents={contents} dark={dark} selected={selected} onSelect={setSelected} onSettings={setSettings} busy={busy} />
       ) : tab === 'lines' ? (
         <LinesView job={job} plan={plan} colorOf={colorOf} onCrate={openCrate} />
       ) : (

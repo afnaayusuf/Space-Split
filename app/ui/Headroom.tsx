@@ -1,0 +1,73 @@
+import { useEffect, useState } from 'react';
+import { DEFAULTS } from '../model/presets';
+import type { Plan, Settings } from '../model/types';
+
+const MAX = 100;
+const STEP = 5;
+
+/** The headroom in use: standard boxes have their own, crates made to measure the general one. */
+export const headroomOf = (s: Settings) => (s.useSizes ? (s.sizeTop ?? DEFAULTS.sizeTop ?? 15) : s.top);
+
+/**
+ * Headroom under the lid, as a slider. One figure for every crate: it sets the
+ * room above the tallest stack in standard boxes and in crates made to measure
+ * (custom ones included). The value follows the finger; the plan is worked out
+ * again once the slider is let go, not at every step of the drag.
+ */
+export function Headroom({ settings, plan, busy, onChange }: { settings: Settings; plan: Plan; busy: boolean; onChange: (s: Settings) => void }) {
+  const value = headroomOf(settings);
+  const [v, setV] = useState(value);
+  useEffect(() => setV(value), [value]);
+  const commit = () => {
+    if (v !== value) onChange({ ...settings, top: v, sizeTop: v });
+  };
+  const tuned = settings.useSizes ? (DEFAULTS.sizeTop ?? 15) : DEFAULTS.top;
+  const m3 = plan.crates.reduce((a, c) => a + (c.outer.L * c.outer.W * c.outer.H) / 1e9, 0);
+
+  return (
+    <section className="card headroom">
+      <header className="headroom-head">
+        <p className="eyebrow">Headroom under the lid</p>
+        <b className="headroom-value">
+          {v}
+          <i> mm</i>
+        </b>
+      </header>
+      <input
+        type="range"
+        min={0}
+        max={MAX}
+        step={STEP}
+        value={Math.min(MAX, v)}
+        onChange={(e) => setV(Number(e.target.value))}
+        onPointerUp={commit}
+        onKeyUp={commit}
+        onBlur={commit}
+        aria-label="Headroom under the lid, mm"
+        aria-valuetext={`${v} millimetres`}
+      />
+      <div className="headroom-scale" aria-hidden="true">
+        <span>0</span>
+        <span>{MAX / 2}</span>
+        <span>{MAX} mm</span>
+      </div>
+      <p className="small muted headroom-note">
+        {busy ? (
+          'Re-planning…'
+        ) : (
+          <>
+            {plan.crates.length} {plan.crates.length === 1 ? 'crate' : 'crates'} · {m3.toFixed(2)} m³ of crate
+          </>
+        )}
+        {value !== tuned && (
+          <>
+            {' · '}
+            <button type="button" className="link" onClick={() => onChange({ ...settings, top: DEFAULTS.top, sizeTop: DEFAULTS.sizeTop })}>
+              back to the works' {tuned} mm
+            </button>
+          </>
+        )}
+      </p>
+    </section>
+  );
+}

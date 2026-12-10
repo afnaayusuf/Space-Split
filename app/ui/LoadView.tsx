@@ -8,6 +8,7 @@ import { CRATE_COLORS } from '../three/models';
 import { dims, kg, m1, n0, pct, plural, t1 } from './format';
 import { Icon, type IconName } from './icons';
 import { LoadStage } from './Stage3D';
+import { Headroom } from './Headroom';
 
 interface Props {
   job: Job;
@@ -23,6 +24,7 @@ interface Props {
   onSelect: (id: string | null) => void;
   onOpenCrate: (id: string) => void;
   onVehicle: (id: string) => void;
+  onSettings: (s: Settings) => void;
   busy: boolean;
 }
 
@@ -129,6 +131,8 @@ export function LoadView(p: Props) {
             </div>
           </dl>
         </section>
+
+        <Headroom settings={p.settings} plan={plan} busy={p.busy} onChange={p.onSettings} />
 
         {load && (
           <section className="card card-list">
