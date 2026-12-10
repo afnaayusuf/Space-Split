@@ -14,7 +14,8 @@
     "tune": "vite-node app/pack/tune.ts",
     "scorecard": "vite-node scripts/scorecard.ts && python3 scripts/scorecard.py",
     "tune:sizes": "vite-node app/pack/tuneSizes.ts",
-    "compaction": "vite-node scripts/compaction.ts"
+    "compaction": "vite-node scripts/compaction.ts",
+    "levels": "vite-node scripts/levels.ts"
   },
   "dependencies": {
     "react": "19.1.0",

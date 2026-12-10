@@ -223,7 +223,7 @@ describe('planner', () => {
     // (the lower 4" box would be over 1 t/m3 with this weight, so the box stays; the stacks drop from 93 to 71 mm)
     const lines = [{ ...line('ring', 527, 413, 4.5, 51, 1.9), family: 'SPW' as const, size: 16 }];
     const sizes = [{ L: 44, W: 44, H: 4 }, { L: 44, W: 44, H: 6 }];
-    const off = makePlan(lines, { ...DEFAULTS, resplit: false, crateSizes: sizes });
+    const off = makePlan(lines, { ...DEFAULTS, level: false, crateSizes: sizes });
     const s = { ...DEFAULTS, crateSizes: sizes };
     const on = makePlan(lines, s);
     check(on, lines, s);

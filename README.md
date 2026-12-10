@@ -147,9 +147,15 @@ Crates of one size have their contents shared out evenly; a smaller last crate b
 more of the size before it when that costs at most half a crate. The load starts at the
 front wall (the centre of gravity is a tie-breaker; Settings can bring the old front gap
 back), and crates are stacked on the deck whenever that is shorter. The centre of gravity is a matter for the deck only:
-stacks are not moved about inside a crate for it, and the crate view shows none. A crate whose floor has room
-for one more of its stacks has like stacks (the same host line with the same lines nested in it) re-divided
-over more, lower ones, when that gives a smaller box or the same box with lower stacks. In the Crates view,
+stacks are not moved about inside a crate for it, and the crate view shows none. Every standard crate is then laid out
+again level and spread over its floor (`level`): its squares fall into families (a line, or a host line with
+the same lines nested in it), each a tower of layers that can be cut where no nested ring loses its host;
+families within 80 % in size share columns; for a level line T every class is filled up to T, on the highest
+surface that takes it first (a column's top, or a level grid on a much wider one) and a new floor cell only
+when none can, so every column reaches T but the last. The lowest T that fits the floor is found by bisection,
+in the smallest box that takes a level layout; crates of one size keep one size, and a crate moves to a
+smaller box only of a size the order already uses. `npm run levels` measures it (crates with a column more
+than 25 % above the rest: 15.4 % -> 3.3 % on the history). In the Crates view,
 tapping a stack (or its row in the packing order) shows it on its own, one level per gasket size, each
 labelled. `npm run compaction`
 measures every tier on the history against the previous engine and against the packing

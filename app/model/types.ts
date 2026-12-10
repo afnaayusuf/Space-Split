@@ -94,7 +94,7 @@ export interface Settings {
   sizeFill?: number; // a standard box is filled to at most this share of its inside; 0 = no limit
   uniform?: boolean; // crates of one standard size have their contents shared out evenly, alike in weight and fill
   crateBalance?: boolean; // move the stacks about a crate made to measure to bring its centre of gravity to the middle (off: the deck takes care of balance)
-  resplit?: boolean; // a crate with floor to spare has its plain stacks re-divided into more, shorter ones when a smaller standard box then takes them
+  level?: boolean; // every standard crate laid out again level and spread over the floor, in the smallest box where that can be done
   stackShare?: number; // a square rides on another only if at least this share of its side (a column), or as one cell of a level grid; 0 = any
   /** On the vehicle. */
   deckWall: number;

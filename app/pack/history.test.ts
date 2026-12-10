@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { CRATE_SIZES, DEFAULTS } from '../model/presets';
 import type { Settings } from '../model/types';
 import { boxSizes, orderLines, report, scoreAsNew, scoreSet, type Order } from './history';
+import { makePlan } from './plan';
 import data from './history.json';
 
 /**
@@ -22,6 +23,12 @@ const usable = orders.filter((o) => o.split !== 'excluded');
 const train = orders.filter((o) => o.split === 'train');
 const test = orders.filter((o) => o.split === 'test');
 const MADE: Settings = { ...DEFAULTS, useSizes: false };
+
+/** The top of each column of a crate: every square on the floor, with what stands on it. */
+const columnTops = (c: { groups: { group: { side: number; h: number }; x: number; y: number; z: number }[] }) =>
+  c.groups
+    .filter((f) => f.z < 1e-6)
+    .map((f) => Math.max(f.z + f.group.h, ...c.groups.filter((g) => g.z > 1e-6 && g.x >= f.x - 1 && g.y >= f.y - 1 && g.x + g.group.side <= f.x + f.group.side + 1 && g.y + g.group.side <= f.y + f.group.side + 1).map((g) => g.z + g.group.h)));
 
 describe("the works' packing history", () => {
   it('holds a set of orders out for testing', () => {
@@ -44,6 +51,24 @@ describe("the works' packing history", () => {
     expect(CRATE_SIZES).toEqual(boxSizes(usable));
   });
 
+  it('lays every crate out level: no column sticking up above the rest', () => {
+    const asNew = (o: Order) => ({ ...DEFAULTS, crateSizes: boxSizes(train.filter((x) => x.prn !== o.prn)) });
+    // 261000055: in a 12 x 12 x 10 in box, columns of 137, 111, 105 and 86 mm squares, level within 15 %
+    const o = usable.find((x) => x.prn === '261000055')!;
+    const crate = makePlan(orderLines(o).lines, asNew(o)).crates.find((c) => c.name.startsWith('12 × 12'))!;
+    const tops = columnTops(crate);
+    expect(Math.max(...tops) / Math.min(...tops)).toBeLessThan(1.15);
+    // across the history, a column more than 25 % above its crate's median only where there is too little to level
+    // (one or two pieces a line, or a few pieces of many sizes): 4 crates of 123
+    let sticking = 0;
+    for (const x of usable)
+      for (const c of makePlan(orderLines(x).lines, asNew(x)).crates) {
+        const t = columnTops(c).sort((a, b) => a - b);
+        if (t.length > 1 && t[t.length - 1] > t[Math.floor(t.length / 2)] * 1.25) sticking++;
+      }
+    expect(sticking).toBeLessThanOrEqual(5);
+  });
+
   it('makes crates to measure close to the works', () => {
     const tr = scoreSet(train, MADE);
     const te = scoreSet(test, MADE);
@@ -64,5 +89,5 @@ describe("the works' packing history", () => {
 });
 
 // the shipped defaults reached (compaction rules: nesting from 6", 1 t/m³, no mountains, uniform crates):
-// made to measure 33.8 train / 31.7 test; standard sizes 40.8 / 42.7 (stacks re-divided to fill the floor)
-const FLOOR = { madeTrain: 32.8, madeTest: 30.7, sizesTrain: 39.8, sizesTest: 41.7 };
+// made to measure 33.8 train / 31.7 test; standard sizes 39.7 / 42.9 (crates laid out level over the floor)
+const FLOOR = { madeTrain: 32.8, madeTest: 30.7, sizesTrain: 38.7, sizesTest: 41.9 };
