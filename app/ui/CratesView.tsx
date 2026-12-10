@@ -3,7 +3,7 @@ import type { Crate, Line, Plan, Settings } from '../model/types';
 import type { ViewName } from '../three/stage';
 import { dims, kg, n0, pct, plural } from './format';
 import { Icon } from './icons';
-import { columnOf } from '../pack/column';
+import { columnOf, columnsOf } from '../pack/column';
 import { classColors, marks } from './LoadView';
 import { CrateStage } from './Stage3D';
 import { Headroom } from './Headroom';
@@ -41,26 +41,35 @@ export function CratesView(p: Props) {
   useEffect(() => setFocus(null), [sel?.id, plan]);
   // the column the tapped stack stands in (it and every stack above or below it), bottom up
   const column = useMemo(() => (sel && focus !== null ? columnOf(sel, focus) : []), [sel, focus]);
-  // each stack of the column with its sizes, one row per size and line
-  const opened = useMemo(
+  // the column's gaskets, one row to a size: the same gasket from every stack and line of the column together
+  const opened = useMemo(() => {
+    const rows = new Map<string, { id: string; od: number; bore: number; lines: string[]; n: number; places: Set<string>; nested: boolean }>();
+    for (const j of column) {
+      const pg = sel!.groups[j];
+      for (const q of pg.group.piles) {
+        const key = `${q.od.toFixed(1)}x${q.bore.toFixed(1)}`;
+        const r = rows.get(key) ?? { id: key, od: q.od, bore: q.bore, lines: [], n: 0, places: new Set<string>(), nested: q.depth > 0 };
+        r.n += q.n;
+        if (!r.lines.includes(q.line)) r.lines.push(q.line);
+        r.places.add(`${Math.round((pg.x + pg.group.side / 2 + q.x) / 10)},${Math.round((pg.y + pg.group.side / 2 + q.y) / 10)}`);
+        rows.set(key, r);
+      }
+    }
+    return [...rows.values()].sort((a, b) => b.od - a.od || b.bore - a.bore);
+  }, [column, sel]);
+  const allRows = opened;
+  const sizeCount = opened.length;
+  // the packing order, a row to a stack: the squares standing on one another are one stack
+  const order = useMemo(
     () =>
-      column.map((j) => {
-        const g = sel!.groups[j].group;
-        const rows = new Map<string, { id: string; od: number; bore: number; line: string; n: number; stacks: number; nested: boolean }>();
-        for (const q of g.piles) {
-          const key = `${Math.round(q.od)}x${Math.round(q.bore)}|${q.line}`;
-          const r = rows.get(key) ?? { id: `${j}|${key}`, od: q.od, bore: q.bore, line: q.line, n: 0, stacks: 0, nested: q.depth > 0 };
-          r.n += q.n;
-          r.stacks++;
-          rows.set(key, r);
-        }
-        return { j, side: g.side, on: sel!.groups[j].z > 0, rows: [...rows.values()].sort((a, b) => b.od - a.od || b.n - a.n) };
-      }),
-    [column, sel],
+      sel
+        ? columnsOf(sel).map((col, n) => {
+            const piles = col.flatMap((j) => sel.groups[j].group.piles);
+            return { i: col[0], no: n + 1, col, side: Math.max(...col.map((j) => sel.groups[j].group.side)), pieces: piles.reduce((a, q) => a + q.n, 0), sizes: new Set(piles.map((q) => `${q.od.toFixed(1)}x${q.bore.toFixed(1)}`)).size };
+          })
+        : [],
+    [sel],
   );
-  const allRows = opened.flatMap((o) => o.rows);
-  const sizeCount = new Set(allRows.map((r) => `${Math.round(r.od)}x${Math.round(r.bore)}`)).size;
-  const order = sel ? sel.groups.map((pg, i) => ({ i, side: pg.group.side, pieces: pg.group.piles.reduce((a, q) => a + q.n, 0), lines: new Set(pg.group.piles.map((q) => q.line)).size, on: pg.z > 0 })) : [];
 
   return (
     <div className="cratesview">
@@ -119,7 +128,7 @@ export function CratesView(p: Props) {
               {opened.length > 0 && (
                 <div className="focus-bar">
                   <span>
-                    <b>{opened.length > 1 ? `Column of ${opened.length} stacks` : `Stack ${focus! + 1}`}</b> · {plural(sizeCount, 'size')} · {n0(allRows.reduce((a, q) => a + q.n, 0))} pcs
+                    <b>{n0(opened[0].od)} mm stack</b> · {plural(sizeCount, 'size')} · {n0(allRows.reduce((a, q) => a + q.n, 0))} pcs
                   </span>
                   <button type="button" className="btn" onClick={() => setFocus(null)}>
                     Back to the crate
@@ -198,56 +207,45 @@ export function CratesView(p: Props) {
               <section className="card">
                 <header className="card-head">
                   <h3>
-                    {opened.length > 1 ? 'Column' : `Stack ${focus! + 1}`} <span className="muted">· {opened.length > 1 ? `${plural(opened.length, 'stack')} · ` : ''}{plural(sizeCount, 'size')}</span>
+                    Stack <span className="muted">· {plural(sizeCount, 'size')} · {n0(allRows.reduce((a, q) => a + q.n, 0))} pcs</span>
                   </h3>
                 </header>
-                {opened.map((o) => (
-                  <div key={o.j} className="column-stack">
-                    {opened.length > 1 && (
-                      <p className="eyebrow column-stack-head">
-                        Stack {o.j + 1} · {n0(o.side)} mm square · {o.on ? 'on the one below' : 'on the floor'}
-                      </p>
-                    )}
-                    <ul className="contents">
-                      {o.rows.map((q) => {
-                        const g = p.lines.get(q.line);
-                        return (
-                          <li key={q.id}>
-                            <span className="dot" style={{ background: p.colorOf(q.line) }} />
-                            <span className="grow">
-                              <b>
-                                {n0(q.od)} × {n0(q.bore)} mm
-                              </b>
-                              <span className="muted small clip">
-                                {g ? `SL ${g.sl} · ` : ''}
-                                {q.nested ? 'nested in the bore' : 'the stack itself'}
-                                {q.stacks > 1 ? ` · ${q.stacks} stacks` : ''}
-                              </span>
-                            </span>
-                            <b>{n0(q.n)} pcs</b>
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  </div>
-                ))}
+                <ul className="contents">
+                  {opened.map((q) => {
+                    const sls = q.lines.map((id) => p.lines.get(id)?.sl).filter(Boolean);
+                    return (
+                      <li key={q.id}>
+                        <span className="dot" style={{ background: p.colorOf(q.lines[0]) }} />
+                        <span className="grow">
+                          <b>
+                            {n0(q.od)} × {n0(q.bore)} mm
+                          </b>
+                          <span className="muted small clip">
+                            {sls.length ? `SL ${sls.join(', ')} · ` : ''}
+                            {q.nested ? 'nested in the bore' : 'the stack itself'}
+                            {q.places.size > 1 ? ` · ${q.places.size} stacks` : ''}
+                          </span>
+                        </span>
+                        <b>{n0(q.n)} pcs</b>
+                      </li>
+                    );
+                  })}
+                </ul>
               </section>
             )}
             <section className="card card-list">
               <header className="card-head">
                 <h3>
-                  Packing order <span className="muted">· {plural(order.length, 'square')}</span>
+                  Packing order <span className="muted">· {plural(order.length, 'stack')}</span>
                 </h3>
               </header>
               <ol className="order-list">
                 {order.map((o) => (
-                  <li key={o.i} className={`order-row is-tap${column.includes(o.i) ? ' is-on' : ''}`} role="button" tabIndex={0} title="Open up this stack's column" onClick={() => setFocus(focus === o.i ? null : o.i)} onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && setFocus(focus === o.i ? null : o.i)}>
-                    <span className="order-no">{o.i + 1}</span>
+                  <li key={o.i} className={`order-row is-tap${column.includes(o.i) ? ' is-on' : ''}`} role="button" tabIndex={0} title="Open up this stack" onClick={() => setFocus(focus !== null && o.col.includes(focus) ? null : o.i)} onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && setFocus(focus !== null && o.col.includes(focus) ? null : o.i)}>
+                    <span className="order-no">{o.no}</span>
                     <span className="grow">
-                      <b>{n0(o.side)} mm square</b>
-                      <span className="muted small">
-                        {plural(o.lines, 'line')} · {o.on ? 'on the square below' : 'on the floor'}
-                      </span>
+                      <b>{n0(o.side)} mm stack</b>
+                      <span className="muted small">{o.sizes > 1 ? `${plural(o.sizes, 'size')}: ${o.sizes - 1} nested inside` : 'one size'}</span>
                     </span>
                     <b>{n0(o.pieces)}</b>
                   </li>

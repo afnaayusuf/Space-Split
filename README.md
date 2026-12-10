@@ -172,9 +172,10 @@ in the smallest box that takes a level layout; crates of one size keep one size,
 smaller box only of a size the order already uses. A crate that still has a column sticking up moves to the
 smallest box, up to twice its volume, where it lies level. `npm run levels` measures it (crates with a column
 more than 25 % and 15 mm above the rest: 1 of 132 on the history, 1 of 3 108 on 1 000 random PRNs). Gaskets are coloured by size (OD × bore): lines of one size look alike. In the Crates view,
-tapping a stack (or its row in the packing order) opens up its column, the stack and every stack above or
-below it: each rises above the one it stood on, one level per gasket size, each size labelled, while the
-rest of the crate stays as packed. `npm run compaction`
+tapping a stack (or its row in the packing order) opens it up: the squares standing on one another are one
+stack, shown as one block and one label to a gasket size (the same gasket from every square and line of
+the stack together), while the rest of the crate stays as packed. The packing order and the numbered tags
+of the pulled-apart view count stacks, not squares. `npm run compaction`
 measures every tier on the history against the previous engine and against the packing
 lists' own boxes on the same trailer.
 

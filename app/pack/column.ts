@@ -24,3 +24,16 @@ export function columnOf(c: Crate, i: number): number[] {
   }
   return [...inCol].sort((a, b) => g[a].z - g[b].z || a - b);
 }
+
+/** Every column of a crate (each bottom up), in the order of their first squares: the crate's stacks as a packer sees them. */
+export function columnsOf(c: Crate): number[][] {
+  const seen = new Set<number>();
+  const out: number[][] = [];
+  for (let i = 0; i < c.groups.length; i++) {
+    if (seen.has(i)) continue;
+    const col = columnOf(c, i);
+    for (const j of col) seen.add(j);
+    out.push(col);
+  }
+  return out;
+}
