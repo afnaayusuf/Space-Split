@@ -1,5 +1,5 @@
 import type { Crate, Group, Pile, PlacedGroup, Settings } from '../model/types';
-import { crateTare, mayStackOn, packCrates, ringsOf, topOf, type Ring } from './crates';
+import { crateTare, mayStackOn, packCrates, ringsOf, topOf, type Ring, type Top } from './crates';
 import { MaxRects } from './maxRects';
 import { bigEnough, boreRoom, finishBore, inBore, layerHeights, mayNest, nest, nestGap } from './nest';
 
@@ -1480,6 +1480,16 @@ export function packByHand(piles: Pile[], s: Settings, deckW: number, sizes: Std
     type Col = (typeof cols)[number];
     const out: Crate[] = [];
     let left = [...cols].sort((a, b) => b.side - a.side || b.h - a.h);
+    // (what each column's bottom square would stand on others as, and what its top square carries as: kept)
+    const bottomOf = new Map<Col, Top>();
+    const topSq = (c: Col) => c.groups.reduce((a, g) => (g.z > a.z ? g : a));
+    /**
+     * Box b packed from `list` (widest first): each column on a tower already standing in the box if it may stand on
+     * that tower's top square (same size, the rings in them agreeing; another size only with `mixSizes`, smaller, at
+     * least `stackShare` of the side under it) and the lid allows, the tower with the smallest top it fits first, the
+     * highest of those; else on the floor, if there is room. Null unless the first column goes in. `area` is what it
+     * took, as gasket squares by height.
+     */
     const into = (b: StdSize, list: Col[]) => {
       const inner = insideOf(b, s);
       const T = inner.H - top;
@@ -1489,19 +1499,39 @@ export function packByHand(piles: Pile[], s: Settings, deckW: number, sizes: Std
       const floor = new MaxRects({ x: 0, y: 0, w: inner.L - 2 * wall + gap, h: inner.W - 2 * wall + gap });
       const took: Col[] = [];
       const placed: PlacedGroup[] = [];
+      const towers: { x: number; y: number; side: number; h: number; top: Group }[] = [];
       let kg = 0;
       let area = 0;
       const least = list[list.length - 1].side;
+      const lowest1 = Math.min(...list.map((c) => c.h));
       for (const c of list) {
-        if (floor.largest < (least + gap) ** 2 - 1e-6) break;
+        const full = floor.largest < (least + gap) ** 2 - 1e-6;
+        // (the floor full and no tower with room for even the lowest column left: done)
+        if (full && towers.every((tw) => tw.h + lowest1 > T + 1e-6)) break;
         if (c.h > T + 1e-6 || kg + c.kg > cap.kg + 1e-6) continue;
-        const spot = floor.find(c.side + gap, c.side + gap, false, 'corner');
-        if (!spot) continue;
-        floor.place(spot);
+        let onto: (typeof towers)[number] | null = null;
+        if (!bottomOf.has(c)) bottomOf.set(c, topOf(c.groups.reduce((a, g) => (g.z < a.z ? g : a)).group));
+        for (const tw of towers) {
+          if (tw.h + c.h > T + 1e-6 || tw.top.noTop || !tw.top.piles[0].stack) continue;
+          if (!mayStackOn(bottomOf.get(c)!, topOf(tw.top), s.stackShare ?? 0, s)) continue;
+          if (!onto || tw.top.side < onto.top.side - 1e-6 || (Math.abs(tw.top.side - onto.top.side) <= 1e-6 && tw.h > onto.h)) onto = tw;
+        }
+        if (onto) {
+          const d = (onto.side - c.side) / 2;
+          for (const g of c.groups) placed.push({ ...g, x: onto.x + d, y: onto.y + d, z: g.z + onto.h });
+          onto.h += c.h;
+          onto.top = topSq(c).group;
+        } else {
+          if (full) continue;
+          const spot = floor.find(c.side + gap, c.side + gap, false, 'corner');
+          if (!spot) continue;
+          floor.place(spot);
+          towers.push({ x: wall + spot.x, y: wall + spot.y, side: c.side, h: c.h, top: topSq(c).group });
+          for (const g of c.groups) placed.push({ ...g, x: wall + spot.x, y: wall + spot.y });
+        }
         took.push(c);
         kg += c.kg;
-        area += c.side ** 2;
-        for (const g of c.groups) placed.push({ ...g, x: wall + spot.x, y: wall + spot.y });
+        area += c.side ** 2 * c.h;
       }
       return took.length && took[0] === lead ? { took, placed, area } : null;
     };
@@ -1568,8 +1598,18 @@ export function packByHand(piles: Pile[], s: Settings, deckW: number, sizes: Std
           again = false;
           const byH = [...merged].sort((a, b) => a.h - b.h);
           for (const c of byH) {
+            const under = (o: Col) => topSq(o).group;
             const onto = merged
-              .filter((o) => o !== c && sizeOf(o) === sizeOf(c) && o.h + c.h <= T + 1e-6 && !o.groups[o.groups.length - 1].group.noTop && o.groups[0].group.piles[0].stack)
+              .filter(
+                (o) =>
+                  o !== c &&
+                  sizeOf(o) === sizeOf(c) &&
+                  o.h + c.h <= T + 1e-6 &&
+                  !under(o).noTop &&
+                  o.groups[0].group.piles[0].stack &&
+                  // (the rings nested in them, one over the other, of one size)
+                  mayStackOn(topOf(c.groups.reduce((a, g) => (g.z < a.z ? g : a)).group), topOf(under(o)), s.stackShare ?? 0, s),
+              )
               .sort((a, b) => b.h - a.h)[0];
             if (!onto) continue;
             const up = c.groups.map((g) => ({ ...g, z: g.z + onto.h }));

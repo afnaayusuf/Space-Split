@@ -206,8 +206,14 @@ first, goes into the tightest bore anywhere in the order that takes it (the step
 50 mm apart, sizes mixed, one inside another), and what no bore takes stands as a stack of its own; gaskets under
 6″ take nothing in their bore. No column is over the crate's weight limit, nested gaskets and all. Then the columns
 — each a disc with what is nested in it — go into crates, the fewest: crate by crate, the widest column left first,
-the box that takes the most of what is left (as in step 4), columns of one size side by side stacked on one another
-as far as the lid allows, the smallest box that takes the same, the lowest of its floor. A column no standard box
+the box that takes the most of what is left (as in step 4), the smallest box that takes the same, the lowest of its
+floor. In a crate the columns stand in towers where the lid allows: a column on one of its own size (the rings
+nested in them, one over the other, of one size too), or — with *Different sizes may stand on each other* — on a
+bigger gasket of another size, both over 7″, the upper covering at least 80 % of the one under it and standing on
+it whole, nothing nested rising above the one under. Big rings too wide to nest in one another or to stand side by
+side then share a crate, as the works pack them: on the history, 121 crates instead of 132 (261000058: 1 crate,
+as the works; 261000031: 2 for their 4), 73.8 m³ instead of 85.4. Off by default: the rule that different sizes
+never stand on one another. A column no standard box
 takes gets a crate made to measure round it (a 2.35 m gasket's bore full of smaller ones, as the works do it). How
 high the stacks may stand changes how much floor they need, so this is done at six heights from the list: the
 fewest crates, then the fewest stacks of their own (the most nested), then the least volume. On the history: 132
