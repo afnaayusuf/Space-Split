@@ -871,7 +871,7 @@ export function packByHand(piles: Pile[], s: Settings, deckW: number, sizes: Std
   };
 
   /** Packs box b from what is left, the biggest gasket first: the squares, or null if the biggest does not stand in it. */
-  const fill = (b: StdSize, lead: HandSize, virt?: { inner: { L: number; W: number; H: number }; colKg: number }): PlacedGroup[] | null => {
+  const fill = (b: StdSize, lead: HandSize, virt?: { inner: { L: number; W: number; H: number }; colKg: number; roomy?: boolean }): PlacedGroup[] | null => {
     // (virt: no box, a floor as long as need be and stacks no taller than its height: the nesting of the whole order,
     // each column within `colKg`, to go in crates after)
     const inner = virt?.inner ?? insideOf(b, s);
@@ -1024,6 +1024,14 @@ export function packByHand(piles: Pile[], s: Settings, deckW: number, sizes: Std
     /** The bores size z may go in (whatever else is in them already), tightest first, if there is room in them. */
     function* boresFor(z: HandSize, from = 0) {
       const g = Math.max(nestGap(z.kinds[0].proto, s), s.pile);
+      // (the tightest bore first; or, a road of the search, the roomiest)
+      if (virt?.roomy) {
+        for (let i = open.length - 1; i >= from; i--) {
+          const { col, st, host } = open[i];
+          if (goesIn(z, host) && roomForOne(st, host, z, g)) yield { col, st, host, g };
+        }
+        return;
+      }
       for (let i = from; i < open.length; i++) {
         const { col, st, host } = open[i];
         if (goesIn(z, host) && roomForOne(st, host, z, g)) yield { col, st, host, g };
@@ -1453,11 +1461,14 @@ export function packByHand(piles: Pile[], s: Settings, deckW: number, sizes: Std
     };
     const widest = Math.max(...all.filter((z) => z.left > 0).map((z) => z.od));
     let best: { crates: Crate[]; vol: number; H: number; own: number } | null = null;
-    for (const H of tryH) {
+    // the roads of the search at its root: each height, and (an order of a few dozen sizes) the bores filled tightest
+    // first or roomiest first
+    const roads = tryH.flatMap((H) => (all.filter((z) => z.left > 0).length <= 60 ? [false, true] : [false]).map((roomy) => ({ H, roomy })));
+    for (const { H, roomy } of roads) {
       reset();
       const lead = all.find((z) => z.left > 0);
       if (!lead) return { crates: [], vol: 0, H, own: 0 };
-      const placed = fill({ L: 0, W: 0, H: 0 }, lead, { inner: { L: 1e9, W: widest + 2 * wall + 1, H: H + top }, colKg: s.crateMaxKg });
+      const placed = fill({ L: 0, W: 0, H: 0 }, lead, { inner: { L: 1e9, W: widest + 2 * wall + 1, H: H + top }, colKg: s.crateMaxKg, roomy });
       if (!placed || all.some((z) => z.left > 0)) continue;
       // the columns, each with what is nested in it
       const by = new Map<string, PlacedGroup[]>();
@@ -1556,7 +1567,7 @@ export function packByHand(piles: Pile[], s: Settings, deckW: number, sizes: Std
   function crateUp(cols: { groups: PlacedGroup[]; side: number; h: number; kg: number }[]): Crate[] {
     type Col = (typeof cols)[number];
     const out: Crate[] = [];
-    let left = [...cols].sort((a, b) => b.side - a.side || b.h - a.h);
+    const left = [...cols].sort((a, b) => b.side - a.side || b.h - a.h);
     // (what each column's bottom square would stand on others as, and what its top square carries as: kept)
     const bottomOf = new Map<Col, Top>();
     const topSq = (c: Col) => c.groups.reduce((a, g) => (g.z > a.z ? g : a));
@@ -1612,31 +1623,24 @@ export function packByHand(piles: Pile[], s: Settings, deckW: number, sizes: Std
       }
       return took.length && took[0] === lead ? { took, placed, area } : null;
     };
-    while (left.length) {
-      const tried: { b: StdSize; took: Col[]; placed: PlacedGroup[]; area: number; all: boolean; vol: number }[] = [];
-      for (const b of boxes) {
-        const r = into(b, left);
-        if (r) tried.push({ b, ...r, all: r.took.length === left.length, vol: volOf(lowest(b, r.placed)) });
-      }
-      if (!tried.length) {
-        // no standard box takes it: a crate made to measure round the column (plank sides, skids under a heavy one, the
-        // outside in whole inches), rounded up onto the range
-        const c = left[0];
-        const light = c.kg <= (s.lightKg ?? 0);
-        const board = light ? s.lightBoard : s.board;
-        const skid = light || c.kg <= (s.skidKg ?? 0) ? 0 : s.skid;
-        const up = (v: number) => (s.inch ? Math.ceil(v / IN - 1e-9) * IN : Math.ceil(v / 10 - 1e-9) * 10);
-        const outer = { L: up(c.side + 2 * s.wall + 2 * board), W: up(c.side + 2 * s.wall + 2 * board), H: up(c.h + s.top + skid + board) };
-        const inner = { L: outer.L - 2 * board, W: outer.W - 2 * board, H: outer.H - skid - board };
-        const placed = c.groups.map((g) => ({ ...g, x: (inner.L - c.side) / 2, y: (inner.W - c.side) / 2 }));
-        const tare = crateTare(outer, s, board, skid);
-        const gross = c.kg + tare;
-        const at = (f: (p: PlacedGroup) => number) => placed.reduce((a, p) => a + p.group.kg * f(p), 0) / Math.max(c.kg, 1e-9);
-        const gz = skid + board + at((p) => p.z + p.group.h / 2);
-        const piles = placed.flatMap((p) => p.group.piles);
-        const n = out.length + 1;
-        const f1 = (v: number) => (Number.isInteger(v) ? String(v) : v.toFixed(1));
-        const made: Crate = {
+    type Pick = { b: StdSize; took: Col[]; placed: PlacedGroup[]; area: number; all: boolean; vol: number };
+    /** A crate made to measure round a column no standard box takes (plank sides, skids under a heavy one, whole inches). */
+    const madeRound = (c: Col, n: number): Crate => {
+      const light = c.kg <= (s.lightKg ?? 0);
+      const board = light ? s.lightBoard : s.board;
+      const skid = light || c.kg <= (s.skidKg ?? 0) ? 0 : s.skid;
+      const up = (v: number) => (s.inch ? Math.ceil(v / IN - 1e-9) * IN : Math.ceil(v / 10 - 1e-9) * 10);
+      const outer = { L: up(c.side + 2 * s.wall + 2 * board), W: up(c.side + 2 * s.wall + 2 * board), H: up(c.h + s.top + skid + board) };
+      const inner = { L: outer.L - 2 * board, W: outer.W - 2 * board, H: outer.H - skid - board };
+      const placed = c.groups.map((g) => ({ ...g, x: (inner.L - c.side) / 2, y: (inner.W - c.side) / 2 }));
+      const tare = crateTare(outer, s, board, skid);
+      const gross = c.kg + tare;
+      const at = (f: (p: PlacedGroup) => number) => placed.reduce((a, p) => a + p.group.kg * f(p), 0) / Math.max(c.kg, 1e-9);
+      const gz = skid + board + at((p) => p.z + p.group.h / 2);
+      const piles = placed.flatMap((p) => p.group.piles);
+      const f1 = (v: number) => (Number.isInteger(v) ? String(v) : v.toFixed(1));
+      return snapToRange(
+        {
           id: `k${n}`,
           no: n,
           name: `Custom ${f1(outer.L / IN)} × ${f1(outer.W / IN)} × ${f1(outer.H / IN)} in`,
@@ -1656,15 +1660,42 @@ export function packByHand(piles: Pile[], s: Settings, deckW: number, sizes: Std
           cog: { x: 0, y: 0, z: (c.kg * gz + (tare * outer.H) / 2) / gross },
           stack: piles.every((p) => p.stack),
           rotate: piles.every((p) => p.rotate),
-        };
-        out.push(snapToRange(made, boxes, s, deckW));
-        left = left.slice(1);
-        continue;
+        },
+        boxes,
+        s,
+        deckW,
+      );
+    };
+    /**
+     * The ways to make the next crate from `left` (its widest column in it), at most `k`: a box that takes all that is
+     * left (the smallest), or else the smallest of those that take nearly the most (four fifths), the one that takes the
+     * most, and the smallest taking half the most at least — each a different set of columns. None: no standard box.
+     */
+    const ways = (left: Col[], k: number): Pick[] => {
+      const tried: Pick[] = [];
+      for (const b of boxes) {
+        const r = into(b, left);
+        if (r) tried.push({ b, ...r, all: r.took.length === left.length, vol: volOf(lowest(b, r.placed)) });
       }
+      if (!tried.length) return [];
+      const smallest = (xs: Pick[]) => xs.reduce((a, x) => (x.vol < a.vol - 1e-6 ? x : a));
       const done = tried.filter((x) => x.all);
+      if (done.length) return [smallest(done)];
       const most = Math.max(...tried.map((x) => x.area));
-      const near = done.length ? done : tried.filter((x) => x.area >= most * 0.8 - 1e-6);
-      let pick = near.reduce((a, x) => (x.vol < a.vol - 1e-6 ? x : a));
+      const out: Pick[] = [];
+      const key = (x: Pick) => x.took.length + ':' + x.took.map((c) => cols.indexOf(c)).sort((a, b) => a - b).join(',');
+      for (const x of [
+        smallest(tried.filter((x) => x.area >= most * 0.8 - 1e-6)),
+        tried.reduce((a, x) => (x.area > a.area + 1e-6 || (Math.abs(x.area - a.area) <= 1e-6 && x.vol < a.vol) ? x : a)),
+        smallest(tried.filter((x) => x.area >= most * 0.5 - 1e-6)),
+        smallest(tried.filter((x) => x.area >= most * 0.65 - 1e-6)),
+      ])
+        if (out.length < k && !out.some((o) => key(o) === key(x))) out.push(x);
+      return out;
+    };
+    /** The crate of a pick: columns of one size stacked under the lid, the smallest box that takes the same, the lowest. */
+    const finish = (p: Pick, n: number): Crate => {
+      let pick = p;
       // the height last, here too: columns of one size side by side in the crate stand on one another, as far as its lid
       // allows (the shortest onto the one it fills closest to the lid; never onto a square something rises above)
       {
@@ -1710,11 +1741,50 @@ export function packByHand(piles: Pile[], s: Settings, deckW: number, sizes: Std
           break;
         }
       }
-      const fit: Fit = { placed: pick.placed, used: new Set(pick.placed.map((p) => p.group)), net: pick.took.reduce((a, c) => a + c.kg, 0), vol: pick.placed.reduce((a, p) => a + p.group.side ** 2 * p.group.h, 0) };
-      out.push(makeCrate(out.length + 1, lowest(pick.b, pick.placed), fit, s));
-      const took = new Set(pick.took.flatMap((c) => c.groups.map((g) => g.group)));
-      left = left.filter((c) => !c.groups.some((g) => took.has(g.group)));
+      const fit: Fit = { placed: pick.placed, used: new Set(pick.placed.map((x) => x.group)), net: pick.took.reduce((a, c) => a + c.kg, 0), vol: pick.placed.reduce((a, x) => a + x.group.side ** 2 * x.group.h, 0) };
+      return makeCrate(n, lowest(pick.b, pick.placed), fit, s);
+    };
+    const without = (list: Col[], took: Col[]) => {
+      const gone = new Set(took.flatMap((c) => c.groups.map((g) => g.group)));
+      return list.filter((c) => !c.groups.some((g) => gone.has(g.group)));
+    };
+
+    // a search, not one guess: for an order of a few dozen columns, the crates are built along several roads at once —
+    // at each crate the few best ways of making it (`ways`), the four most hopeful roads kept (the crates made, and the
+    // fewest the rest could still need by weight and by floor; then the volume). A bigger order goes the first way only.
+    const roads = cols.length <= 40 ? 4 : 1;
+    const floorMost = Math.max(...boxes.map((b) => { const i = insideOf(b, s); return (i.L - 2 * wall + gap) * (i.W - 2 * wall + gap); }));
+    const still = (list: Col[]) =>
+      list.length ? Math.max(1, Math.ceil(list.reduce((a, c) => a + c.kg, 0) / s.crateMaxKg - 1e-9), Math.ceil(list.reduce((a, c) => a + (c.side + gap) ** 2, 0) / floorMost - 1e-9)) : 0;
+    type Road = { left: Col[]; steps: (Pick | Col)[]; vol: number };
+    let beam: Road[] = [{ left, steps: [], vol: 0 }];
+    const ends: Road[] = [];
+    while (beam.length) {
+      const next: Road[] = [];
+      for (const r of beam) {
+        if (!r.left.length) {
+          ends.push(r);
+          continue;
+        }
+        const w = ways(r.left, roads);
+        if (!w.length) {
+          // no standard box takes the widest: made to measure round it
+          next.push({ left: r.left.slice(1), steps: [...r.steps, r.left[0]], vol: r.vol });
+          continue;
+        }
+        for (const p of w) next.push({ left: without(r.left, p.took), steps: [...r.steps, p], vol: r.vol + p.vol });
+      }
+      // the same columns left by two roads: the cheaper one goes on
+      const seen = new Map<string, Road>();
+      for (const r of next) {
+        const k = r.left.map((c) => cols.indexOf(c)).join(',');
+        const o = seen.get(k);
+        if (!o || r.steps.length < o.steps.length || (r.steps.length === o.steps.length && r.vol < o.vol)) seen.set(k, r);
+      }
+      beam = [...seen.values()].sort((a, b) => a.steps.length + still(a.left) - (b.steps.length + still(b.left)) || a.vol - b.vol).slice(0, roads);
     }
+    const best = ends.reduce((a, r) => (r.steps.length < a.steps.length || (r.steps.length === a.steps.length && r.vol < a.vol) ? r : a));
+    for (const st of best.steps) out.push('b' in st ? finish(st, out.length + 1) : madeRound(st, out.length + 1));
     return out;
   }
 

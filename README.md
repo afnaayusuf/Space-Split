@@ -217,6 +217,13 @@ rule is that gaskets of different sizes never stand on one another — so a big 
 nor fits beside it takes a crate of its own. No column is over the crate's weight limit: a size's columns are
 shared out by weight as well as height. A column no standard box
 takes gets a crate made to measure round it (a 2.35 m gasket's bore full of smaller ones, as the works do it).
+It is a search, not one guess (an order of a few dozen columns): at the root, every stack height and the bores
+filled tightest first or roomiest first; then, crate by crate, the few best ways of making the next crate (the
+smallest box taking all that is left; else the smallest taking nearly the most, the one taking the most, the
+smallest taking half the most), the four most hopeful roads kept at each step — by the crates made plus the fewest
+the rest could still need (by weight, by floor) — and of the finished roads the fewest crates, then the least
+volume. On the history 75 of 82 orders come out at a provable minimum (by weight, or by big rings that can share
+no box) and the rest one over that bound; a search four times as wide finds no crate fewer anywhere.
 Last, crates are brought together: from the emptiest (under half full), each with another crate in turn, all that
 is in the two nested afresh (the same nesting, so a ring of one may go into a bore of the other) and crated; if it
 all goes in one box, that box takes the place of the two. (On the history none can: of 116 pairs, 65 would be over
