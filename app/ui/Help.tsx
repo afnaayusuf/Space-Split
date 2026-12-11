@@ -64,7 +64,8 @@ const TOPICS: { id: string; title: string; body: ReactNode }[] = [
           stands on its floor, in one stack if the box is high enough. The smaller gaskets then go inside, size by size, each into the tightest bore that takes it, whatever
           is in it already, up to the lid; what goes in no bore stands beside, if all of it fits. The crate's height is chosen last: the lowest box with that floor that takes
           its tallest stack. The <b>floor plan</b> button in the Crates view shows the layout from above. A size stays together: it goes into a crate whole, or in
-          fair stacks if it needs several anyway. What is left starts the next crate. In these crates the lid limits a stack, not <i>Tallest stack</i>.
+          fair stacks if it needs several anyway. What is left starts the next crate. With <i>Fewest crates first</i> (on) each crate is the box that takes the most of what is
+          left (the smallest of those that take nearly as much), then shrunk to the smallest box that takes the same: fewer crates, a little more volume. In these crates the lid limits a stack, not <i>Tallest stack</i>.
         </p>
         <p>
           <b>Clearances.</b> <i>Nested gasket to the bore, all round</i> is kept between a nested stack and the bore it stands in (and at least as much between stacks in one bore); <i>Between stacks</i> between stacks and between squares; <i>To the crate wall</i>{' '}

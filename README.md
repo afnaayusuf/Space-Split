@@ -215,8 +215,14 @@ lists' own boxes on the same trailer.
    still standing on its own that a bore put down late would take is moved into it;
 3. a **size stays together**: it goes inside a crate only if all that is left of it does, or (a size that needs
    several stacks anyway) in stacks of at least a quarter of a full one. Never two pieces here and six there;
-4. what is left starts the next crate, its biggest gasket first. Where one box takes everything still to pack
-   for less than the crates planned for it, that box takes their place;
+4. what is left starts the next crate, its biggest gasket first. **Fewest crates first** (Settings, on): each crate is
+   the box that takes the most of what is left — of the boxes that take at least four fifths of that most, the
+   smallest — and a box that takes all that is left beats several; once a crate's contents are known it gets the
+   smallest box on the list that takes them all. Where one box takes everything still to pack, that box takes the
+   place of the crates planned for it. (Off: a crate counts as its volume and 0.06 m³ more, the old balance.) On
+   the history this packs 136 crates where the works used 174, at 81.5 m³ against their 64.6 m³; on Book1 476
+   crates, 25 vehicles. Last, a stack standing alone that a free bore in another crate would take is moved
+   there, and a crate left empty goes;
 5. the **height comes last**: with the floor plan laid out, the crate is the lowest box on the list with that
    floor that takes its tallest stack under the lid (and its weight).
 

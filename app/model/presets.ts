@@ -126,6 +126,7 @@ export const DEFAULTS: Settings = {
   mixFrom: 7,
   crateBalance: false,
   level: true,
+  fewest: true,
   lowLids: false,
   deckWall: 50,
   deckGap: 40,

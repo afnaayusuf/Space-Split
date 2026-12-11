@@ -96,5 +96,6 @@ describe("the works' packing history", () => {
 // made to measure 33.8 train / 31.7 test; standard sizes 39.7 / 42.9 (crates laid out level over the floor)
 // (lower since the works' spacing rules, 50 mm to the walls and round a nested gasket, no small gasket nested, and no
 // gaskets of different sizes on each other, only stacked on their own size or inside: from 32.8 / 30.7 / 38.7 / 41.9.
-// The packing lists were packed closer than that, different sizes on each other.)
-const FLOOR = { madeTrain: 23.4, madeTest: 27.3, sizesTrain: 27.5, sizesTest: 28.0 };
+// The packing lists were packed closer than that, different sizes on each other. Fewest crates first, since, packs
+// fewer boxes than the works did, so fewer of theirs find a partner: standard sizes 26.0 / 29.7.)
+const FLOOR = { madeTrain: 23.4, madeTest: 27.3, sizesTrain: 25.9, sizesTest: 28.0 };

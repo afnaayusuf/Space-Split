@@ -1186,10 +1186,11 @@ export function packByHand(piles: Pile[], s: Settings, deckW: number, sizes: Std
   };
   const envelope = (placed: PlacedGroup[]) => placed.reduce((a, p) => a + p.group.piles.reduce((x, q) => x + q.od * q.od * q.h, 0), 0);
 
-  // a crate counts for a little more than its own volume, so that a handful of small stacks share a box and do not
-  // get one each, and so that one box for all that is left is weighed against several tighter ones
-  // (0.06 m³: with it the history's orders come out in as many crates as the works packed them in)
-  const each = 0.06e9;
+  // fewest crates first (`fewest`): a crate costs far more than any box's volume, so each box is the one that takes the
+  // most, and one box for all that is left beats several; the volume is won back after, each crate's box shrunk to the
+  // smallest that takes the same. Otherwise a crate counts for a little more than its own volume (0.06 m³: with it the
+  // history's orders come out in as many crates as the works packed them in)
+  const each = s.fewest === false ? 0.06e9 : 1e12;
   const volOf = (b: StdSize) => b.L * b.W * b.H * IN ** 3;
   /**
    * The height comes last: the floor plan laid out, the box is the lowest on the list with that floor that takes its
@@ -1212,16 +1213,30 @@ export function packByHand(piles: Pile[], s: Settings, deckW: number, sizes: Std
     if (!lead) break;
     let pick: StdSize | null = null;
     let best = { whole: false, score: 0 };
+    const tried: { b: StdSize; whole: boolean; all: boolean; env: number; vol: number }[] = [];
     for (const b of boxes) {
       log = [];
       const placed = fill(b, lead);
       const got = { whole: lead.left <= 0, score: placed ? envelope(placed) / (volOf(lowest(b, placed)) + each) : 0 };
+      if (placed) tried.push({ b, whole: got.whole, all: all.every((z) => z.left <= 0), env: envelope(placed), vol: volOf(lowest(b, placed)) });
       undo();
       if (!placed) continue;
       if (!pick || (got.whole && !best.whole) || (got.whole === best.whole && got.score > best.score * 1.001)) {
         best = got;
         pick = b;
       }
+    }
+    if (s.fewest !== false && tried.length) {
+      // fewest crates first: a box that takes all that is left, the smallest of them; else, of the boxes that take nearly
+      // the most (four fifths of it, at least), the smallest: a box a fifth bigger for the last few stacks does not save
+      // a crate (on the history and Book1 this gives the fewest crates, and a fifth less volume than the box that takes
+      // the very most)
+      const tol = 0.2;
+      const pool = tried.some((x) => x.whole) ? tried.filter((x) => x.whole) : tried;
+      const done = pool.filter((x) => x.all);
+      const most = Math.max(...pool.map((x) => x.env));
+      const near = done.length ? done : pool.filter((x) => x.env >= most * (1 - tol) - 1e-6);
+      pick = near.reduce((a, x) => (x.vol < a.vol - 1e-6 ? x : a)).b;
     }
     log = [];
     if (!pick || !fill(pick, lead)) {
@@ -1264,6 +1279,42 @@ export function packByHand(piles: Pile[], s: Settings, deckW: number, sizes: Std
       }
     }
   }
+  /**
+   * The smallest box on the list that takes all a crate took (`took`, out of hand already): each smaller box packed with
+   * that and nothing else; the first that takes it all. The pool is left as it was.
+   */
+  const shrink = (b: StdSize, took: { z: HandSize; k: HandKind; n: number }[], placed: PlacedGroup[]): [StdSize, PlacedGroup[]] => {
+    const was = all.map((z) => ({ z, left: z.left, kinds: z.kinds.map((k) => k.left) }));
+    const only = () => {
+      for (const z of all) {
+        z.left = 0;
+        for (const k of z.kinds) k.left = 0;
+      }
+      for (const t of took) {
+        t.k.left += t.n;
+        t.z.left += t.n;
+      }
+    };
+    let best: [StdSize, PlacedGroup[]] = [b, placed];
+    const now = volOf(lowest(b, placed));
+    for (const x of boxes) {
+      if (volOf(x) >= now - 1e-6) break;
+      only();
+      const lead = all.find((z) => z.left > 0);
+      if (!lead) break;
+      const p = fill(x, lead);
+      if (p && all.every((z) => z.left <= 0)) {
+        best = [x, p];
+        break;
+      }
+    }
+    for (const w of was) {
+      w.z.left = w.left;
+      w.z.kinds.forEach((k, i) => (k.left = w.kinds[i]));
+    }
+    return best;
+  };
+
   // and the crates are made: everything is back in hand
   const plan = tail ? [...steps.slice(0, tail.from).map((st) => st.b), tail.b] : steps.map((st) => st.b);
   for (const b of plan) {
@@ -1275,18 +1326,103 @@ export function packByHand(piles: Pile[], s: Settings, deckW: number, sizes: Std
       while (k.left > 0) custom(lead);
       continue;
     }
-    const placed = fill(b, lead);
+    log = [];
+    let placed = fill(b, lead);
+    const took = log;
+    log = null;
     if (!placed) {
       custom(lead);
       continue;
     }
+    let box = b;
+    if (s.fewest !== false) [box, placed] = shrink(b, took, placed);
     const fit: Fit = { placed, used: new Set(placed.map((p) => p.group)), net: placed.reduce((a, p) => a + p.group.kg, 0), vol: placed.reduce((a, p) => a + p.group.side ** 2 * p.group.h, 0) };
-    crates.push(makeCrate(crates.length + 1, lowest(b, placed), fit, s));
+    crates.push(makeCrate(crates.length + 1, lowest(box, placed), fit, s));
   }
   // (a crate made to measure may have taken less than planned for it: what is left gets its own, the same way)
   for (let lead = all.find((z) => z.left > 0); lead; lead = all.find((z) => z.left > 0)) custom(lead);
+  across();
   lowerLids(crates, boxes, s);
   return crates;
+
+  /**
+   * Last, across the crates: a stack standing alone (one line, nothing in it, nothing on or under it) that a free bore
+   * in a standard crate would take — the tightest, under that crate's lid, within its weight — is moved there, and a
+   * crate left empty goes. A bore takes it among what is in it already; the bore is then laid out afresh (one in the
+   * middle, several of a size evenly round it, sizes mixed centred), what is nested in each moving with it.
+   */
+  function across() {
+    const boxOf = (c: Crate): StdSize => ({ L: c.outer.L / IN, W: c.outer.W / IN, H: c.outer.H / IN });
+    const over = (a: PlacedGroup, b: PlacedGroup) => a.x < b.x + b.group.side - 1e-6 && b.x < a.x + a.group.side - 1e-6 && a.y < b.y + b.group.side - 1e-6 && b.y < a.y + a.group.side - 1e-6;
+    const single = (c: Crate, g: PlacedGroup) => !c.groups.some((o) => o !== g && over(o, g));
+    const inside = (k: Pile, d: Pile) => d.depth > k.depth && Math.hypot(d.x - k.x, d.y - k.y) < k.bore / 2;
+    const changed = new Set<Crate>();
+    for (const c of crates) {
+      if (!c.standard) continue;
+      for (const g of [...c.groups].sort((a, b) => b.group.side - a.group.side)) {
+        const p = g.group.piles[0];
+        if (g.group.piles.length !== 1 || !p.stack || !mayNest(p, s) || !single(c, g)) continue;
+        const gp = Math.max(nestGap(p, s), s.pile);
+        let best: { t: Crate; h: PlacedGroup; q: Pile; kids: Pile[]; at: { x: number; y: number }[] } | null = null;
+        for (const t of crates) {
+          if (!t.standard || (t !== c && t.net + p.kg > capOf(boxOf(t)).kg + 1e-6)) continue;
+          const lid = insideOf(boxOf(t), s).H - top;
+          for (const h of t.groups) {
+            if (h === g || !single(t, h)) continue;
+            for (const q of h.group.piles) {
+              if (!hosts(q) || p.od > q.od - odStep + 1e-6 || p.od / 2 + gp > q.bore / 2 + 1e-6 || (best && q.bore >= best.q.bore)) continue;
+              const kids = h.group.piles.filter((k) => k.depth === q.depth + 1 && Math.hypot(k.x - q.x, k.y - q.y) + k.od / 2 <= q.bore / 2 + 1);
+              const at = inBore(
+                q.bore / 2,
+                [...kids.map((k) => ({ r: k.od / 2, g: Math.max(nestGap(k, s), s.pile) })), { r: p.od / 2, g: gp }],
+                kids.map((k) => ({ x: k.x - q.x, y: k.y - q.y })),
+              );
+              if (!at) continue;
+              if (layerHeights([...h.group.piles, p], s.sheet).reduce((a, x) => a + x, 0) > lid + 1e-6) continue;
+              best = { t, h, q, kids, at };
+            }
+          }
+        }
+        if (!best) continue;
+        const { t: to, h, q, kids, at } = best;
+        const fin = finishBore(
+          q.bore / 2,
+          [...kids.map((k) => ({ r: k.od / 2, g: Math.max(nestGap(k, s), s.pile) })), { r: p.od / 2, g: gp }],
+          at,
+        );
+        kids.forEach((k, i) => {
+          const dx = q.x + fin[i].x - k.x;
+          const dy = q.y + fin[i].y - k.y;
+          for (const d of h.group.piles.filter((x) => inside(k, x))) {
+            d.x += dx;
+            d.y += dy;
+          }
+          k.x += dx;
+          k.y += dy;
+        });
+        h.group.piles.push({ ...p, depth: q.depth + 1, x: q.x + fin[kids.length].x, y: q.y + fin[kids.length].y });
+        h.group.layers = layerHeights(h.group.piles, s.sheet);
+        h.group.h = +h.group.layers.reduce((a, x) => a + x, 0).toFixed(2);
+        h.group.kg += p.kg;
+        h.group.noTop = h.group.noTop || h.group.piles.some((x) => x.n > h.group.piles[0].n);
+        c.groups = c.groups.filter((x) => x !== g);
+        // (the weights move with it, for the next one's check)
+        c.net -= p.kg;
+        to.net += p.kg;
+        changed.add(c).add(to);
+      }
+    }
+    for (let i = 0; i < crates.length; i++) {
+      const c = crates[i];
+      if (!changed.has(c)) continue;
+      if (!c.groups.length) {
+        crates.splice(i--, 1);
+        continue;
+      }
+      const fit: Fit = { placed: c.groups, used: new Set(c.groups.map((x) => x.group)), net: c.groups.reduce((a, x) => a + x.group.kg, 0), vol: c.groups.reduce((a, x) => a + x.group.side ** 2 * x.group.h, 0) };
+      crates[i] = { ...makeCrate(c.no, boxOf(c), fit, s), id: c.id, no: c.no, name: c.name };
+    }
+  }
 }
 
 /** The crates of an order: from the standard sizes (as a packer packs them, or square by square), or made to measure. */

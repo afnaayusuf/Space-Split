@@ -98,6 +98,7 @@ export interface Settings {
   sizeFill?: number; // a standard box is filled to at most this share of its inside; 0 = no limit
   uniform?: boolean; // crates of one standard size have their contents shared out evenly, alike in weight and fill
   crateBalance?: boolean; // move the stacks about a crate made to measure to bring its centre of gravity to the middle (off: the deck takes care of balance)
+  fewest?: boolean; // crates from the standard sizes: fewest crates first, then the least volume (off: volume and count weighed together)
   lowLids?: boolean; // a standard crate whose stacks are low keeps its floor and takes the lowest height on the list over them (custom)
   level?: boolean; // every standard crate laid out again level and spread over the floor, in the smallest box where that can be done
   stackShare?: number; // a square rides on another only if at least this share of its side (a column); 0 = any
