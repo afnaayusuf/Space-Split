@@ -126,6 +126,7 @@ export const DEFAULTS: Settings = {
   mixFrom: 7,
   crateBalance: false,
   level: true,
+  nestFirst: true,
   fewest: true,
   lowLids: false,
   deckWall: 50,

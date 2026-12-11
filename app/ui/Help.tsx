@@ -60,6 +60,12 @@ const TOPICS: { id: string; title: string; body: ReactNode }[] = [
           too</i> on (the default), smaller ones go inside them as well. Each layer is as high as the cardboard plus the thickest gasket on it.
         </p>
         <p>
+          <b>Nesting first.</b> With <i>Nest the whole order first</i> on (the default), the whole order is nested before anything is crated: every gasket, the widest first,
+          into the tightest bore anywhere in the order (gaskets under 6" take nothing), what no bore takes standing on its own; then those columns go into the fewest
+          crates, the box that takes the most first, same-size columns stacked as far as the lid allows. It is tried at a few stack heights; the fewest crates win, then
+          the most nested, then the least volume.
+        </p>
+        <p>
           <b>As a packer packs.</b> With standard crate sizes and <i>Pack as a packer does</i> on, each crate starts with the biggest gasket left: it picks the box and
           stands on its floor, in one stack if the box is high enough. The smaller gaskets then go inside, size by size, each into the tightest bore that takes it, whatever
           is in it already, up to the lid; what goes in no bore stands beside, if all of it fits. The crate's height is chosen last: the lowest box with that floor that takes

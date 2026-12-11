@@ -200,8 +200,22 @@ of the pulled-apart view count stacks, not squares. `npm run compaction`
 measures every tier on the history against the previous engine and against the packing
 lists' own boxes on the same trailer.
 
-**As a packer packs.** With standard sizes the crates are made the way the packers do it by hand
-(Settings → *Pack as a packer does*, on; off brings back the square-by-square routine described above):
+**Nesting first, then the fewest crates** (Settings → *Nest the whole order first*, on). With standard sizes the
+whole order is nested before anything is crated: on one floor as long as it need be, every gasket, the widest
+first, goes into the tightest bore anywhere in the order that takes it (the steps below, 2 and 3: the floor plan,
+50 mm apart, sizes mixed, one inside another), and what no bore takes stands as a stack of its own; gaskets under
+6″ take nothing in their bore. No column is over the crate's weight limit, nested gaskets and all. Then the columns
+— each a disc with what is nested in it — go into crates, the fewest: crate by crate, the widest column left first,
+the box that takes the most of what is left (as in step 4), columns of one size side by side stacked on one another
+as far as the lid allows, the smallest box that takes the same, the lowest of its floor. A column no standard box
+takes gets a crate made to measure round it (a 2.35 m gasket's bore full of smaller ones, as the works do it). How
+high the stacks may stand changes how much floor they need, so this is done at six heights from the list: the
+fewest crates, then the fewest stacks of their own (the most nested), then the least volume. On the history: 132
+crates (the works: 174), 84.5 m³; 17 % of all pieces nested, 581 stacks on their own (crate by crate: 14 %, 952).
+Book1: 428 crates, 24 vehicles, 17 s.
+
+**As a packer packs.** With *Nest the whole order first* off, the crates are made one by one, the way the packers
+do it by hand (Settings → *Pack as a packer does*, on; off brings back the square-by-square routine described above):
 
 1. the **biggest gasket** left picks the box and stands on its floor: all of it in one stack if a box is high
    enough, otherwise in the fewest stacks that are, shared out evenly. Each box on the list is packed in full to

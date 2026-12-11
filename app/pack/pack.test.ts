@@ -30,9 +30,10 @@ function check(plan: Plan, lines: Line[], s: Settings) {
   const pcs = new Map<string, number>();
   for (const p of plan.piles) pcs.set(p.line, (pcs.get(p.line) ?? 0) + p.n);
   for (const g of lines) if (g.od > 0 && g.qty > 0) expect(pcs.get(g.id), g.id).toBe(g.qty);
-  // no stack over the limit: the tallest-stack setting, or in a standard crate packed by hand, the room under its lid
+  // no stack over the limit: the tallest-stack setting, or in a crate packed by hand (standard or made round a nested
+  // column), the room under its lid
   const byHand = !!s.useSizes && s.byHand !== false;
-  for (const c of plan.crates) for (const pg of c.groups) for (const p of pg.group.piles) expect(p.h, p.id).toBeLessThanOrEqual((byHand && c.standard ? Math.max(s.maxPile, c.inner.H - (s.sizeTop ?? s.top)) : s.maxPile) + E);
+  for (const c of plan.crates) for (const pg of c.groups) for (const p of pg.group.piles) expect(p.h, p.id).toBeLessThanOrEqual((byHand ? Math.max(s.maxPile, c.inner.H - (s.sizeTop ?? s.top)) : s.maxPile) + E);
   for (const g of plan.groups) {
     expect(g.layers.length).toBe(Math.max(...g.piles.map((p) => p.n)));
     for (const p of g.piles) expect(g.h).toBeGreaterThanOrEqual(p.h - E);
@@ -260,20 +261,24 @@ describe('planner', () => {
   });
 
   it('spreads the stacks in a bore out evenly: as far from each other as from the bore', () => {
-    // a 36" bore (914 mm) takes three 8" stacks (308 mm), 50 mm apart at least: with more rings than two stacks take
-    // under any lid, they stand three round the middle, the gaps between them and to the bore alike
+    // a 36" bore (914 mm) takes three 8" stacks (308 mm), 50 mm apart at least. Crate by crate, under a lid two stacks
+    // cannot take all the rings: three stand round the middle. Nesting the order first, all the rings go in (as many
+    // stacks as the crate's height needs); either way the gaps between them and to the bore alike
     const big = { ...line('big', 991, 914, 4.5, 4, 3.8), size: 36 };
     const eight = { ...line('in', 308, 216, 4.5, 120, 0.8), size: 8 };
-    const s = DEFAULTS;
-    const plan = makePlan([big, eight], s);
-    check(plan, [big, eight], s);
-    const g = plan.groups.find((x) => x.piles[0].line === 'big')!;
-    const kids = g.piles.filter((p) => p.depth === 1);
-    expect(kids).toHaveLength(3);
-    const toBore = kids.map((p) => 914 / 2 - Math.hypot(p.x, p.y) - 308 / 2);
-    const between = kids.map((p, i) => Math.hypot(p.x - kids[(i + 1) % 3].x, p.y - kids[(i + 1) % 3].y) - 308);
-    for (const d of [...toBore, ...between]) expect(Math.abs(d - toBore[0])).toBeLessThan(1);
-    expect(toBore[0]).toBeGreaterThanOrEqual(50);
+    for (const [s, n] of [[{ ...DEFAULTS, nestFirst: false }, 3], [DEFAULTS, 0]] as [Settings, number][]) {
+      const plan = makePlan([big, eight], s);
+      check(plan, [big, eight], s);
+      const g = plan.groups.find((x) => x.piles[0].line === 'big')!;
+      const kids = g.piles.filter((p) => p.depth === 1);
+      if (n) expect(kids).toHaveLength(n);
+      else expect(plan.piles.filter((p) => p.line === 'in').every((p) => p.depth === 1)).toBe(true);
+      expect(kids.length).toBeGreaterThanOrEqual(2);
+      const toBore = kids.map((p) => 914 / 2 - Math.hypot(p.x, p.y) - 308 / 2);
+      const between = kids.length === 2 ? [Math.hypot(kids[0].x - kids[1].x, kids[0].y - kids[1].y) - 308] : kids.map((p, i) => Math.hypot(p.x - kids[(i + 1) % kids.length].x, p.y - kids[(i + 1) % kids.length].y) - 308);
+      for (const d of [...toBore, ...between]) expect(Math.abs(d - toBore[0])).toBeLessThan(1);
+      expect(toBore[0]).toBeGreaterThanOrEqual(50);
+    }
   });
 
   it('nests on the floor plan in any pattern: sizes mixed in one bore, one inside another, all 50 mm apart', () => {

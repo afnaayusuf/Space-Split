@@ -171,6 +171,7 @@ export function SettingsSheet({ settings, onChange, onClose, truckName, onTruckF
                   <Num label="Under the lid" unit="mm" step={1} value={s.sizeTop ?? 15} onChange={(sizeTop) => set({ sizeTop })} />
                 </div>
                 <Toggle label="Pack as a packer does: biggest gasket first, smaller ones inside" on={s.byHand !== false} onChange={(byHand) => set({ byHand })} />
+                <Toggle label="Nest the whole order first, then the fewest crates" on={s.nestFirst !== false} onChange={(nestFirst) => set({ nestFirst })} />
                 <Toggle label="Fewest crates first (then the least volume)" on={s.fewest !== false} onChange={(fewest) => set({ fewest })} />
                 <Toggle label="Lower lid when the stacks are low (custom height)" on={!!s.lowLids} onChange={(lowLids) => set({ lowLids })} />
                 <SizeList value={s.crateSizes ?? CRATE_SIZES} onChange={(crateSizes) => set({ crateSizes })} />
