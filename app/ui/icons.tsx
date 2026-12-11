@@ -57,6 +57,13 @@ const paths: Record<string, ReactNode> = {
       <circle cx="17.5" cy="17.5" r="1.6" />
     </>
   ),
+  plan: (
+    <>
+      <rect x="3" y="3" width="18" height="18" rx="2" />
+      <circle cx="12" cy="12" r="6" />
+      <circle cx="12" cy="12" r="2.5" />
+    </>
+  ),
   top: (
     <>
       <rect x="4" y="3" width="16" height="18" rx="2" />

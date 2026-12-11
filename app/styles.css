@@ -951,6 +951,60 @@ li.order-row {
   color: var(--ink-2);
   text-align: center;
 }
+.crate-plan {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  padding: 84px 76px 16px 16px;
+  background: var(--studio);
+}
+.crate-plan svg {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+}
+.plan-floor {
+  fill: var(--surface);
+  stroke: var(--ink-3);
+  stroke-width: 0.25%;
+  vector-effect: non-scaling-stroke;
+}
+.plan-square {
+  fill: var(--surface-2);
+  stroke: var(--line);
+  vector-effect: non-scaling-stroke;
+}
+.plan-ring {
+  stroke: var(--ink);
+  stroke-opacity: 0.35;
+  vector-effect: non-scaling-stroke;
+}
+.plan-clear {
+  fill: none;
+  stroke: var(--ink-3);
+  stroke-dasharray: 4 4;
+  vector-effect: non-scaling-stroke;
+}
+.plan-label {
+  fill: var(--ink);
+  font-weight: 600;
+  paint-order: stroke;
+  stroke: var(--surface);
+  stroke-width: 3px;
+  vector-effect: non-scaling-stroke;
+}
+.plan-key {
+  margin: 8px 0 0;
+  color: var(--ink-3);
+  font-size: 12.5px;
+  text-align: center;
+}
+.stage-top,
+.stage-tools {
+  z-index: 2;
+}
 .stage-top {
   position: absolute;
   top: 16px;

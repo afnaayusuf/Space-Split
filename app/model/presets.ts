@@ -78,7 +78,8 @@ export const CRATE_SIZES: { L: number; W: number; H: number }[] = [
 ];
 
 export const DEFAULTS: Settings = {
-  ring: 50,
+  // 4" clear between nested gaskets, and between a nested gasket and the bore round it (the works: 3–4")
+  ring: 101.6,
   pile: 10,
   wall: 50,
   top: 25,
@@ -91,7 +92,7 @@ export const DEFAULTS: Settings = {
   nestMax: 0,
   nestFrom: 6,
   nestSmall: true,
-  ringSmall: 50,
+  ringSmall: 101.6,
   nestStep: 120,
   maxDensity: 1000,
   crateMaxSide: 2300,

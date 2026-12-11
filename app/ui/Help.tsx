@@ -54,15 +54,16 @@ const TOPICS: { id: string; title: string; body: ReactNode }[] = [
           stack's OD — one under every <i>Gaskets to a cardboard</i>.
         </p>
         <p>
-          <b>Nesting.</b> A stack inside a stack: one gasket inside each gasket of the stack round it, on the same cardboard, so a nested stack has no more gaskets than the
-          stack round it, nor stands taller; only the single stack of its size takes a full stack in its bore. Each bore takes as many stacks of the largest line that fits as it has room for, spread out evenly: one in the centre; two, three
-          or more round it, as far from each other as from the bore. A nested stack's own bore takes smaller stacks again. Only gaskets over 6" nest; with <i>Small gaskets nest
+          <b>Nesting.</b> A stack inside a stack, worked out on the crate's floor plan (2D; the height comes last). A bore takes one stack in the middle, several of a size
+          evenly round it, as far from each other as from the bore, or sizes mixed side by side, the group centred; a nested stack's own bore takes smaller ones again.
+          Nested gaskets keep 4″ clear of the bore and of each other (<i>Nested gaskets apart, and from the bore</i>). Only gaskets over 6" nest; with <i>Small gaskets nest
           too</i> on (the default), smaller ones go inside them as well. Each layer is as high as the cardboard plus the thickest gasket on it.
         </p>
         <p>
           <b>As a packer packs.</b> With standard crate sizes and <i>Pack as a packer does</i> on, each crate starts with the biggest gasket left: it picks the box and
-          stands on its floor, in one stack if the box is high enough. The smaller gaskets then go inside, size by size, each into the tightest bore that takes it, the
-          lines of one size one on another, up to the lid; what goes in no bore stands beside, if all of it fits. A size stays together: it goes into a crate whole, or in
+          stands on its floor, in one stack if the box is high enough. The smaller gaskets then go inside, size by size, each into the tightest bore that takes it, whatever
+          is in it already, up to the lid; what goes in no bore stands beside, if all of it fits. The crate's height is chosen last: the lowest box with that floor that takes
+          its tallest stack. The <b>floor plan</b> button in the Crates view shows the layout from above. A size stays together: it goes into a crate whole, or in
           fair stacks if it needs several anyway. What is left starts the next crate. In these crates the lid limits a stack, not <i>Tallest stack</i>.
         </p>
         <p>

@@ -114,7 +114,7 @@ export function SettingsSheet({ settings, onChange, onClose, truckName, onTruckF
           <section>
             <h3>Gaskets in the crate</h3>
             <div className="grid2">
-              <Num label="Nested gasket to the bore, all round" unit="mm" value={s.ring} onChange={(ring) => set({ ring })} />
+              <Num label="Nested gaskets apart, and from the bore (4″ = 102)" unit="mm" value={s.ring} onChange={(ring) => set({ ring })} />
               <Num label="Between stacks" unit="mm" value={s.pile} onChange={(pile) => set({ pile })} />
               <Num label="To the crate wall" unit="mm" value={s.wall} onChange={(wall) => set({ wall })} />
               <Num label="Under the lid" unit="mm" value={s.top} onChange={(top) => set({ top })} />
@@ -136,11 +136,11 @@ export function SettingsSheet({ settings, onChange, onClose, truckName, onTruckF
                 <Toggle label="Small gaskets nest too (if the client allows)" on={!!s.nestSmall} onChange={(nestSmall) => set({ nestSmall })} />
                 {s.nestSmall && (
                   <div className="grid2">
-                    <Num label="Small gasket to the bore, all round" unit="mm" step={5} value={s.ringSmall ?? s.ring} onChange={(ringSmall) => set({ ringSmall })} />
+                    <Num label="Small gaskets apart, and from the bore" unit="mm" step={5} value={s.ringSmall ?? s.ring} onChange={(ringSmall) => set({ ringSmall })} />
                   </div>
                 )}
                 <p className="muted small">
-                  Gaskets over {s.nestFrom ?? 0}" go inside bigger ones, {s.ring} mm clear of the bore all round. Smaller gaskets nest only with the switch on, and only inside one over {s.nestFrom ?? 0}"; nothing goes inside a small gasket.
+                  Gaskets over {s.nestFrom ?? 0}" go inside bigger ones, {s.ring} mm clear of the bore and of each other, in any pattern: one in the middle, several evenly round it, or sizes mixed in one bore. Smaller gaskets nest only with the switch on, and only inside one over {s.nestFrom ?? 0}"; nothing goes inside a small gasket.
                 </p>
               </>
             )}

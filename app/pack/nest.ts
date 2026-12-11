@@ -128,6 +128,134 @@ export function spread(n: number, B: number, r: number, g: number): { x: number;
   return out;
 }
 
+/** A gasket to lay out in a bore, as a disc on the crate's floor plan: its radius and the clear space it keeps. */
+export interface Disc {
+  r: number;
+  g: number;
+}
+type At = { x: number; y: number };
+
+/** Where circle a (centre, radius) meets circle b: none, or two points. */
+function meet(ax: number, ay: number, ar: number, bx: number, by: number, br: number): At[] {
+  const dx = bx - ax;
+  const dy = by - ay;
+  const d = Math.sqrt(dx * dx + dy * dy);
+  if (d < 1e-9 || d > ar + br + 1e-9 || d < Math.abs(ar - br) - 1e-9) return [];
+  const a = (ar * ar - br * br + d * d) / (2 * d);
+  const h = Math.sqrt(Math.max(0, ar * ar - a * a));
+  const mx = ax + (a * dx) / d;
+  const my = ay + (a * dy) / d;
+  return [
+    { x: mx + (h * dy) / d, y: my - (h * dx) / d },
+    { x: mx - (h * dy) / d, y: my + (h * dx) / d },
+  ];
+}
+
+/**
+ * Discs one after another into a bore of radius B, each where it stands furthest out (against the bore, then against
+ * those already in), so the middle is left for the next; `at` holds those already placed. Null if one does not go.
+ */
+function wallFirst(B: number, discs: Disc[], at: At[]): At[] | null {
+  const out = [...at];
+  for (let i = at.length; i < discs.length; i++) {
+    const { r, g } = discs[i];
+    const R = B - g - r; // how far out its middle may go
+    if (R < -1e-6) return null;
+    const need = (j: number) => r + discs[j].r + Math.max(g, discs[j].g);
+    const ok = (p: At) => Math.hypot(p.x, p.y) <= R + 1e-6 && out.every((q, j) => Math.hypot(p.x - q.x, p.y - q.y) >= need(j) - 1e-6);
+    const cands: At[] = [{ x: 0, y: 0 }];
+    if (R > 1e-6) {
+      for (let k = 0; k < 8; k++) cands.push({ x: R * Math.sin((2 * Math.PI * k) / 8), y: -R * Math.cos((2 * Math.PI * k) / 8) });
+      out.forEach((q, j) => cands.push(...meet(0, 0, R, q.x, q.y, need(j))));
+      for (let j = 0; j < out.length; j++) for (let k = j + 1; k < out.length; k++) cands.push(...meet(out[j].x, out[j].y, need(j), out[k].x, out[k].y, need(k)));
+    }
+    // furthest out first (then lowest, then leftmost): the first that is clear of all is the place
+    const ranked = cands
+      .map((p) => ({ p, d: Math.hypot(p.x, p.y) }))
+      .filter((c) => c.d <= R + 1e-6)
+      .sort((a, b) => b.d - a.d || a.p.y - b.p.y || a.p.x - b.p.x);
+    const best = ranked.find((c) => ok(c.p));
+    if (!best) return null;
+    out.push(best.p);
+  }
+  return out;
+}
+
+/**
+ * The discs moved together so the smallest circle round them all (with their clear space) is centred in the bore:
+ * the group sits in the middle, every gap kept (all of them inside the bore, the circle round them is too).
+ */
+function centred(B: number, discs: Disc[], at: At[]): At[] {
+  if (at.length < 2) return at.map(() => ({ x: 0, y: 0 }));
+  // the circle round them, by stepping towards the furthest one (Bădoiu–Clarkson)
+  let cx = at.reduce((a, p) => a + p.x, 0) / at.length;
+  let cy = at.reduce((a, p) => a + p.y, 0) / at.length;
+  for (let t = 1; t <= 400; t++) {
+    let far = -1;
+    let fx = 0;
+    let fy = 0;
+    at.forEach((p, i) => {
+      const dx = p.x - cx;
+      const dy = p.y - cy;
+      const d = Math.hypot(dx, dy);
+      const R = discs[i].r + discs[i].g;
+      if (d + R > far) {
+        far = d + R;
+        fx = d > 1e-9 ? p.x + (dx / d) * R : p.x + R;
+        fy = d > 1e-9 ? p.y + (dy / d) * R : p.y;
+      }
+    });
+    cx += (fx - cx) / (t + 1);
+    cy += (fy - cy) / (t + 1);
+  }
+  const moved = at.map((p) => ({ x: p.x - cx, y: p.y - cy }));
+  return moved.every((p, i) => Math.hypot(p.x, p.y) + discs[i].r + discs[i].g <= B + 1e-6) ? moved : at;
+}
+
+const alike = (discs: Disc[]) => discs.every((d) => Math.abs(d.r - discs[0].r) <= 0.5 && Math.abs(d.g - discs[0].g) <= 0.5);
+
+/**
+ * The floor plan of a bore of radius B while it is being filled: where each disc stands (its middle, from the bore's),
+ * every one its clear space `g` from the bore and from each neighbour (the larger of the two), or null if they do not
+ * all go in. Several of one size: evenly round the middle (`spread`, as many as go); sizes mixed: the widest first,
+ * each as far out as it goes, against the bore or the ones already in, leaving the middle for the next. `at`, the
+ * places of all but the last, is kept if the last finds room among them; else all are laid out afresh.
+ */
+export function inBore(B: number, discs: Disc[], at?: At[]): At[] | null {
+  const n = discs.length;
+  if (!n) return [];
+  if (alike(discs)) return n <= boreRoom(B, discs[0].r, discs[0].g) ? spread(n, B, discs[0].r, discs[0].g) : null;
+  // (the discs with half their clear space round them cannot overlap, and must lie in the bore less half the least)
+  const least = Math.min(...discs.map((d) => d.g));
+  if (discs.reduce((a, d) => a + (d.r + d.g / 2) ** 2, 0) > (B - least / 2) ** 2 + 1e-6) return null;
+  if (n > 40) return null; // (sizes mixed: forty stacks to a bore at most)
+  if (at && at.length === n - 1) {
+    const more = wallFirst(B, discs, at);
+    if (more) return more;
+    // laid out afresh only while they are few
+    if (n > 8) return null;
+  }
+  const order = discs.map((_, i) => i).sort((a, b) => discs[b].r - discs[a].r || a - b);
+  const laid = wallFirst(
+    B,
+    order.map((i) => discs[i]),
+    [],
+  );
+  if (!laid) return null;
+  const back: At[] = new Array(n);
+  order.forEach((i, k) => (back[i] = laid[k]));
+  return back;
+}
+
+/**
+ * The finished plan of a full bore: one disc in the middle; several of one size evenly round it (the gaps to each other
+ * and to the bore alike); sizes mixed as laid, the group centred in the bore.
+ */
+export function finishBore(B: number, discs: Disc[], at: At[]): At[] {
+  if (discs.length && alike(discs) && discs.length <= boreRoom(B, discs[0].r, discs[0].g)) return spread(discs.length, B, discs[0].r, discs[0].g);
+  return centred(B, discs, at);
+}
+
 /**
  * Nests stacks inside the bores of bigger ones: a stack inside a stack, one
  * gasket inside each gasket of the stack round it, on the same cardboard, so a

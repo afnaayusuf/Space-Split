@@ -6,6 +6,7 @@ import { Icon } from './icons';
 import { columnOf, columnsOf } from '../pack/column';
 import { classColors, marks } from './LoadView';
 import { CrateStage } from './Stage3D';
+import { CratePlan } from './CratePlan';
 import { Headroom } from './Headroom';
 
 interface Props {
@@ -26,6 +27,8 @@ export function CratesView(p: Props) {
   const [truck, setTruck] = useState<number | 'all'>('all');
   const [view, setView] = useState<ViewName>('3d');
   const [apart, setApart] = useState(false);
+  /** The floor plan (2D) over the 3D view. */
+  const [flat, setFlat] = useState(false);
   /** The stack shown on its own (its index in the crate), or null. */
   const [focus, setFocus] = useState<number | null>(null);
   const colors = useMemo(() => classColors(plan), [plan]);
@@ -117,6 +120,7 @@ export function CratesView(p: Props) {
       <main className="stagebox">
         {sel ? (
           <CrateStage crate={sel} settings={p.settings} colorOf={p.colorOf} dark={p.dark} view={view} explode={apart && focus === null ? 1 : 0} focus={focus} onFocus={(i) => setFocus(i === focus ? null : i)}>
+            {flat && <CratePlan crate={sel} settings={p.settings} lines={p.lines} colorOf={p.colorOf} />}
             <div className="stage-top">
               <div className="crate-badge">
                 <span className="crate-badge-no">{sel.no}</span>
@@ -137,13 +141,17 @@ export function CratesView(p: Props) {
               )}
             </div>
             <div className="stage-tools" role="toolbar" aria-label="View">
-              <button type="button" className={`round${view === '3d' ? ' is-on' : ''}`} aria-label="3D view" title="3D view" onClick={() => setView('3d')}>
+              <button type="button" className={`round${flat ? ' is-on' : ''}`} aria-pressed={flat} aria-label="Floor plan (2D)" title="Floor plan (2D): the stacks as laid out, nested ones in their bores" onClick={() => setFlat(!flat)}>
+                <Icon name="plan" />
+              </button>
+              <span className="tool-gap" />
+              <button type="button" className={`round${!flat && view === '3d' ? ' is-on' : ''}`} aria-label="3D view" title="3D view" onClick={() => (setFlat(false), setView('3d'))}>
                 <Icon name="cube" />
               </button>
-              <button type="button" className={`round${view === 'top' ? ' is-on' : ''}`} aria-label="Top view" title="Top view" onClick={() => setView('top')}>
+              <button type="button" className={`round${!flat && view === 'top' ? ' is-on' : ''}`} aria-label="Top view" title="Top view" onClick={() => (setFlat(false), setView('top'))}>
                 <Icon name="top" />
               </button>
-              <button type="button" className={`round${view === 'side' ? ' is-on' : ''}`} aria-label="Side view" title="Side view" onClick={() => setView('side')}>
+              <button type="button" className={`round${!flat && view === 'side' ? ' is-on' : ''}`} aria-label="Side view" title="Side view" onClick={() => (setFlat(false), setView('side'))}>
                 <Icon name="side" />
               </button>
               <span className="tool-gap" />

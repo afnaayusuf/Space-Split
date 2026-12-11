@@ -6,13 +6,14 @@ Upload a PRN and WaveForce:
    evenly). A stack is a gasket on every **cardboard square** as wide as its OD,
    drawn as the square with the ring raised off it;
 2. **nests** the smaller stacks inside the bores of the bigger ones, on the same
-   cardboard squares — largest first, each into the tightest bore with room, the
-   first in the centre and the rest on evenly spaced rings round it. Only gaskets
-   over 6″ nest, both the one inside and the one round it; a nested gasket keeps
-   **50 mm clear of the bore all round**, is at least 120 mm smaller in OD and
-   stands no taller than the stack round it. Smaller gaskets go inside too, with
+   cardboard squares — largest first, each into the tightest bore with room, laid
+   out on the crate's floor plan (2D): one in the middle, several of a size evenly
+   round it, or sizes mixed in one bore, and a nested gasket taking a smaller one in
+   its own bore. Only gaskets over 6″ nest, both the one inside and the one round
+   it; nested gaskets keep **4″ (102 mm) clear of the bore and of each other**, and
+   are at least 120 mm smaller in OD. Smaller gaskets go inside too, with
    **Small gaskets nest too** on (the default; some clients do not want it), but only
-   inside a gasket over 6″, 50 mm clear; nothing goes inside a small gasket;
+   inside a gasket over 6″, 4″ clear; nothing goes inside a small gasket;
 3. packs the squares into **crates made to measure**: each crate is a grid of cells
    the size of its largest square, filled with squares nearly as big, smaller
    squares stacked on bigger ones; the grid is chosen to use the least deck area
@@ -200,13 +201,21 @@ lists' own boxes on the same trailer.
    enough, otherwise in the fewest stacks that are, shared out evenly. Each box on the list is packed in full to
    see; a box that takes all of that gasket comes before one that takes part, and of those the best filled wins;
 2. then, size by size, the **smaller gaskets go inside**: each into the tightest bore in the crate that takes it,
-   as many stacks as the bore has room for, evenly spaced, the lines of one size one on another in the same
-   place, up to the lid. A stack in a bore takes smaller ones in its own bore in turn. What goes in no bore
-   stands on the floor beside, if all of it fits;
+   whatever stands in it already — placement is worked out on the floor plan alone (2D): each nested gasket a
+   disc 4″ clear of the bore and of its neighbours, the widest first, as far out as it goes so the middle is left
+   for the next, so a bore may hold one in the middle, several of a size evenly round it (they are then spread
+   out alike), or sizes mixed (the group then centred). A stack in a bore takes smaller ones in its own bore in
+   turn, up to the lid. What goes in no bore stands on the floor beside, if all of it fits; at the end a stack
+   still standing on its own that a bore put down late would take is moved into it;
 3. a **size stays together**: it goes inside a crate only if all that is left of it does, or (a size that needs
    several stacks anyway) in stacks of at least a quarter of a full one. Never two pieces here and six there;
 4. what is left starts the next crate, its biggest gasket first. Where one box takes everything still to pack
-   for less than the crates planned for it, that box takes their place.
+   for less than the crates planned for it, that box takes their place;
+5. the **height comes last**: with the floor plan laid out, the crate is the lowest box on the list with that
+   floor that takes its tallest stack under the lid (and its weight).
+
+In the Crates view the **floor plan** button shows a crate as the planner lays it out: every stack as its ring
+(OD and bore) where it stands, the nested ones in their bores with their clear space dashed.
 
 The spacing rules hold throughout (between stacks, to the walls, round a nested gasket, the step in OD, and
 no gasket on one of another size). In these crates the lid limits a stack, not the *Tallest stack* setting.

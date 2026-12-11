@@ -74,8 +74,8 @@ export function Headroom({ settings, plan, busy, onChange }: { settings: Setting
           <Toggle label={`Small gaskets nest too (up to ${settings.nestFrom ?? 0}")`} on={!!settings.nestSmall} onChange={(nestSmall) => onChange({ ...settings, nestSmall })} />
           <p className="small muted">
             {settings.nestSmall
-              ? `Inside gaskets over ${settings.nestFrom ?? 0}", ${settings.ringSmall ?? settings.ring} mm clear all round.`
-              : `Off: only gaskets over ${settings.nestFrom ?? 0}" nest, ${settings.ring} mm clear all round.`}
+              ? `Inside gaskets over ${settings.nestFrom ?? 0}", ${Math.round(settings.ringSmall ?? settings.ring)} mm clear all round.`
+              : `Off: only gaskets over ${settings.nestFrom ?? 0}" nest, ${Math.round(settings.ring)} mm clear all round.`}
           </p>
         </div>
       )}

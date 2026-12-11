@@ -48,7 +48,9 @@ function check(plan: Plan, lines: Line[], s: Settings) {
         const d = Math.hypot(a.x - b.x, a.y - b.y);
         const inA = d + b.od / 2 <= a.bore / 2 - nestGap(b, s) + E;
         const inB = d + a.od / 2 <= b.bore / 2 - nestGap(a, s) + E;
-        const apart = d >= a.od / 2 + b.od / 2 + s.pile - E;
+        // two nested side by side (in one bore): the nesting clearance between them too
+        const between = a.depth > 0 && b.depth > 0 ? Math.max(nestGap(a, s), nestGap(b, s), s.pile) : s.pile;
+        const apart = d >= a.od / 2 + b.od / 2 + between - E;
         expect(inA || inB || apart, `${a.id} / ${b.id}`).toBe(true);
       }
   }
@@ -236,8 +238,9 @@ describe('planner', () => {
     // the 14"; the inner stacks stand taller than the 24" stack, up to the lid, and nothing is beside it
     const L = (id: string, od: number, bore: number, qty: number, size: number) => ({ ...line(id, od, bore, 4.5, qty, od / 300), family: 'SPW' as const, size });
     const lines = [L('host', 775, 603, 4, 24), L('mid', 492, 343, 2, 14), L('in', 222, 157, 40, 8)];
-    const plan = makePlan(lines, DEFAULTS);
-    check(plan, lines, DEFAULTS);
+    const s = { ...DEFAULTS, ring: 50, ringSmall: 50 }; // (50 mm clear: a 14" goes in a 24")
+    const plan = makePlan(lines, s);
+    check(plan, lines, s);
     expect(plan.crates).toHaveLength(1);
     const c = plan.crates[0];
     expect(c.groups.filter((g) => g.z < E)).toHaveLength(1);
@@ -255,8 +258,9 @@ describe('planner', () => {
     // under any lid, they stand three round the middle, the gaps between them and to the bore alike
     const big = { ...line('big', 991, 914, 4.5, 4, 3.8), size: 36 };
     const eight = { ...line('in', 308, 216, 4.5, 120, 0.8), size: 8 };
-    const plan = makePlan([big, eight], DEFAULTS);
-    check(plan, [big, eight], DEFAULTS);
+    const s = { ...DEFAULTS, ring: 50, ringSmall: 50 };
+    const plan = makePlan([big, eight], s);
+    check(plan, [big, eight], s);
     const g = plan.groups.find((x) => x.piles[0].line === 'big')!;
     const kids = g.piles.filter((p) => p.depth === 1);
     expect(kids).toHaveLength(3);
@@ -264,6 +268,25 @@ describe('planner', () => {
     const between = kids.map((p, i) => Math.hypot(p.x - kids[(i + 1) % 3].x, p.y - kids[(i + 1) % 3].y) - 308);
     for (const d of [...toBore, ...between]) expect(Math.abs(d - toBore[0])).toBeLessThan(1);
     expect(toBore[0]).toBeGreaterThanOrEqual(50);
+  });
+
+  it('nests on the floor plan in any pattern: sizes mixed in one bore, one inside another, all 4" apart', () => {
+    // a 36" bore (914 mm) takes a 12" (400 mm) and beside it two small rings of other sizes; the 12" takes a 2" in its
+    // own bore: every nested gasket 4" clear of its bore and of its neighbours, nothing on anything of another size
+    const S = (id: string, od: number, bore: number, size: number) => ({ ...line(id, od, bore, 4.5, 4, od / 300), family: 'SPW' as const, size });
+    const lines = [S('host', 991, 914, 36), S('mid', 400, 300, 12), S('a', 150, 100, 4), S('b', 140, 90, 3), S('tiny', 90, 50, 2)];
+    const plan = makePlan(lines, DEFAULTS);
+    check(plan, lines, DEFAULTS);
+    expect(plan.crates).toHaveLength(1);
+    const g = plan.groups.find((x) => x.piles[0].line === 'host')!;
+    const at = (id: string) => g.piles.find((p) => p.line === id)!;
+    expect(['mid', 'a', 'b'].map((id) => at(id)?.depth)).toEqual([1, 1, 1]);
+    expect(at('tiny').depth).toBe(2);
+    expect(Math.hypot(at('tiny').x - at('mid').x, at('tiny').y - at('mid').y) + 45).toBeLessThanOrEqual(150 - 101.6 + E);
+    const kids = ['mid', 'a', 'b'].map(at);
+    for (const p of kids) expect(Math.hypot(p.x, p.y) + p.od / 2).toBeLessThanOrEqual(914 / 2 - 101.6 + E);
+    for (let i = 0; i < 3; i++)
+      for (let j = i + 1; j < 3; j++) expect(Math.hypot(kids[i].x - kids[j].x, kids[i].y - kids[j].y) - (kids[i].od + kids[j].od) / 2).toBeGreaterThanOrEqual(101.6 - E);
   });
 
   it('puts what is left of an order in one box, not a box to each small size', () => {

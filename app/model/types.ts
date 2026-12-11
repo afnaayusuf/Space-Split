@@ -51,7 +51,7 @@ export interface Vehicle {
 
 export interface Settings {
   /** Gasket clearances. */
-  ring: number; // radially, between a nested gasket's OD and the bore round it
+  ring: number; // radially, between a nested gasket's OD and the bore round it, and between gaskets in one bore
   pile: number; // between stacks side by side, on the floor or in one bore
   wall: number; // stack to crate wall
   top: number; // above the tallest stack, under the lid
