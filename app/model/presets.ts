@@ -122,9 +122,9 @@ export const DEFAULTS: Settings = {
   sizeAlone: 800,
   uniform: true,
   stackShare: 0.8,
-  // big gaskets of different sizes may lie on one another (both over `mixFrom`, the upper at least `stackShare` of the
-  // one under it): rings too wide to nest or to stand side by side share a crate, as the works pack them
-  mixSizes: true,
+  // the works' rule: gaskets of different sizes never stand on one another (on: big ones may, both over `mixFrom`, the
+  // upper at least `stackShare` of the one under it)
+  mixSizes: false,
   mixFrom: 7,
   crateBalance: false,
   level: true,

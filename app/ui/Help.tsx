@@ -62,9 +62,8 @@ const TOPICS: { id: string; title: string; body: ReactNode }[] = [
         <p>
           <b>Nesting first.</b> With <i>Nest the whole order first</i> on (the default), the whole order is nested before anything is crated: every gasket, the widest first,
           into the tightest bore anywhere in the order (gaskets under 6" take nothing), what no bore takes standing on its own; then those columns go into the fewest
-          crates, the box that takes the most first, columns standing on columns of their own size as far as the lid allows (with <i>Different sizes may stand on
-          each other</i>, on by default, a big gasket on a bigger one too: both over 7", covering 80 % of it — big rings that neither nest nor fit side by side then
-          share a crate). It is tried at a few stack heights; the fewest crates win, then
+          crates, the box that takes the most first, columns standing on columns of their own size as far as the lid allows (gaskets of different sizes never stand on one another; <i>Different sizes may stand on each other</i>, off by default, would let a big
+          gasket stand on a bigger one, both over 7", covering 80 % of it). It is tried at a few stack heights; the fewest crates win, then
           the most nested, then the least volume.
         </p>
         <p>
@@ -81,7 +80,7 @@ const TOPICS: { id: string; title: string; body: ReactNode }[] = [
         </p>
         <p>
           <b>Crates.</b> Every crate is made to measure. It starts with the largest square left and is a grid of cells that size; squares nearly as big fill the other cells, and
-          smaller squares stand on the floor (several side by side in one cell) or straight on a square of nearly their size, never on a much bigger one; small gaskets of different sizes never stand on each other (only the same size, or inside); big ones may with <i>Different sizes may stand on each other</i>. The grid is chosen so the crates use the least deck area once they stand on the vehicle (two or
+          smaller squares stand on the floor (several side by side in one cell) or straight on a square of nearly their size, never on a much bigger one; gaskets of different sizes never stand on each other (only the same size, or inside). The grid is chosen so the crates use the least deck area once they stand on the vehicle (two or
           three narrow crates across the deck rather than one wide one), within <i>Longest side</i> and <i>Most per crate</i>. The crate is then sized round what it holds, with the
           wall clearance and the lid headroom, to the nearest 10 mm. The layout name says how it is laid out: <b>1 × 3 · 600</b> is one cell across, three along, for 600 mm squares.
         </p>
