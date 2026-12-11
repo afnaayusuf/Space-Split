@@ -201,7 +201,34 @@ of the pulled-apart view count stacks, not squares. `npm run compaction`
 measures every tier on the history against the previous engine and against the packing
 lists' own boxes on the same trailer.
 
-**Nesting first, then the fewest crates** (Settings → *Nest the whole order first*, on). With standard sizes the
+**The tube engine** (`app/pack/tubes.ts`; Settings → *Tube engine*, on; off runs the previous engine,
+`app/pack/sizes.ts`, kept as it was). The works' rules: gaskets of different sizes never stand on one another;
+nested gaskets 40 mm clear of the bore and of each other; stacks side by side 35 mm apart and 35 mm from the crate
+walls; 300 kg a crate. The cardboard between the gaskets of a stack is a square as wide as the gasket with its bore
+cut out, so a stack nested in a bore stands on the crate floor, not on the cardboard round it, and each stack is as
+high as its own gaskets (each gasket's thickness and its share of cardboard: no allowance for a big spiral wound one
+not lying flat, `bow` 0). A tube is one size, its lines one on another (a size's ribbed lines on its plain ones; what
+is nested in it stays under the ribs, 1 mm clear); tubes of smaller sizes stand in its bore, as high as the lid
+allows however few gaskets are round them.
+
+The problem, as an equation: min crates, every gasket in one tube under its crate's lid, every tube on a floor or
+in a bore that takes it, each crate a box from the list (made to measure only round a gasket no box takes) within
+300 kg. The bound: LB = max(⌈order kg / 300⌉, Σ over big sizes ⌈height / highest lid⌉) — a big size being one two
+of which fit side by side in no box and which nests in nothing. The search: (1) the whole order nested first at six
+stack heights from the list (bores tightest first, and roomiest first for a few dozen sizes), each size shared out
+evenly over the fewest tubes the lid and the weight limit allow, and the columns crated by a beam search (at each
+crate the box taking all that is left, else the one taking the most, the heaviest, and the smallest taking nearly as
+much); (2) crate by crate, each crate filled from the biggest boxes (the lead on the floor, each size into the bores
+that take it — tightest first, roomiest first, the heaviest sizes first, or keeping a size for a bigger one still to
+come — then onto the floor) and shrunk to the smallest box holding the same; the better of the two; (3) large
+neighbourhood search: two to four crates, the emptiest with others, emptied and packed again by both, kept if fewer
+crates (or as many with the weight gathered into fewer), until the bound or 60 s (`searchSec`); (4) stacks of one
+size side by side in a crate merged where the lid allows, and a stack standing on its own moved into a free bore.
+On the history (82 orders): 125 crates, as the previous engine under the same rules, in 53 m³ instead of 70 m³;
+78 orders at the bound and the other four at a minimum shown by hand (a ring that fits neither inside nor beside
+the big ones, or ribbed big ones). Book1: 397 crates (bound 386; the previous engine 412).
+
+**Nesting first, then the fewest crates** (the previous engine; Settings → *Nest the whole order first*, on). With standard sizes the
 whole order is nested before anything is crated: on one floor as long as it need be, every gasket, the widest
 first, goes into the tightest bore anywhere in the order that takes it (the steps below, 2 and 3: the floor plan,
 50 mm apart, sizes mixed, one inside another), and what no bore takes stands as a stack of its own; gaskets under

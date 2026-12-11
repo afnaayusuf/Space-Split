@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { Crate, Settings } from '../model/types';
 import { M, type Palette } from './models';
-import { topLayer } from '../pack/nest';
+import { nestGap, topLayer } from '../pack/nest';
 
 /**
  * What is inside the crates, drawn with instancing: every gasket of one size
@@ -38,6 +38,54 @@ export class ShapeCache {
     return { geometry: this.make(`${o}/${b}`, M(o / 2), M(b / 2), Math.max(10, Math.min(32, Math.round(o / 45)))), scale: 1 };
   }
 
+  private boards = new Map<string, THREE.BufferGeometry>();
+  /**
+   * Cardboard: a square as wide as a gasket (mm), its bore cut out — so what is nested in the bore stands on the floor,
+   * not on the cardboard round it — and, for a nested stack, its corners trimmed to the circle `clip` from its middle
+   * (its clear space, inside the bore round it). 1 m deep, standing on y = 0.
+   */
+  board(side: number, bore: number, clip = Infinity): THREE.BufferGeometry {
+    const a = Math.max(2, Math.round(side / 2));
+    const b = bore > 2 ? Math.min(a - 1, Math.round(bore / 2)) : 0;
+    const r = clip < a * Math.SQRT2 - 1 ? Math.max(a, Math.round(clip)) : 0;
+    const key = `${a}/${b}/${r}`;
+    let g = this.boards.get(key);
+    if (!g) {
+      const A = M(a);
+      const shape = new THREE.Shape();
+      if (!r) {
+        shape.moveTo(-A, -A);
+        shape.lineTo(A, -A);
+        shape.lineTo(A, A);
+        shape.lineTo(-A, A);
+        shape.closePath();
+      } else {
+        // the square inside the circle of radius R: each side from where the circle cuts it, the corners round on it
+        const R = M(r);
+        const c = Math.sqrt(Math.max(0, R * R - A * A));
+        const f = Math.atan2(c, A);
+        shape.moveTo(A, -c);
+        shape.lineTo(A, c);
+        shape.absarc(0, 0, R, f, Math.PI / 2 - f, false);
+        shape.lineTo(-c, A);
+        shape.absarc(0, 0, R, Math.PI / 2 + f, Math.PI - f, false);
+        shape.lineTo(-A, -c);
+        shape.absarc(0, 0, R, Math.PI + f, (3 * Math.PI) / 2 - f, false);
+        shape.lineTo(c, -A);
+        shape.absarc(0, 0, R, (3 * Math.PI) / 2 + f, 2 * Math.PI - f, false);
+      }
+      if (b > 0) {
+        const hole = new THREE.Path();
+        hole.absarc(0, 0, M(b), 0, Math.PI * 2, true);
+        shape.holes.push(hole);
+      }
+      g = new THREE.ExtrudeGeometry(shape, { depth: 1, bevelEnabled: false, curveSegments: Math.max(10, Math.min(32, Math.round(a / 45))) }).rotateX(-Math.PI / 2);
+      g.deleteAttribute('uv');
+      this.boards.set(key, g);
+    }
+    return g;
+  }
+
   private make(key: string, ro: number, ri: number, segs: number): THREE.BufferGeometry {
     let g = this.rings.get(key);
     if (!g) {
@@ -58,6 +106,8 @@ export class ShapeCache {
   dispose() {
     for (const g of this.rings.values()) g.dispose();
     this.rings.clear();
+    for (const g of this.boards.values()) g.dispose();
+    this.boards.clear();
     this.box.dispose();
     this.sheet.dispose();
   }
@@ -123,6 +173,38 @@ function walk(
     const tier = c.groups.filter((q) => q.z < pg.z - 1e-6 && Math.abs(q.x + q.group.side / 2 - scx) < 1 && Math.abs(q.y + q.group.side / 2 - scy) < 1).length;
     sq.userData = { index, home: sq.position.clone(), side: g.side, h: g.h, pieces: g.piles.reduce((a, q) => a + q.n, 0), tier };
 
+    if (g.tubes) {
+      // every stack on its own cardboard, a square with its bore cut out (a nested one's corners trimmed to its clear
+      // space): what is nested goes down to the floor, and each stack is as high as its own gaskets — a board under
+      // every gasket, or every few as the cardboard comes (each gasket's share of it is in its pitch)
+      g.piles.forEach((q, part) => {
+        const base = q.base ?? 0;
+        const pitch = q.pitch ?? q.thk + s.sheet;
+        const share = Math.max(0, pitch - q.thk);
+        const every = share > 1e-6 ? Math.max(1, Math.round(s.sheet / share)) : 0;
+        const bt = share * every;
+        const bg = shapes.board(q.od, q.bore, q.depth > 0 ? q.od / 2 + Math.max(nestGap(q, s), s.pile) : Infinity);
+        const { geometry: geo, scale: k1 } = shapes.ring(q.od, q.bore, lite);
+        const hex = colorOf(q.line);
+        if (detail === 'layers') {
+          let y = base;
+          for (let k = 0; k < q.n; k++) {
+            if (every && k % every === 0) {
+              add(bg, sq, mat(1, M(bt), 1, M(q.x), M(y), M(-q.y)), p.board);
+              y += bt;
+            }
+            add(geo, sq, mat(k1, M(q.thk), k1, M(q.x), M(y), M(-q.y)), hex, part);
+            y += q.thk;
+          }
+        } else {
+          // (many gaskets, or the X-ray of a load: a board under the stack, and the stack as one ring)
+          const bh = bt || s.sheet;
+          add(bg, sq, mat(1, M(bh), 1, M(q.x), M(base), M(-q.y)), p.board);
+          add(geo, sq, mat(k1, M(Math.max(q.h - bh, q.thk)), k1, M(q.x), M(base + bh), M(-q.y)), hex, part);
+        }
+      });
+      return sq;
+    }
     // the cardboard: a board under every layer, or for the X-ray just its top face
     const side = M(g.side);
     const tops: number[] = [];

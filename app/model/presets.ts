@@ -80,21 +80,23 @@ export const CRATE_SIZES: { L: number; W: number; H: number }[] = [
 ];
 
 export const DEFAULTS: Settings = {
-  // 50 mm clear between nested gaskets, and between a nested gasket and the bore round it (the works: 4–5 cm)
-  ring: 50,
-  pile: 10,
-  wall: 50,
+  // the works' rules: 40 mm clear between nested gaskets, and between a nested gasket and the bore round it (4 cm at
+  // least); 35 mm between stacks side by side on the floor, and to the crate walls
+  ring: 40,
+  pile: 35,
+  wall: 35,
   top: 25,
   sheet: 1,
   sheetEvery: 5,
   card: 1,
-  bow: 0.01,
+  // a gasket's height in a stack is its own thickness (and its share of cardboard), however wide
+  bow: 0,
   maxPile: 100,
   nest: true,
   nestMax: 0,
   nestFrom: 6,
   nestSmall: true,
-  ringSmall: 50,
+  ringSmall: 40,
   nestStep: 120,
   maxDensity: 1000,
   crateMaxSide: 2300,
@@ -130,6 +132,8 @@ export const DEFAULTS: Settings = {
   level: true,
   nestFirst: true,
   fewest: true,
+  tubes: true,
+  searchSec: 60,
   lowLids: false,
   deckWall: 50,
   deckGap: 40,

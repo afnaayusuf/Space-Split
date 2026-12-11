@@ -49,7 +49,13 @@ const GAPS_BEFORE: Record<string, unknown> = { ring: 15, pile: 10, wall: 10 };
 const GAPS_V3: Record<string, unknown> = { pile: 50 };
 
 /** Saved settings carry this, so each upgrade of the defaults runs once and never resets a value chosen later. */
-const SETTINGS_VERSION = 10;
+const SETTINGS_VERSION = 11;
+
+/**
+ * Before version 11: 50 mm nested and to the walls, 10 mm between stacks, a spiral wound gasket at least 1 % of its OD
+ * high. Since, the works' rules: 40 mm nested, 35 mm between stacks and to the walls, each gasket its own thickness.
+ */
+const BEFORE_V11: Record<string, unknown> = { ring: 50, ringSmall: 50, pile: 10, wall: 50, bow: 0.01 };
 
 /** Settings as saved, with anything missing (a newer version's fields) from the defaults and anything dropped left out. */
 export function loadSettings(): Settings {
@@ -70,6 +76,8 @@ export function loadSettings(): Settings {
   if (!(Number(s.version) >= 8)) for (const k of ['ring', 'ringSmall']) if (s[k] === 101.6) out[k] = defaults[k];
   // gaskets of different sizes never stand on one another (the works' rule): a setting version 9 turned on goes back off
   if (Number(s.version) === 9 && s.mixSizes === true) out.mixSizes = false;
+  // the works' gaps and each gasket's own thickness: a value still at the old default moves to today's
+  if (!(Number(s.version) >= 11)) for (const [k, was] of Object.entries(BEFORE_V11)) if (s[k] === was) out[k] = defaults[k];
   // crates in columns on the vehicle, three high, none across four: settings still at the old defaults follow
   if (!(Number(s.version) >= 7)) {
     if (s.tiers === 2) out.tiers = defaults.tiers;

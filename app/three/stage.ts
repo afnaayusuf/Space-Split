@@ -369,8 +369,9 @@ export class Stage {
         parts.push({
           ...{ j, k, od: q.od, bore: q.bore, n: q.n, line: q.line },
           place: `${Math.round((pg.x + g.side / 2 + q.x) / 10)},${Math.round((pg.y + g.side / 2 + q.y) / 10)}`,
-          height: M(tops[(q.from ?? 0) + q.n - 1] + q.thk - tops[q.from ?? 0]),
-          bottom: M(tops[q.from ?? 0]),
+          // (the tube engine: each stack its own height, from its base)
+          height: g.tubes ? M(q.h) : M(tops[(q.from ?? 0) + q.n - 1] + q.thk - tops[q.from ?? 0]),
+          bottom: g.tubes ? M(q.base ?? 0) : M(tops[q.from ?? 0]),
           edge: this.open!.squares[j].position.x + M(q.x) + M(q.od / 2),
         }),
       );

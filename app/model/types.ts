@@ -99,6 +99,8 @@ export interface Settings {
   uniform?: boolean; // crates of one standard size have their contents shared out evenly, alike in weight and fill
   crateBalance?: boolean; // move the stacks about a crate made to measure to bring its centre of gravity to the middle (off: the deck takes care of balance)
   nestFirst?: boolean; // the whole order nested first (every bore in it, whatever crate it ends in), then crated
+  tubes?: boolean; // the tube engine (on): every stack on its own cardboard cut round its bore, crates searched for the fewest; off: the previous engine
+  searchSec?: number; // the tube engine: the most seconds its search for fewer crates may take
   fewest?: boolean; // crates from the standard sizes: fewest crates first, then the least volume (off: volume and count weighed together)
   lowLids?: boolean; // a standard crate whose stacks are low keeps its floor and takes the lowest height on the list over them (custom)
   level?: boolean; // every standard crate laid out again level and spread over the floor, in the smallest box where that can be done
@@ -142,6 +144,11 @@ export interface Pile {
    * stack, the two one tube in the bore round them.
    */
   from?: number;
+  /**
+   * The tube engine: how high above the square's floor the stack starts (mm; missing: 0). Every stack stands on its own
+   * cardboard, cut round its bore, so a stack nested in it goes down to the floor and each is as high as its own gaskets.
+   */
+  base?: number;
   stack: boolean; // false: one gasket, nothing on top of it
   rotate: boolean;
   rib?: boolean; // ribs across the bore: nothing nests in it
@@ -161,6 +168,8 @@ export interface Group {
   layers: number[];
   piles: Pile[];
   noTop: boolean; // carries a non-stackable gasket, or a stack nested taller than the one round it: nothing goes on this square
+  /** Packed by the tube engine: each stack its own height from its `base` (no shared layers; `layers` empty). */
+  tubes?: boolean;
 }
 
 export interface PlacedGroup {

@@ -1,6 +1,6 @@
 import type { Crate, Line, Settings } from '../model/types';
 import { readPrn } from '../parse/readPrn';
-import { packOrder } from './sizes';
+import { packOrder } from './order';
 import { space } from './load';
 import { makePiles } from './nest';
 

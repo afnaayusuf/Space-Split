@@ -179,7 +179,7 @@ function fitInto(groups: Group[], inner: { L: number; W: number; H: number }, s:
 }
 
 /** A standard box's inside: its sides and its floor and lid take `sizeWall` and `sizeBase`. */
-const insideOf = (b: StdSize, s: Settings) => ({
+export const insideOf = (b: StdSize, s: Settings) => ({
   L: b.L * IN - 2 * (s.sizeWall ?? 12),
   W: b.W * IN - 2 * (s.sizeWall ?? 12),
   H: b.H * IN - (s.sizeBase ?? 25),
@@ -194,7 +194,7 @@ function wood(outer: { L: number; W: number; H: number }, net: number, s: Settin
 }
 
 /** Most gaskets a box of this outside size may hold without going over `maxDensity`, its own wood included. */
-function densityCap(outer: { L: number; W: number; H: number }, s: Settings): number {
+export function densityCap(outer: { L: number; W: number; H: number }, s: Settings): number {
   if (!(s.maxDensity ?? 0)) return Infinity;
   const allowed = (s.maxDensity! * outer.L * outer.W * outer.H) / 1e9; // kg, gross
   const heavy = allowed - wood(outer, Infinity, s).tare;
@@ -248,7 +248,7 @@ export function makeCrate(n: number, b: StdSize, fit: Fit, s: Settings): Crate {
  * the standard list, so a custom crate is a decent step on the range, not a size
  * of its own; beyond the list's largest it stays as made (an outlier).
  */
-function snapToRange(c: Crate, boxes: StdSize[], s: Settings, deckW: number): Crate {
+export function snapToRange(c: Crate, boxes: StdSize[], s: Settings, deckW: number): Crate {
   const sides = [...new Set(boxes.flatMap((b) => [b.L, b.W]))].sort((a, b) => a - b);
   const heights = [...new Set(boxes.map((b) => b.H))].sort((a, b) => a - b);
   const up = (mm: number, list: number[]) => {
@@ -285,7 +285,7 @@ function snapToRange(c: Crate, boxes: StdSize[], s: Settings, deckW: number): Cr
  * With `lowLids`: a crate whose stacks stand far below its lid keeps its floor and takes the lowest height on the list
  * over them (a custom crate on the range), never denser than `maxDensity`.
  */
-function lowerLids(crates: Crate[], boxes: StdSize[], s: Settings) {
+export function lowerLids(crates: Crate[], boxes: StdSize[], s: Settings) {
   if (!s.lowLids) return;
   const heights = [...new Set(boxes.map((b) => b.H))].sort((a, b) => a - b);
   for (let k = 0; k < crates.length; k++) {
@@ -293,11 +293,10 @@ function lowerLids(crates: Crate[], boxes: StdSize[], s: Settings) {
     if (!c.standard) continue;
     const tall = Math.max(...c.groups.map((p) => p.z + p.group.h));
     const need = tall + (s.sizeTop ?? s.top) + (s.sizeBase ?? 25);
-    const H = heights.find((h) => h * IN >= need - 1e-6);
-    if (H === undefined || H * IN >= c.outer.H - 1e-6) continue;
+    // (the lowest height over them that is not too dense: the next one up if the lowest is)
+    const H = heights.find((h) => h * IN >= need - 1e-6 && h * IN < c.outer.H - 1e-6 && c.gross <= ((s.maxDensity || Infinity) * c.outer.L * c.outer.W * h * IN) / 1e9);
+    if (H === undefined) continue;
     const b = { L: c.outer.L / IN, W: c.outer.W / IN, H };
-    const outer = { L: b.L * IN, W: b.W * IN, H: H * IN };
-    if (c.gross > ((s.maxDensity || Infinity) * (outer.L * outer.W * outer.H)) / 1e9) continue;
     const fit = { placed: c.groups, used: new Set(c.groups.map((p) => p.group)), net: c.net, vol: c.groups.reduce((a, p) => a + p.group.side ** 2 * p.group.h, 0) };
     const f1 = (v: number) => (Number.isInteger(v) ? String(v) : v.toFixed(1));
     crates[k] = { ...makeCrate(c.no, b, fit, s), id: c.id, no: c.no, standard: false, name: `Custom ${f1(b.L)} × ${f1(b.W)} × ${f1(H)} in` };
@@ -946,7 +945,8 @@ export function packByHand(piles: Pile[], s: Settings, deckW: number, sizes: Std
       for (const col of columns) {
         const walk = (st: HandStack) => {
           const host = st.piles.find((p) => p) as Pile | undefined;
-          if (host && hosts(host)) open.push({ col, st, host });
+          // (a stack with a ribbed gasket in any of its squares takes nothing: its ribs would lie over it)
+          if (host && hosts(host) && !st.piles.some((p) => p?.rib)) open.push({ col, st, host });
           st.kids.forEach(walk);
         };
         walk(col.stack);

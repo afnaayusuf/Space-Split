@@ -1,5 +1,5 @@
 import type { Crate, FleetOption, Line, Load, Pile, Plan, Settings, Vehicle } from '../model/types';
-import { packOrder } from './sizes';
+import { packOrder } from './order';
 import { loadCrates, space, type LoadResult } from './load';
 import { makePiles } from './nest';
 

@@ -114,8 +114,8 @@ export function SettingsSheet({ settings, onChange, onClose, truckName, onTruckF
           <section>
             <h3>Gaskets in the crate</h3>
             <div className="grid2">
-              <Num label="Nested gaskets apart, and from the bore (4–5 cm)" unit="mm" value={s.ring} onChange={(ring) => set({ ring })} />
-              <Num label="Between stacks" unit="mm" value={s.pile} onChange={(pile) => set({ pile })} />
+              <Num label="Nested gaskets apart, and from the bore (4 cm at least)" unit="mm" value={s.ring} onChange={(ring) => set({ ring })} />
+              <Num label="Between stacks side by side" unit="mm" value={s.pile} onChange={(pile) => set({ pile })} />
               <Num label="To the crate wall" unit="mm" value={s.wall} onChange={(wall) => set({ wall })} />
               <Num label="Under the lid" unit="mm" value={s.top} onChange={(top) => set({ top })} />
               <Num label="Cardboard between gaskets" unit="mm" value={s.sheet} onChange={(sheet) => set({ sheet })} />
@@ -171,6 +171,8 @@ export function SettingsSheet({ settings, onChange, onClose, truckName, onTruckF
                   <Num label="Under the lid" unit="mm" step={1} value={s.sizeTop ?? 15} onChange={(sizeTop) => set({ sizeTop })} />
                 </div>
                 <Toggle label="Pack as a packer does: biggest gasket first, smaller ones inside" on={s.byHand !== false} onChange={(byHand) => set({ byHand })} />
+                <Toggle label="Tube engine: each stack on its own cardboard, cut round the bore (off: the previous engine)" on={s.tubes !== false} onChange={(tubes) => set({ tubes })} />
+                {s.tubes !== false && <Num label="Search for fewer crates, at most" unit="s" min={1} step={5} value={s.searchSec ?? 60} onChange={(searchSec) => set({ searchSec: Math.max(1, searchSec) })} />}
                 <Toggle label="Nest the whole order first, then the fewest crates" on={s.nestFirst !== false} onChange={(nestFirst) => set({ nestFirst })} />
                 <Toggle label="Fewest crates first (then the least volume)" on={s.fewest !== false} onChange={(fewest) => set({ fewest })} />
                 <Toggle label="Lower lid when the stacks are low (custom height)" on={!!s.lowLids} onChange={(lowLids) => set({ lowLids })} />

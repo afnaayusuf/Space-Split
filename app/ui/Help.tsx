@@ -56,8 +56,18 @@ const TOPICS: { id: string; title: string; body: ReactNode }[] = [
         <p>
           <b>Nesting.</b> A stack inside a stack, worked out on the crate's floor plan (2D; the height comes last). A bore takes one stack in the middle, several of a size
           evenly round it, as far from each other as from the bore, or sizes mixed side by side, the group centred; a nested stack's own bore takes smaller ones again.
-          Nested gaskets keep 50 mm clear of the bore and of each other (<i>Nested gaskets apart, and from the bore</i>). Only gaskets over 6" nest; with <i>Small gaskets nest
-          too</i> on (the default), smaller ones go inside them as well. Each layer is as high as the cardboard plus the thickest gasket on it.
+          Nested gaskets keep 40 mm clear of the bore and of each other (<i>Nested gaskets apart, and from the bore</i>); stacks side by side on the floor 35 mm, and 35 mm
+          from the crate walls. Only gaskets over 6" nest; with <i>Small gaskets nest too</i> on (the default), smaller ones go inside them as well.
+        </p>
+        <p>
+          <b>The tube engine</b> (on by default; off: the previous engine, kept as it was). The cardboard between the gaskets of a stack is a square as wide as the gasket
+          with its bore cut out, so a stack nested in the bore stands on the crate floor, not on the cardboard round it, and every stack is as high as its own gaskets'
+          thickness plus their cardboard. A stack is one gasket size, its lines one on another (never another size on top; a size's ribbed lines go on its plain ones,
+          and what is nested in it stays under the ribs). The crates can be no fewer than the order's weight over 300 kg, rounded up, nor than its big gaskets that
+          share no floor and nest in nothing: that bound is the target. The whole order is nested first (every gasket into the tightest bore anywhere) at a few stack
+          heights, and the columns crated by a search; crate by crate is tried too; the better plan is then improved — a few crates at a time emptied and packed
+          again — until it reaches the bound or the search time is up (<i>Search for fewer crates, at most</i>, 60 s). Last, stacks of one size side by side in a
+          crate go one on another where the lid allows, and a stack still standing on its own goes into a free bore that takes it.
         </p>
         <p>
           <b>Nesting first.</b> With <i>Nest the whole order first</i> on (the default), the whole order is nested before anything is crated: every gasket, the widest first,

@@ -61,7 +61,8 @@ describe("the works' packing history", () => {
           const k = `${g.group.side.toFixed(1)}x${g.group.piles[0].bore.toFixed(1)}`;
           const e = bySize.get(k) ?? { places: new Set<string>(), h: 0 };
           e.places.add(`${Math.round(g.x)},${Math.round(g.y)}`);
-          e.h += g.group.h;
+          // (the square's own stack: in the tube engine what is nested stands apart, and may rise above it)
+          e.h += g.group.tubes ? g.group.piles.filter((p) => p.depth === 0).reduce((a, p) => a + p.h, 0) : g.group.h;
           bySize.set(k, e);
         }
         for (const e of bySize.values()) {
@@ -71,8 +72,8 @@ describe("the works' packing history", () => {
       }
     console.log(`gasket sizes in crates: ${sizes}; standing in more stacks than their height needs: ${over}`);
     expect(over / sizes).toBeLessThan(0.05);
-    // (every order of the history planned: a few seconds)
-  }, 30000);
+    // (every order of the history planned, each searched for fewer crates: a minute or two)
+  }, 300000);
 
   it('makes crates to measure close to the works', () => {
     const tr = scoreSet(train, MADE);
@@ -90,7 +91,8 @@ describe("the works' packing history", () => {
     console.log(report('standard sizes, test (held out; train sizes only)', te));
     expect(tr.score).toBeGreaterThanOrEqual(FLOOR.sizesTrain);
     expect(te.score).toBeGreaterThanOrEqual(FLOOR.sizesTest);
-  });
+    // (every order planned twice, each searched for fewer crates: a minute or two)
+  }, 300000);
 });
 
 // the shipped defaults reached (compaction rules: nesting from 6", 1 t/m³, no mountains, uniform crates):

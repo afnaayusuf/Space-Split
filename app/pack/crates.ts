@@ -63,9 +63,11 @@ export interface Top {
   side: number;
   bore: number;
   rings?: Ring[];
+  /** Its own gasket has ribs across the bore. */
+  rib?: boolean;
 }
 export const ringsOf = (piles: Pile[]): Ring[] => piles.filter((p) => p.depth > 0).map((p) => ({ x: p.x, y: p.y, od: p.od, bore: p.bore, depth: p.depth }));
-export const topOf = (g: Group): Top => ({ side: g.side, bore: g.piles[0]?.bore ?? 0, rings: ringsOf(g.piles) });
+export const topOf = (g: Group): Top => ({ side: g.side, bore: g.piles[0]?.bore ?? 0, rings: ringsOf(g.piles), rib: !!g.piles[0]?.rib });
 
 /**
  * Nested rings one over the other are of one size: no gasket stands over a different one inside a column. Rings are
@@ -84,6 +86,8 @@ function ringsAgree(upper: Ring[] = [], under: Ring[] = []): boolean {
  * `mixSizes` allows it: then only no wider, at least `share` of its side, and both at least `mixFrom` inches across.
  */
 export function mayStackOn(upper: Top, under: Top, share: number, s: Pick<Settings, 'mixSizes' | 'mixFrom'>): boolean {
+  // (a ribbed gasket's ribs never lie over a gasket nested in the one under it)
+  if (upper.rib && under.rings?.length) return false;
   if (Math.abs(upper.side - under.side) <= 0.5 && Math.abs(upper.bore - under.bore) <= 0.5) return !!s.mixSizes || ringsAgree(upper.rings, under.rings);
   if (!s.mixSizes) return false;
   if (upper.side > under.side + 1e-6) return false;
