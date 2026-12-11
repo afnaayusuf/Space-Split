@@ -1,7 +1,7 @@
 import type { Crate, Group, Pile, PlacedGroup, Settings } from '../model/types';
 import { crateTare, mayStackOn, packCrates, ringsOf, topOf, type Ring, type Top } from './crates';
 import { MaxRects } from './maxRects';
-import { bigEnough, boreRoom, finishBore, inBore, layerHeights, mayNest, nest, nestGap } from './nest';
+import { bigEnough, boreRoom, finishBore, inBore, layerHeights, mayNest, nest, nestGap, topLayer } from './nest';
 
 /**
  * Crates from a list of standard sizes, so the crate makers build the same
@@ -675,7 +675,11 @@ interface HandStack {
   g: number;
   /** Where its kids stand in its bore, from its middle, as laid out so far (the floor plan, 2D). */
   plan: { x: number; y: number }[];
+  /** Lines of its size stood on its own in the column's top square, one on another: one tube (each with its start layer). */
+  extra?: Pile[];
 }
+/** One nesting of the whole order, crated: at stack height H, the bores filled tightest first or (roomy) roomiest first. */
+type NestRun = { crates: Crate[]; vol: number; H: number; own: number; roomy: boolean };
 /** A column on a crate floor: its squares bottom up (every pile in each, the floor stack's own first), and its stack. */
 interface HandColumn {
   x: number;
@@ -725,6 +729,7 @@ export function packByHand(piles: Pile[], s: Settings, deckW: number, sizes: Std
     bySize.set(key, z);
   }
   const all = [...bySize.values()].sort((a, b) => b.od - a.od || a.bore - b.bore);
+  const sizeOfKind = new Map<HandKind, HandSize>(all.flatMap((z) => z.kinds.map((k) => [k, z] as [HandKind, HandSize])));
   for (const z of all)
     for (const b of boxes) {
       const inner = insideOf(b, s);
@@ -871,9 +876,14 @@ export function packByHand(piles: Pile[], s: Settings, deckW: number, sizes: Std
   };
 
   /** Packs box b from what is left, the biggest gasket first: the squares, or null if the biggest does not stand in it. */
-  const fill = (b: StdSize, lead: HandSize, virt?: { inner: { L: number; W: number; H: number }; colKg: number; roomy?: boolean }): PlacedGroup[] | null => {
+  const fill = (
+    b: StdSize,
+    lead: HandSize,
+    virt?: { inner: { L: number; W: number; H: number }; colKg: number; roomy?: boolean; keep?: Map<HandSize, HandSize> },
+  ): PlacedGroup[] | null => {
     // (virt: no box, a floor as long as need be and stacks no taller than its height: the nesting of the whole order,
-    // each column within `colKg`, to go in crates after)
+    // each column within `colKg`, to go in crates after. `keep`: the bores of a size kept for one size, until it has
+    // gone in — a road of the search)
     const inner = virt?.inner ?? insideOf(b, s);
     const T = inner.H - top;
     if (inner.L < lead.od + 2 * wall - 1e-6 || inner.W < lead.od + 2 * wall - 1e-6 || T <= 0) return null;
@@ -917,13 +927,13 @@ export function packByHand(piles: Pile[], s: Settings, deckW: number, sizes: Std
       }
     };
 
-    /** The most pieces of line k a square takes without growing past `room`. */
-    const fits = (sq: Pile[], k: HandKind, room: number) => {
+    /** The most pieces of line k a square takes without growing past `room` (from layer `from` up: on another line). */
+    const fits = (sq: Pile[], k: HandKind, room: number, from = 0) => {
       let lo = 0;
       let hi = Math.floor(room / k.pitch + 1e-9);
       while (lo < hi) {
         const mid = (lo + hi + 1) >> 1;
-        if (heightOf([...sq, { ...k.proto, n: mid }]) <= room + 1e-6) lo = mid;
+        if (heightOf([...sq, { ...k.proto, n: mid, from }]) <= room + 1e-6) lo = mid;
         else hi = mid - 1;
       }
       return lo;
@@ -949,7 +959,8 @@ export function packByHand(piles: Pile[], s: Settings, deckW: number, sizes: Std
      * take another line in a bore. Not if a stack would be left in the upper part without the one it stands in.
      */
     const split = (col: HandColumn, i: number, n: number): boolean => {
-      if (n >= col.squares[i][0].n) return false;
+      // (not a square with a line stood on another in it: that tube is not cut)
+      if (n >= col.squares[i][0].n || col.squares[i].some((p) => p.from)) return false;
       const keeps = (st: HandStack, hostUp: boolean): boolean => {
         const up = (st.piles[i]?.n ?? 0) > n;
         return (!up || hostUp) && st.kids.every((kid) => keeps(kid, up));
@@ -1024,17 +1035,22 @@ export function packByHand(piles: Pile[], s: Settings, deckW: number, sizes: Std
     /** The bores size z may go in (whatever else is in them already), tightest first, if there is room in them. */
     function* boresFor(z: HandSize, from = 0) {
       const g = Math.max(nestGap(z.kinds[0].proto, s), s.pile);
+      const kept = (host: Pile) => {
+        const k = kindOf.get(host);
+        const want = k && virt?.keep?.get(sizeOfKind.get(k)!);
+        return !!want && want !== z && want.left > 0;
+      };
       // (the tightest bore first; or, a road of the search, the roomiest)
       if (virt?.roomy) {
         for (let i = open.length - 1; i >= from; i--) {
           const { col, st, host } = open[i];
-          if (goesIn(z, host) && roomForOne(st, host, z, g)) yield { col, st, host, g };
+          if (goesIn(z, host) && !kept(host) && roomForOne(st, host, z, g)) yield { col, st, host, g };
         }
         return;
       }
       for (let i = from; i < open.length; i++) {
         const { col, st, host } = open[i];
-        if (goesIn(z, host) && roomForOne(st, host, z, g)) yield { col, st, host, g };
+        if (goesIn(z, host) && !kept(host) && roomForOne(st, host, z, g)) yield { col, st, host, g };
       }
     }
     /** How many of size z a free place in each of those bores takes (counted with its thickest line). */
@@ -1142,7 +1158,33 @@ export function packByHand(piles: Pile[], s: Settings, deckW: number, sizes: Std
                 takeLogged(z, k, n);
                 kg += p.kg;
                 any = true;
-                if (k.left <= 0 && z.left > 0 && host > n) split(col, i, n);
+                const cut = k.left <= 0 && z.left > 0 && host > n && split(col, i, n);
+                if (!cut && i === col.squares.length - 1) {
+                  // the top square: the size's other lines go on this one, in the same place, up to the lid — one tube
+                  // in the bore, as a packer fills a stack before starting another of the size
+                  let at = n;
+                  while (z.left > 0 && kg < cap.kg - 1e-6) {
+                    const room2 = Math.min(cap.kg - kg, colKg - kgOf(col));
+                    let x: HandKind | null = null;
+                    let m = 0;
+                    for (const o of z.kinds.filter((o) => o.left > 0).sort((a, b) => b.left - a.left)) {
+                      const can = Math.min(o.left, o.kgEach > 0 ? Math.floor(room2 / o.kgEach + 1e-9) : o.left, fits(sq, o, lid, at));
+                      if (can > m) {
+                        x = o;
+                        m = can;
+                      }
+                      if (can === o.left) break;
+                    }
+                    if (!x || m <= 0) break;
+                    const q = make(x, m);
+                    q.from = at;
+                    sq.push(q);
+                    (kid.extra ??= []).push(q);
+                    takeLogged(z, x, m);
+                    kg += q.kg;
+                    at += m;
+                  }
+                }
               }
             }
             z0 += heightOf(col.squares[i]);
@@ -1219,7 +1261,7 @@ export function packByHand(piles: Pile[], s: Settings, deckW: number, sizes: Std
         st.kids.forEach((kid, i) => {
           kid.x = st.x + at[i].x;
           kid.y = st.y + at[i].y;
-          for (const p of kid.piles)
+          for (const p of [...kid.piles, ...(kid.extra ?? [])])
             if (p) {
               p.x = kid.x;
               p.y = kid.y;
@@ -1240,7 +1282,7 @@ export function packByHand(piles: Pile[], s: Settings, deckW: number, sizes: Std
           layers,
           piles: sq,
           // nothing stands on a gasket that carries nothing, nor on a square with a stack risen above its own
-          noTop: !sq[0].stack || (i === col.squares.length - 1 && sq.some((p) => p.n > sq[0].n)),
+          noTop: !sq[0].stack || (i === col.squares.length - 1 && sq.some((p) => topLayer(p) > sq[0].n)),
         };
         placed.push({ group: g, x: col.x, y: col.y, z: z0 });
         z0 += g.h;
@@ -1440,9 +1482,10 @@ export function packByHand(piles: Pile[], s: Settings, deckW: number, sizes: Std
     if (!heights.length) return null; // (no box on the list goes across the deck)
     // a few heights, from low to the highest on the list
     const tryH = [...new Set([0.15, 0.35, 0.55, 0.75, 0.9, 1].map((q) => heights[Math.min(heights.length - 1, Math.floor(q * (heights.length - 1)))]))];
-    const best = nestAt(tryH);
-    if (!best) return null;
-    const out = consolidate(best.crates, best.H);
+    const first = nestAt(tryH);
+    if (!first) return null;
+    const best = s.fewest === false ? first : boresTree(first, tryH);
+    const out = consolidate(tubes(best.crates), best.H);
     for (const z of all) {
       z.left = 0;
       for (const k of z.kinds) k.left = 0;
@@ -1450,8 +1493,94 @@ export function packByHand(piles: Pile[], s: Settings, deckW: number, sizes: Std
     return out;
   }
 
-  /** The pool as it is: nested and crated at each height, the best (the pool is left as it was); null if none takes it all. */
-  function nestAt(tryH: number[]): { crates: Crate[]; vol: number; H: number; own: number } | null {
+  /**
+   * The tree over the bores. The nesting fills each bore with the tightest gasket that goes in: the least floor, but a
+   * crate round a big gasket can then go out light while the heavy sizes stand in crates of their own. No plan has
+   * fewer crates than the order's weight over the crate limit, ⌈kg / limit⌉ (nor fewer than its big gaskets that share
+   * no floor); while the plan is above that, each light crate's big gasket is tried with its bore kept for a heavy size
+   * that stands on its own in another crate (whatever would have gone in it going elsewhere) — a branch each, the three
+   * most hopeful carried on (the fewest crates, then the weight in the fewest), kept for a second size and a third. A
+   * plan at the bound ends it. The best plan stands; the pool is left as it was.
+   */
+  function boresTree(base: NestRun, tryH: number[]): NestRun {
+    const cap = s.crateMaxKg;
+    const bound = Math.max(1, Math.ceil(base.crates.reduce((a, c) => a + c.net, 0) / cap - 1e-9));
+    if (base.crates.length <= bound || all.length > 60) return base;
+    const sizeOf = (p: Pile) => {
+      const k = kindOf.get(p);
+      return k && sizeOfKind.get(k);
+    };
+    /** The branches from a plan: a light crate's big gasket, and a heavy size standing on its own elsewhere for its bore. */
+    const branches = (r: NestRun, keep: Map<HandSize, HandSize>) => {
+      // each size's columns standing on their own (what is nested in them too), crate by crate
+      const alone = new Map<HandSize, Map<Crate, number>>();
+      for (const c of r.crates)
+        for (const g of c.groups) {
+          const z = sizeOf(g.group.piles[0]);
+          if (!z) continue;
+          const m = alone.get(z) ?? new Map<Crate, number>();
+          m.set(c, (m.get(c) ?? 0) + g.group.kg);
+          alone.set(z, m);
+        }
+      const taken = new Set(keep.values());
+      const out: { host: HandSize; kid: HandSize; gain: number }[] = [];
+      for (const c of r.crates) {
+        const room = cap - c.net;
+        if (room < cap * 0.2) continue;
+        const big = new Map<HandSize, Pile>();
+        for (const g of c.groups) {
+          const p = g.group.piles[0];
+          const z = sizeOf(p);
+          if (z && hosts(p) && !keep.has(z)) big.set(z, p);
+        }
+        for (const [host, p] of big)
+          for (const kid of all) {
+            if (kid === host || taken.has(kid) || keep.has(kid) || !goesIn(kid, p)) continue;
+            let away = 0;
+            for (const [o, kg] of alone.get(kid) ?? []) if (o !== c) away += kg;
+            if (away > 0) out.push({ host, kid, gain: Math.min(away, room) });
+          }
+      }
+      return out.sort((a, b) => b.gain - a.gain).slice(0, 4);
+    };
+    const heavy = (r: NestRun) => r.crates.reduce((a, c) => a + (c.net / cap) ** 2, 0);
+    // (no more crates made to measure than the plan had: boxes off the list are not the way to fewer)
+    const made = (r: NestRun) => r.crates.filter((c) => !c.standard).length;
+    const better = (a: NestRun, b: NestRun) =>
+      made(a) <= made(base) && (a.crates.length < b.crates.length || (a.crates.length === b.crates.length && (a.own < b.own || (a.own === b.own && a.vol < b.vol - 1e-6))));
+    // (each branch nested at the plan's own height, its way of filling the bores; and at the next height up, for the
+    // taller stack a kept bore may want)
+    const up = tryH.filter((h) => h > base.H + 1e-6).sort((a, b) => a - b);
+    const heights = [base.H, ...up.slice(0, 1)];
+    let best = base;
+    let beam: { keep: Map<HandSize, HandSize>; r: NestRun }[] = [{ keep: new Map(), r: base }];
+    const seen = new Set<string>();
+    let runs = 0;
+    for (let depth = 0; depth < 3 && best.crates.length > bound; depth++) {
+      const next: typeof beam = [];
+      for (const node of beam)
+        for (const b of branches(node.r, node.keep)) {
+          if (runs >= 24) break;
+          const keep = new Map(node.keep).set(b.host, b.kid);
+          const key = [...keep].map(([h, k]) => `${all.indexOf(h)}>${all.indexOf(k)}`).sort().join(',');
+          if (seen.has(key)) continue;
+          seen.add(key);
+          runs++;
+          const r = nestAt(heights, { keep, roomy: base.roomy });
+          if (!r) continue;
+          next.push({ keep, r });
+          if (better(r, best)) best = r;
+        }
+      beam = next.sort((a, b) => a.r.crates.length - b.r.crates.length || heavy(b.r) - heavy(a.r)).slice(0, 3);
+    }
+    return best;
+  }
+
+  /**
+   * The pool as it is: nested and crated at each height, the best (the pool is left as it was); null if none takes it
+   * all. `how`: the bores kept for a size (the tree over the bores), and one way of filling them only.
+   */
+  function nestAt(tryH: number[], how: { keep?: Map<HandSize, HandSize>; roomy?: boolean } = {}): NestRun | null {
     const start = all.map((z) => ({ z, left: z.left, kinds: z.kinds.map((k) => k.left) }));
     const reset = () => {
       for (const w of start) {
@@ -1460,15 +1589,16 @@ export function packByHand(piles: Pile[], s: Settings, deckW: number, sizes: Std
       }
     };
     const widest = Math.max(...all.filter((z) => z.left > 0).map((z) => z.od));
-    let best: { crates: Crate[]; vol: number; H: number; own: number } | null = null;
+    let best: NestRun | null = null;
     // the roads of the search at its root: each height, and (an order of a few dozen sizes) the bores filled tightest
     // first or roomiest first
-    const roads = tryH.flatMap((H) => (all.filter((z) => z.left > 0).length <= 60 ? [false, true] : [false]).map((roomy) => ({ H, roomy })));
+    const ways = how.roomy !== undefined ? [how.roomy] : all.filter((z) => z.left > 0).length <= 60 ? [false, true] : [false];
+    const roads = tryH.flatMap((H) => ways.map((roomy) => ({ H, roomy })));
     for (const { H, roomy } of roads) {
       reset();
       const lead = all.find((z) => z.left > 0);
-      if (!lead) return { crates: [], vol: 0, H, own: 0 };
-      const placed = fill({ L: 0, W: 0, H: 0 }, lead, { inner: { L: 1e9, W: widest + 2 * wall + 1, H: H + top }, colKg: s.crateMaxKg, roomy });
+      if (!lead) return { crates: [], vol: 0, H, own: 0, roomy };
+      const placed = fill({ L: 0, W: 0, H: 0 }, lead, { inner: { L: 1e9, W: widest + 2 * wall + 1, H: H + top }, colKg: s.crateMaxKg, roomy, keep: how.keep });
       if (!placed || all.some((z) => z.left > 0)) continue;
       // the columns, each with what is nested in it
       const by = new Map<string, PlacedGroup[]>();
@@ -1487,7 +1617,7 @@ export function packByHand(piles: Pile[], s: Settings, deckW: number, sizes: Std
       const vol = cs.reduce((a, c) => a + c.outer.L * c.outer.W * c.outer.H, 0);
       // the fewest crates; then the fewest stacks of their own (the most nested); then the least volume
       const own = cs.reduce((a, c) => a + new Set(c.groups.filter((g) => g.z < 1e-6).map((g) => `${g.x},${g.y}`)).size, 0);
-      if (!best || cs.length < best.crates.length || (cs.length === best.crates.length && (own < best.own || (own === best.own && vol < best.vol)))) best = { crates: cs, vol, H, own };
+      if (!best || cs.length < best.crates.length || (cs.length === best.crates.length && (own < best.own || (own === best.own && vol < best.vol)))) best = { crates: cs, vol, H, own, roomy };
     }
     reset();
     return best;
@@ -1789,6 +1919,167 @@ export function packByHand(piles: Pile[], s: Settings, deckW: number, sizes: Std
   }
 
   /**
+   * A square's stacks with a tube more in the bore of q (its lines one on another, the clear space g round it): what is
+   * nested in that bore laid out afresh with it (one in the middle, several of a size evenly round it, sizes mixed
+   * centred), each place moving with all that stands there — the lines on one another and what is nested in them. New
+   * piles; null if the bore has no room for it.
+   */
+  function boreWith(piles: Pile[], q: Pile, tube: Pile[], g: number): Pile[] | null {
+    const inBoreOf = (k: Pile, d: Pile) => Math.hypot(d.x - k.x, d.y - k.y) + d.od / 2 <= k.bore / 2 + 1;
+    // the places in the bore: one disc each, however many lines stand one on another there
+    const places: Pile[] = [];
+    for (const k of piles) if (k.depth === q.depth + 1 && inBoreOf(q, k) && !places.some((o) => Math.hypot(o.x - k.x, o.y - k.y) < 0.5)) places.push(k);
+    const discs = [...places.map((k) => ({ r: k.od / 2, g: Math.max(nestGap(k, s), s.pile) })), { r: tube[0].od / 2, g }];
+    const at = inBore(q.bore / 2, discs, places.map((k) => ({ x: k.x - q.x, y: k.y - q.y })));
+    if (!at) return null;
+    const fin = finishBore(q.bore / 2, discs, at);
+    const out = piles.map((x) => ({ ...x }));
+    places.forEach((k, i) => {
+      const dx = q.x + fin[i].x - k.x;
+      const dy = q.y + fin[i].y - k.y;
+      piles.forEach((d, j) => {
+        const here = d.depth === k.depth && Math.hypot(d.x - k.x, d.y - k.y) < 0.5;
+        if (here || (d.depth > k.depth && Math.hypot(d.x - k.x, d.y - k.y) < k.bore / 2)) {
+          out[j].x += dx;
+          out[j].y += dy;
+        }
+      });
+    });
+    let from = 0;
+    for (const x of tube) {
+      const y: Pile = { ...x, depth: q.depth + 1, x: q.x + fin[places.length].x, y: q.y + fin[places.length].y };
+      delete y.from;
+      if (from) y.from = from;
+      out.push(y);
+      from += x.n;
+    }
+    return out;
+  }
+
+  /**
+   * Last, over the crates of the whole order's nesting, as a packer looks them over: a column standing on its own, of
+   * one gasket size (its lines one on another, nothing nested in it), that a free place in a bore would take goes in
+   * there, its lines one on another as one tube — in the top square of a column, under that crate's lid, within its
+   * weight; in its own crate first, then the tightest bore. What was nested in that bore is laid out afresh round it
+   * (one in the middle, several of a size evenly round it, sizes mixed centred), each with what is nested in it. A
+   * crate left empty goes.
+   */
+  function tubes(cs: Crate[]): Crate[] {
+    const boxOf = (c: Crate): StdSize => ({ L: c.outer.L / IN, W: c.outer.W / IN, H: c.outer.H / IN });
+    const over = (a: PlacedGroup, b: PlacedGroup) => a.x < b.x + b.group.side - 1e-6 && b.x < a.x + a.group.side - 1e-6 && a.y < b.y + b.group.side - 1e-6 && b.y < a.y + a.group.side - 1e-6;
+    const changed = new Set<Crate>();
+    const same = (a: Pile, b: Pile) => Math.abs(a.od - b.od) <= 0.5 && Math.abs(a.bore - b.bore) <= 0.5;
+    // every bore in a column's top square, tightest first (each as its square and its place in the square's stacks)
+    // (with what its places take already: the discs and half their clear space, and the least clear space among them)
+    // (and the narrowest tube, with its clear space, it was found to have no room for: none wider is tried again)
+    type Spot = { t: Crate; h: PlacedGroup; i: number; bore: number; area: number; least: number; full: number };
+    const spots: Spot[] = [];
+    const taken = (sp: Spot) => {
+      const q = sp.h.group.piles[sp.i];
+      sp.area = 0;
+      sp.least = Infinity;
+      sp.full = Infinity;
+      for (const k of sp.h.group.piles)
+        if (k.depth === q.depth + 1 && !k.from && Math.hypot(k.x - q.x, k.y - q.y) + k.od / 2 <= q.bore / 2 + 1) {
+          const g = Math.max(nestGap(k, s), s.pile);
+          sp.area += (k.od / 2 + g / 2) ** 2;
+          sp.least = Math.min(sp.least, g);
+        }
+    };
+    const addSpots = (t: Crate, h: PlacedGroup, from = 0) => {
+      h.group.piles.forEach((q, i) => {
+        if (i < from || !hosts(q)) return;
+        const sp: Spot = { t, h, i, bore: q.bore, area: 0, least: Infinity, full: Infinity };
+        taken(sp);
+        spots.push(sp);
+      });
+    };
+    for (const t of cs) {
+      if (!t.standard) continue;
+      for (const h of t.groups) if (!t.groups.some((o) => o !== h && o.z > h.z + 1e-6 && over(o, h))) addSpots(t, h);
+    }
+    spots.sort((a, b) => a.bore - b.bore);
+    const gone = new Set<PlacedGroup>();
+    for (const c of cs) {
+      if (!c.standard) continue;
+      // the columns of the crate: each floor square and all that stands on it
+      const cols = c.groups.filter((g) => g.z < 1e-6).map((f) => c.groups.filter((g) => over(g, f)).sort((a, b) => a.z - b.z));
+      const lone = cols.filter((col) => {
+        const p = col[0].group.piles[0];
+        return p.stack && mayNest(p, s) && col.every((g) => g.group.piles.length === 1 && same(g.group.piles[0], p) && !g.group.piles[0].from);
+      });
+      for (const col of lone.sort((a, b) => b[0].group.side - a[0].group.side)) {
+        const p = col[0].group.piles[0];
+        const kg = col.reduce((a, g) => a + g.group.kg, 0);
+        const gp = Math.max(nestGap(p, s), s.pile);
+        // (the tube's own height: each of its lines a layer at least as high as its pitch)
+        const tall = col.reduce((a, g) => a + g.group.piles[0].n * (g.group.piles[0].pitch ?? g.group.piles[0].thk + s.sheet), 0);
+        // the first bore wide enough, then on: in its own crate first, else the tightest anywhere under the weight limit
+        let lo = 0;
+        for (let hi = spots.length; lo < hi; ) {
+          const mid = (lo + hi) >> 1;
+          if (spots[mid].bore < p.od + 2 * gp - 1e-6) lo = mid + 1;
+          else hi = mid;
+        }
+        let best: { sp: Spot; piles: Pile[] } | null = null;
+        for (const own of [true, false]) {
+          for (let k = lo; k < spots.length && !best; k++) {
+            const sp = spots[k];
+            const { t, h } = sp;
+            if ((t === c) !== own || gone.has(h) || col.includes(h)) continue;
+            if (t !== c && t.net + kg > capOf(boxOf(t)).kg + 1e-6) continue;
+            const q = h.group.piles[sp.i];
+            if (p.od > q.od - odStep + 1e-6 || p.od / 2 + gp > q.bore / 2 + 1e-6 || h.z + tall > insideOf(boxOf(t), s).H - top + 1e-6) continue;
+            // (cheap first: the discs with half their clear space round them cannot overlap, and lie in the bore less half the least)
+            if (sp.area + (p.od / 2 + gp / 2) ** 2 > (q.bore / 2 - Math.min(sp.least, gp) / 2) ** 2 || p.od / 2 + gp >= sp.full - 1e-6) continue;
+            const piles = boreWith(h.group.piles, q, col.map((g) => g.group.piles[0]), gp);
+            if (!piles) sp.full = Math.min(sp.full, p.od / 2 + gp);
+            if (!piles || h.z + layerHeights(piles, s.sheet).reduce((a, x) => a + x, 0) > insideOf(boxOf(t), s).H - top + 1e-6) continue;
+            // (the rings over the square under it of one size with its own, level by level: nothing moved over another)
+            const under = t.groups.find((o) => o !== h && Math.abs(o.z + o.group.h - h.z) < 1e-6 && over(o, h));
+            if (under && !mayStackOn(topOf({ ...h.group, piles }), topOf(under.group), s.stackShare ?? 0, s)) continue;
+            best = { sp, piles };
+          }
+          if (best) break;
+        }
+        if (!best) continue;
+        const { t: to, h } = best.sp;
+        const was = h.group.piles.length;
+        h.group.piles = best.piles;
+        h.group.layers = layerHeights(h.group.piles, s.sheet);
+        h.group.h = +h.group.layers.reduce((a, x) => a + x, 0).toFixed(2);
+        h.group.kg += kg;
+        h.group.noTop = h.group.noTop || h.group.piles.some((x) => topLayer(x) > h.group.piles[0].n);
+        c.groups = c.groups.filter((x) => !col.includes(x));
+        for (const g of col) gone.add(g);
+        // (the tube may take something in its own bore in turn; the square's other bores hold what they did, moved)
+        for (const sp of spots) if (sp.h === h) taken(sp);
+        addSpots(to, h, was);
+        spots.sort((a, b) => a.bore - b.bore);
+        // (the weights move with it, for the next one's check)
+        c.net -= kg;
+        to.net += kg;
+        changed.add(c).add(to);
+      }
+    }
+    const out: Crate[] = [];
+    for (const c of cs) {
+      if (!changed.has(c)) {
+        out.push(c);
+        continue;
+      }
+      if (!c.groups.length) continue;
+      const fit: Fit = { placed: c.groups, used: new Set(c.groups.map((x) => x.group)), net: c.groups.reduce((a, x) => a + x.group.kg, 0), vol: c.groups.reduce((a, x) => a + x.group.side ** 2 * x.group.h, 0) };
+      out.push({ ...makeCrate(c.no, boxOf(c), fit, s), id: c.id, no: c.no, name: c.name });
+    }
+    out.forEach((c, i) => {
+      c.id = `k${i + 1}`;
+      c.no = i + 1;
+    });
+    return out;
+  }
+
+  /**
    * Last, across the crates: a stack standing alone (one line, nothing in it, nothing on or under it) that a free bore
    * in a standard crate would take — the tightest, under that crate's lid, within its weight — is moved there, and a
    * crate left empty goes. A bore takes it among what is in it already; the bore is then laid out afresh (one in the
@@ -1798,7 +2089,6 @@ export function packByHand(piles: Pile[], s: Settings, deckW: number, sizes: Std
     const boxOf = (c: Crate): StdSize => ({ L: c.outer.L / IN, W: c.outer.W / IN, H: c.outer.H / IN });
     const over = (a: PlacedGroup, b: PlacedGroup) => a.x < b.x + b.group.side - 1e-6 && b.x < a.x + a.group.side - 1e-6 && a.y < b.y + b.group.side - 1e-6 && b.y < a.y + a.group.side - 1e-6;
     const single = (c: Crate, g: PlacedGroup) => !c.groups.some((o) => o !== g && over(o, g));
-    const inside = (k: Pile, d: Pile) => d.depth > k.depth && Math.hypot(d.x - k.x, d.y - k.y) < k.bore / 2;
     const changed = new Set<Crate>();
     for (const c of crates) {
       if (!c.standard) continue;
@@ -1806,7 +2096,7 @@ export function packByHand(piles: Pile[], s: Settings, deckW: number, sizes: Std
         const p = g.group.piles[0];
         if (g.group.piles.length !== 1 || !p.stack || !mayNest(p, s) || !single(c, g)) continue;
         const gp = Math.max(nestGap(p, s), s.pile);
-        let best: { t: Crate; h: PlacedGroup; q: Pile; kids: Pile[]; at: { x: number; y: number }[] } | null = null;
+        let best: { t: Crate; h: PlacedGroup; q: Pile; piles: Pile[] } | null = null;
         for (const t of crates) {
           if (!t.standard || (t !== c && t.net + p.kg > capOf(boxOf(t)).kg + 1e-6)) continue;
           const lid = insideOf(boxOf(t), s).H - top;
@@ -1814,40 +2104,19 @@ export function packByHand(piles: Pile[], s: Settings, deckW: number, sizes: Std
             if (h === g || !single(t, h)) continue;
             for (const q of h.group.piles) {
               if (!hosts(q) || p.od > q.od - odStep + 1e-6 || p.od / 2 + gp > q.bore / 2 + 1e-6 || (best && q.bore >= best.q.bore)) continue;
-              const kids = h.group.piles.filter((k) => k.depth === q.depth + 1 && Math.hypot(k.x - q.x, k.y - q.y) + k.od / 2 <= q.bore / 2 + 1);
-              const at = inBore(
-                q.bore / 2,
-                [...kids.map((k) => ({ r: k.od / 2, g: Math.max(nestGap(k, s), s.pile) })), { r: p.od / 2, g: gp }],
-                kids.map((k) => ({ x: k.x - q.x, y: k.y - q.y })),
-              );
-              if (!at) continue;
-              if (layerHeights([...h.group.piles, p], s.sheet).reduce((a, x) => a + x, 0) > lid + 1e-6) continue;
-              best = { t, h, q, kids, at };
+              const piles = boreWith(h.group.piles, q, [p], gp);
+              if (!piles || layerHeights(piles, s.sheet).reduce((a, x) => a + x, 0) > lid + 1e-6) continue;
+              best = { t, h, q, piles };
             }
           }
         }
         if (!best) continue;
-        const { t: to, h, q, kids, at } = best;
-        const fin = finishBore(
-          q.bore / 2,
-          [...kids.map((k) => ({ r: k.od / 2, g: Math.max(nestGap(k, s), s.pile) })), { r: p.od / 2, g: gp }],
-          at,
-        );
-        kids.forEach((k, i) => {
-          const dx = q.x + fin[i].x - k.x;
-          const dy = q.y + fin[i].y - k.y;
-          for (const d of h.group.piles.filter((x) => inside(k, x))) {
-            d.x += dx;
-            d.y += dy;
-          }
-          k.x += dx;
-          k.y += dy;
-        });
-        h.group.piles.push({ ...p, depth: q.depth + 1, x: q.x + fin[kids.length].x, y: q.y + fin[kids.length].y });
+        const { t: to, h, piles } = best;
+        h.group.piles = piles;
         h.group.layers = layerHeights(h.group.piles, s.sheet);
         h.group.h = +h.group.layers.reduce((a, x) => a + x, 0).toFixed(2);
         h.group.kg += p.kg;
-        h.group.noTop = h.group.noTop || h.group.piles.some((x) => x.n > h.group.piles[0].n);
+        h.group.noTop = h.group.noTop || h.group.piles.some((x) => topLayer(x) > h.group.piles[0].n);
         c.groups = c.groups.filter((x) => x !== g);
         // (the weights move with it, for the next one's check)
         c.net -= p.kg;

@@ -137,6 +137,11 @@ export interface Pile {
   x: number;
   y: number;
   depth: number; // 0 = the group's own stack, 1 = in its bore, …
+  /**
+   * The layer it starts on (missing: 0, the square's floor): a line put on another line of the same size in one nested
+   * stack, the two one tube in the bore round them.
+   */
+  from?: number;
   stack: boolean; // false: one gasket, nothing on top of it
   rotate: boolean;
   rib?: boolean; // ribs across the bore: nothing nests in it

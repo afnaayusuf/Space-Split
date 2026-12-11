@@ -38,19 +38,31 @@ export function makePiles(lines: Line[], s: Settings): Pile[] {
   return out;
 }
 
-/** The height of each layer of a group: the tallest pitch (gasket and cardboard) of the stacks that still have a piece on that layer. */
+/** The layer above a stack's last piece: its count, and the layer it starts on (a line on another one, in one stack). */
+export const topLayer = (p: Pick<Pile, 'n' | 'from'>) => (p.from ?? 0) + p.n;
+
+/** The height of each layer of a group: the tallest pitch (gasket and cardboard) of the stacks that have a piece on that layer. */
 export function layerHeights(piles: Pile[], sheet: number): number[] {
-  const count = Math.max(0, ...piles.map((p) => p.n));
+  const count = Math.max(0, ...piles.map(topLayer));
   const out = new Array<number>(count);
-  const byN = [...piles].sort((a, b) => b.n - a.n);
-  let i = 0;
-  let thickest = 0;
-  for (let k = count - 1; k >= 0; k--) {
-    while (i < byN.length && byN[i].n > k) {
-      const p = byN[i++];
-      thickest = Math.max(thickest, p.pitch ?? p.thk + sheet);
+  if (piles.every((p) => !p.from)) {
+    // (every stack from the floor of the square: a layer has what the layers above it have, and more)
+    const byN = [...piles].sort((a, b) => b.n - a.n);
+    let i = 0;
+    let thickest = 0;
+    for (let k = count - 1; k >= 0; k--) {
+      while (i < byN.length && byN[i].n > k) {
+        const p = byN[i++];
+        thickest = Math.max(thickest, p.pitch ?? p.thk + sheet);
+      }
+      out[k] = thickest;
     }
-    out[k] = thickest;
+    return out;
+  }
+  out.fill(0);
+  for (const p of piles) {
+    const t = p.pitch ?? p.thk + sheet;
+    for (let k = p.from ?? 0; k < topLayer(p); k++) out[k] = Math.max(out[k], t);
   }
   return out;
 }

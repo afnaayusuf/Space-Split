@@ -222,8 +222,26 @@ filled tightest first or roomiest first; then, crate by crate, the few best ways
 smallest box taking all that is left; else the smallest taking nearly the most, the one taking the most, the
 smallest taking half the most), the four most hopeful roads kept at each step — by the crates made plus the fewest
 the rest could still need (by weight, by floor) — and of the finished roads the fewest crates, then the least
-volume. On the history 75 of 82 orders come out at a provable minimum (by weight, or by big rings that can share
-no box) and the rest one over that bound; a search four times as wide finds no crate fewer anywhere.
+volume. A size's lines go one on another in one bore (one tube, up to the lid) before another bore is started:
+each line its own stack in the plan, starting on the layer the one under it ends on — before, a nested stack held
+one line, and the next line of the size went to another bore or stood on its own (261000086: 2 crates, now 1;
+261000022: 3, now 2).
+
+**The tree over the bores.** The nesting fills each bore with the tightest gasket that goes in: the least floor,
+but a crate round a big ring can go out light while the heavy sizes stand in crates of their own (261000085: the
+48″ crate 107 kg and the 46″ one 64 kg, their bores holding a 1007 and two 972s, while the 791s and 775s took two
+crates more). The bound: no plan has fewer crates than ⌈order kg / 300⌉, nor fewer than its big rings that share
+no floor. While the plan is above it, each light crate's big ring is tried with its bore kept for a heavy size
+standing on its own in another crate (what would have gone in it going elsewhere): a branch each, the three most
+hopeful carried on (the fewest crates, then the weight gathered into the fewest, Σ(kg/300)²), kept for a second
+size and a third, at most 24 branches; a plan at the bound ends it, and no branch may use a crate made to measure
+the plan did not need. 261000085 goes from 5 crates to 4 (961 kg: the bound), the 46″ bore carrying the 791s and
+the 48″ the 775s. On the history 78 of 82 orders come out at that bound; three of the other four are at their
+minimum too (a ring there fits neither inside nor beside the big ones at 50 mm), and 261000021 has two crates made
+to measure. Last, a stack of one size still standing on its own goes into a free bore that takes it — in its own
+crate first, else another under the weight limit — as one tube under the lid. What still stands apart then is held
+by a rule: on the history, every such stack would put a crate over 300 kg, or its only free bore is under another
+layer of its own size.
 Last, crates are brought together: from the emptiest (under half full), each with another crate in turn, all that
 is in the two nested afresh (the same nesting, so a ring of one may go into a bore of the other) and crated; if it
 all goes in one box, that box takes the place of the two. (On the history none can: of 116 pairs, 65 would be over

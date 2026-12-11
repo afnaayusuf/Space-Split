@@ -64,7 +64,12 @@ const TOPICS: { id: string; title: string; body: ReactNode }[] = [
           into the tightest bore anywhere in the order (gaskets under 6" take nothing), what no bore takes standing on its own; then those columns go into the fewest
           crates, the box that takes the most first, columns standing on columns of their own size as far as the lid allows (gaskets of different sizes never stand on one another; <i>Different sizes may stand on each other</i>, off by default, would let a big
           gasket stand on a bigger one, both over 7", covering 80 % of it). It is a search: at a few stack heights, bores filled tightest or roomiest
-          first, and at each crate the few best ways of making it, the most hopeful kept; the fewest crates win, then the most nested, then the least volume.
+          first, and at each crate the few best ways of making it, the most hopeful kept; the fewest crates win, then the most nested, then the least volume. A size's
+          lines go one on another in one bore, one tube up to the lid, before another bore is started. The crates can be no fewer than the order's weight over the 300 kg
+          limit, rounded up (nor fewer than its big gaskets that share no floor); while the plan is above that, a tree over the bores: each light crate's big gasket is
+          tried with its bore kept for a heavy size that stands on its own in another crate, a branch each, the three most hopeful carried on, up to three bores kept;
+          a plan at the bound ends it. Last, a stack of one size still standing on its own goes into a free bore that takes it, in its own crate or another one under
+          the weight limit and the lid.
         </p>
         <p>
           <b>As a packer packs.</b> With standard crate sizes and <i>Pack as a packer does</i> on, each crate starts with the biggest gasket left: it picks the box and

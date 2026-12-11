@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { Crate, Settings } from '../model/types';
 import { M, type Palette } from './models';
+import { topLayer } from '../pack/nest';
 
 /**
  * What is inside the crates, drawn with instancing: every gasket of one size
@@ -134,7 +135,7 @@ function walk(
       } else {
         // above the square's own stack only the stacks nested in it go on: a board as wide as each of them, not the
         // square's (the outermost ones still standing; what is nested in them shares their board)
-        const up = g.piles.filter((q) => q.n > k);
+        const up = g.piles.filter((q) => (q.from ?? 0) <= k && topLayer(q) > k);
         for (const q of up) {
           if (up.some((o) => o !== q && Math.hypot(q.x - o.x, q.y - o.y) + q.od / 2 <= o.bore / 2 + 0.5)) continue;
           const w = M(q.od);
@@ -149,8 +150,9 @@ function walk(
     g.piles.forEach((q, part) => {
       const { geometry: geo, scale: k1 } = shapes.ring(q.od, q.bore, lite);
       const hex = colorOf(q.line);
-      if (detail === 'layers') for (let k = 0; k < q.n; k++) add(geo, sq, mat(k1, M(q.thk), k1, M(q.x), M(tops[k]), M(-q.y)), hex, part);
-      else add(geo, sq, mat(k1, M(tops[q.n - 1] + q.thk - tops[0]), k1, M(q.x), M(tops[0]), M(-q.y)), hex, part);
+      const f = q.from ?? 0; // (a line on another of its size: from the layer it starts on)
+      if (detail === 'layers') for (let k = 0; k < q.n; k++) add(geo, sq, mat(k1, M(q.thk), k1, M(q.x), M(tops[f + k]), M(-q.y)), hex, part);
+      else add(geo, sq, mat(k1, M(tops[f + q.n - 1] + q.thk - tops[f]), k1, M(q.x), M(tops[f]), M(-q.y)), hex, part);
     });
     return sq;
   });

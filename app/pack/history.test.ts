@@ -71,7 +71,8 @@ describe("the works' packing history", () => {
       }
     console.log(`gasket sizes in crates: ${sizes}; standing in more stacks than their height needs: ${over}`);
     expect(over / sizes).toBeLessThan(0.05);
-  });
+    // (every order of the history planned: a few seconds)
+  }, 30000);
 
   it('makes crates to measure close to the works', () => {
     const tr = scoreSet(train, MADE);
@@ -97,5 +98,6 @@ describe("the works' packing history", () => {
 // (lower since the works' spacing rules, 50 mm to the walls and round a nested gasket, no small gasket nested, and no
 // gaskets of different sizes on each other, only stacked on their own size or inside: from 32.8 / 30.7 / 38.7 / 41.9.
 // The packing lists were packed closer than that, different sizes on each other. Fewest crates first, since, and the
-// whole order nested before it is crated, pack fewer boxes than the works did, so fewer of theirs find a partner.)
-const FLOOR = { madeTrain: 23.4, madeTest: 27.3, sizesTrain: 25.6, sizesTest: 28.0 };
+// whole order nested before it is crated, pack fewer boxes than the works did, so fewer of theirs find a partner; and
+// fewer again with a size's lines nested one on another in one bore, and big bores kept for heavy sizes: 27.9 test.)
+const FLOOR = { madeTrain: 23.4, madeTest: 27.3, sizesTrain: 25.6, sizesTest: 27.5 };
