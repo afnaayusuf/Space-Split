@@ -186,49 +186,66 @@ export function nest(piles: Pile[], s: Settings): Group[] {
     let r = 0;
     let g = 0;
     for (;;) {
-      // the line the bore does most for (the first one sizes the places; a later one must go in a place that size)
-      let best: { k: Kind; rk: number; gk: number; room: number; per: number[]; cap: number; take: number; total: number; vol: number } | null = null;
-      for (const k of kinds) {
-        if (k.left <= 0 || !k.proto.stack || !mayNest(k.proto, s) || k.proto.od > h0.od - odStep + 1e-6) continue;
-        if (r && k.proto.od / 2 > r + 1e-6) continue;
-        const rk = r || k.proto.od / 2;
-        const gk = Math.max(g, nestGap(k.proto, s), s.pile);
+      // the gasket size the bore does most for, all its lines together (the first one sizes the places; a later one
+      // must go in a place that size). A place holds one line; a line too long for one place takes several.
+      let best: { rk: number; gk: number; room: number; rows: { k: Kind; per: number[]; n: number }[]; vol: number } | null = null;
+      const seen = new Set<string>();
+      for (const k0 of kinds) {
+        if (seen.has(k0.size)) continue;
+        seen.add(k0.size);
+        if (!k0.proto.stack || !mayNest(k0.proto, s) || k0.proto.od > h0.od - odStep + 1e-6) continue;
+        if (r && k0.proto.od / 2 > r + 1e-6) continue;
+        const lines = kinds.filter((k) => k.size === k0.size && k.left > 0 && k.proto.stack).sort((a, b) => b.left - a.left);
+        if (!lines.length) continue;
+        const rk = r || k0.proto.od / 2;
+        const gk = Math.max(g, nestGap(k0.proto, s), s.pile);
         const room = boreRoom(B, rk, gk);
-        if (room <= places.length) continue;
-        // one gasket inside each gasket of the stack round it, and (thicker gaskets) no taller than it; but the only
-        // stack of its size takes a full stack in its bore, as tall as a stack may be: nothing of its size will stand
-        // on it, and a short stack of big gaskets would leave its bore all but empty
-        const full = Math.floor(s.maxPile / k.pitch + 1e-9);
-        const per = hosts.map((h) => Math.max(Math.min(h.n, Math.floor(h.h / k.pitch + 1e-9)), hosts.length === 1 ? full : 0));
-        const cap = per.reduce((a, x) => a + x, 0);
-        if (cap < 1) continue;
-        const take = Math.min(room - places.length, Math.ceil(k.left / cap));
-        const total = Math.min(k.left, take * cap);
-        // a line that goes in whole frees its place on the floor: the widest such first; failing that, the most volume
-        const vol = (total === k.left ? k.proto.od ** 2 * 1e9 : 0) + total * k.pitch * k.proto.od ** 2;
-        if (!best || vol > best.vol * 1.001) best = { k, rk, gk, room, per, cap, take, total, vol };
+        let free = room - places.length;
+        if (free <= 0) continue;
+        const rows: { k: Kind; per: number[]; n: number }[] = [];
+        let all = true;
+        let vol = 0;
+        for (const k of lines) {
+          // one gasket inside each gasket of the stack round it, and (thicker gaskets) no taller than it; but the
+          // only stack of its size takes a full stack in its bore, as tall as a stack may be: nothing of its size
+          // will stand on it, and a short stack of big gaskets would leave its bore all but empty
+          const full = Math.floor(s.maxPile / k.pitch + 1e-9);
+          const per = hosts.map((h) => Math.max(Math.min(h.n, Math.floor(h.h / k.pitch + 1e-9)), hosts.length === 1 ? full : 0));
+          const cap = per.reduce((a, x) => a + x, 0);
+          let rest = k.left;
+          while (cap >= 1 && rest > 0 && free > 0) {
+            const n = Math.min(rest, cap);
+            rows.push({ k, per, n });
+            rest -= n;
+            free--;
+            vol += n * k.pitch * k.proto.od ** 2;
+          }
+          if (rest > 0) all = false;
+        }
+        if (!rows.length) continue;
+        // a size that goes in whole frees its place on the floor: the widest such first; failing that, the most volume
+        const score = (all ? k0.proto.od ** 2 * 1e9 : 0) + vol;
+        if (!best || score > best.vol * 1.001) best = { rk, gk, room, rows, vol: score };
       }
       if (!best) break;
-      const { k, per, cap, take, total } = best;
       r = best.rk;
       g = best.gk;
-      // the pieces shared out over the places and the hosts, each in proportion to what it holds
-      const share = total / (take * cap);
-      const got = per.map((c) => Array.from({ length: take }, () => Math.floor(share * c + 1e-9)));
-      let rest = total - got.reduce((a, row) => a + row.reduce((x, y) => x + y, 0), 0);
-      for (let j = 0; rest > 0 && j < take; j++)
+      for (const { k, per, n } of best.rows) {
+        // the pieces shared out over the hosts, each in proportion to what it holds
+        const cap = per.reduce((a, x) => a + x, 0);
+        const got = per.map((c) => Math.floor((n / cap) * c + 1e-9));
+        let rest = n - got.reduce((a, x) => a + x, 0);
         for (const i of per.map((_, i) => i).sort((a, b) => per[b] - per[a])) {
           if (rest <= 0) break;
-          if (got[i][j] < per[i]) {
-            got[i][j]++;
+          if (got[i] < per[i]) {
+            got[i]++;
             rest--;
           }
         }
-      for (let j = 0; j < take; j++) {
-        const row = hosts.map((_, i) => (got[i][j] > 0 ? make(k, got[i][j]) : null));
+        const row = hosts.map((_, i) => (got[i] > 0 ? make(k, got[i]) : null));
         for (const p of row) if (p) k.left -= p.n;
         places.push(row);
-        // each one's own bore first: deeper nesting before other lines take this bore's free places
+        // each one's own bore first: deeper nesting before other sizes take this bore's free places
         fill(row.filter((p): p is Pile => !!p));
       }
       if (places.length >= best.room) break;

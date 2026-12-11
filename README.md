@@ -10,8 +10,8 @@ Upload a PRN and WaveForce:
    first in the centre and the rest on evenly spaced rings round it. Only gaskets
    over 6″ nest, both the one inside and the one round it; a nested gasket keeps
    **50 mm clear of the bore all round**, is at least 120 mm smaller in OD and
-   stands no taller than the stack round it. Smaller gaskets nest only with
-   **Small gaskets nest too** on (some clients do not want it), and then only
+   stands no taller than the stack round it. Smaller gaskets go inside too, with
+   **Small gaskets nest too** on (the default; some clients do not want it), but only
    inside a gasket over 6″, 50 mm clear; nothing goes inside a small gasket;
 3. packs the squares into **crates made to measure**: each crate is a grid of cells
    the size of its largest square, filled with squares nearly as big, smaller
@@ -176,6 +176,25 @@ the stack together), while the rest of the crate stays as packed. The packing or
 of the pulled-apart view count stacks, not squares. `npm run compaction`
 measures every tier on the history against the previous engine and against the packing
 lists' own boxes on the same trailer.
+
+**As a packer packs.** With standard sizes the crates are made the way the packers do it by hand
+(Settings → *Pack as a packer does*, on; off brings back the square-by-square routine described above):
+
+1. the **biggest gasket** left picks the box and stands on its floor: all of it in one stack if a box is high
+   enough, otherwise in the fewest stacks that are, shared out evenly. Each box on the list is packed in full to
+   see; a box that takes all of that gasket comes before one that takes part, and of those the best filled wins;
+2. then, size by size, the **smaller gaskets go inside**: each into the tightest bore in the crate that takes it,
+   as many stacks as the bore has room for, evenly spaced, the lines of one size one on another in the same
+   place, up to the lid. A stack in a bore takes smaller ones in its own bore in turn. What goes in no bore
+   stands on the floor beside, if all of it fits;
+3. a **size stays together**: it goes inside a crate only if all that is left of it does, or (a size that needs
+   several stacks anyway) in stacks of at least a quarter of a full one. Never two pieces here and six there;
+4. what is left starts the next crate, its biggest gasket first. Where one box takes everything still to pack
+   for less than the crates planned for it, that box takes their place.
+
+The spacing rules hold throughout (between stacks, to the walls, round a nested gasket, the step in OD, and
+no gasket on one of another size). In these crates the lid limits a stack, not the *Tallest stack* setting.
+Small gaskets nest by default (*Small gaskets nest too*; switch it off for clients who do not want it).
 
 **Standard crate sizes.** Crates are picked from a list of standard sizes (Settings →
 Crates · standard sizes; it starts as every box size on the packing check lists that fits

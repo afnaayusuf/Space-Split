@@ -87,6 +87,7 @@ export interface Settings {
   evenSplit: boolean; // squares of a size needing several crates are shared out evenly
   /** Standard crate sizes: crates are picked from this list (outside, inches) instead of made to measure. */
   useSizes?: boolean;
+  byHand?: boolean; // standard crates packed as a packer does it: the biggest gasket picks the box, the smaller ones go inside (off: square by square)
   crateSizes?: { L: number; W: number; H: number }[];
   sizeWall?: number; // a standard box's side, each side (mm)
   sizeBase?: number; // a standard box's floor and lid together (mm)

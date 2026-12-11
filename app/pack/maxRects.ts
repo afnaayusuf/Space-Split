@@ -16,6 +16,13 @@ export class MaxRects {
     this.free = bounds.w > E && bounds.h > E ? [bounds] : [];
   }
 
+  /** A copy to try things on. */
+  clone(): MaxRects {
+    const c = new MaxRects({ x: 0, y: 0, w: 0, h: 0 });
+    c.free = this.free.map((f) => ({ ...f }));
+    return c;
+  }
+
   /** Room left, roughly: the largest free rectangle's area. */
   get largest(): number {
     return this.free.reduce((a, f) => Math.max(a, f.w * f.h), 0);

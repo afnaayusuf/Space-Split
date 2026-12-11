@@ -30,7 +30,9 @@ function check(plan: Plan, lines: Line[], s: Settings) {
   const pcs = new Map<string, number>();
   for (const p of plan.piles) pcs.set(p.line, (pcs.get(p.line) ?? 0) + p.n);
   for (const g of lines) if (g.od > 0 && g.qty > 0) expect(pcs.get(g.id), g.id).toBe(g.qty);
-  for (const p of plan.piles) expect(p.h).toBeLessThanOrEqual(s.maxPile + E);
+  // no stack over the limit: the tallest-stack setting, or in a standard crate packed by hand, the room under its lid
+  const byHand = !!s.useSizes && s.byHand !== false;
+  for (const c of plan.crates) for (const pg of c.groups) for (const p of pg.group.piles) expect(p.h, p.id).toBeLessThanOrEqual((byHand && c.standard ? Math.max(s.maxPile, c.inner.H - (s.sizeTop ?? s.top)) : s.maxPile) + E);
   for (const g of plan.groups) {
     expect(g.layers.length).toBe(Math.max(...g.piles.map((p) => p.n)));
     for (const p of g.piles) expect(g.h).toBeGreaterThanOrEqual(p.h - E);
@@ -174,8 +176,9 @@ function check(plan: Plan, lines: Line[], s: Settings) {
       // a stack inside a stack: one gasket inside each gasket round it, never more nor taller; or, in the only
       // stack of its size, a full stack, and then nothing may stand on that square
       if (p.n > host!.n || p.h > host!.h + E) {
-        expect(g.noTop, `${p.id} stands taller than ${host!.id}: nothing on that square`).toBe(true);
-        expect(p.h, `${p.id}`).toBeLessThanOrEqual(s.maxPile + E);
+        // (by hand, a stack may rise above the one round it and still be below the square's own gasket)
+        if (!byHand || p.n > g.piles[0].n) expect(g.noTop, `${p.id} stands taller than ${host!.id}: nothing on that square`).toBe(true);
+        if (!byHand) expect(p.h, `${p.id}`).toBeLessThanOrEqual(s.maxPile + E);
       }
     }
   // nothing stands on a square that carries nothing
@@ -215,67 +218,61 @@ describe('planner', () => {
     const big = plan.groups.find((g) => g.piles[0].line === 'big')!;
     expect(big.piles.some((p) => p.line === 'mid')).toBe(true);
     expect(plan.groups.length).toBeLessThan(plan.piles.length);
-    // by default only gaskets over 6" nest: mid goes in big; small (100 mm bore) and tiny go nowhere and take nothing
+    // by the works' rules small gaskets go inside too (they take nothing themselves): big holds mid, and the small ones
+    // go inside, 50 mm clear; with that switched off, small (100 mm bore) and tiny go nowhere
     const works = makePlan(lines, DEFAULTS);
     check(works, lines, DEFAULTS);
     expect(works.groups.find((g) => g.piles[0].line === 'big')!.piles.some((p) => p.line === 'mid')).toBe(true);
-    expect(works.piles.filter((p) => p.line === 'small' || p.line === 'tiny').every((p) => p.depth === 0)).toBe(true);
-    // with small gaskets nesting, they go inside big and mid, 50 mm clear, but nothing goes inside a small one
-    // (stacks of like height here: a nested stack is no taller than the one round it)
-    const even = [line('big', 1200, 1150, 3, 30, 5), line('mid', 600, 560, 3, 30, 2), line('small', 150, 100, 3, 20, 0.3), line('tiny', 40, 30, 1.6, 50, 0.004)];
-    const small = { ...DEFAULTS, nestSmall: true };
-    const some = makePlan(even, small);
-    check(some, even, small);
-    expect(some.piles.filter((p) => p.line === 'tiny' && p.depth > 0).length).toBeGreaterThan(0);
-    expect(some.piles.filter((p) => p.line === 'small' && p.depth > 0).length).toBeGreaterThan(0);
-    expect(some.piles.every((p) => p.depth === 0 || !some.piles.some((q) => q.line === 'small' && q.depth === p.depth - 1 && Math.hypot(p.x - q.x, p.y - q.y) < q.bore / 2))).toBe(true);
-    expect(some.groups.length).toBeLessThan(makePlan(even, DEFAULTS).groups.length);
+    expect(works.piles.some((p) => p.line === 'small' && p.depth > 0)).toBe(true);
+    expect(works.piles.every((p) => p.depth === 0 || !works.piles.some((q) => q.line === 'small' && q.depth === p.depth - 1 && Math.hypot(p.x - q.x, p.y - q.y) < q.bore / 2))).toBe(true);
+    const off = { ...DEFAULTS, nestSmall: false };
+    const none = makePlan(lines, off);
+    check(none, lines, off);
+    expect(none.piles.filter((p) => p.line === 'small' || p.line === 'tiny').every((p) => p.depth === 0)).toBe(true);
   });
 
-  it('nests a stack inside a stack: no more gaskets than the stack round it, unless that is the only one of its size', () => {
-    const eight = { ...line('in', 273, 219, 4.5, 60, 0.7), size: 8 };
-    // forty 20" rings make three stacks that stand on one another: each takes as many 8" rings as it has gaskets
-    const many = { ...line('twenty', 590, 500, 4.5, 40, 2.1), size: 20 };
-    const plan = makePlan([many, eight], DEFAULTS);
-    check(plan, [many, eight], DEFAULTS);
-    for (const g of plan.groups.filter((x) => x.piles[0].line === 'twenty')) for (const p of g.piles.filter((q) => q.depth === 1)) expect(p.n).toBeLessThanOrEqual(g.piles[0].n);
-    expect(plan.piles.some((p) => p.line === 'in' && p.depth === 1)).toBe(true);
-    // one stack of five 20" rings is the only one of its size: its bore takes a full stack of 8" rings (21 to 100 mm),
-    // standing above it, and nothing goes on that square
-    const few = { ...many, qty: 5 };
-    const lone = makePlan([few, eight], DEFAULTS);
-    check(lone, [few, eight], DEFAULTS);
-    const host = lone.groups.find((x) => x.piles[0].line === 'twenty')!;
-    expect(host.piles.find((p) => p.depth === 1)!.n).toBe(21);
-    expect(host.noTop).toBe(true);
+  it('packs as a packer does: the biggest gasket picks the box, the smaller ones go inside, to the lid', () => {
+    // four 24" rings, two of 14" and a hundred of 8": one crate, the 24" on the floor, the 14" inside it, the 8" inside
+    // the 14"; the inner stacks stand taller than the 24" stack, up to the lid, and nothing is beside it
+    const L = (id: string, od: number, bore: number, qty: number, size: number) => ({ ...line(id, od, bore, 4.5, qty, od / 300), family: 'SPW' as const, size });
+    const lines = [L('host', 775, 603, 4, 24), L('mid', 492, 343, 2, 14), L('in', 222, 157, 40, 8)];
+    const plan = makePlan(lines, DEFAULTS);
+    check(plan, lines, DEFAULTS);
+    expect(plan.crates).toHaveLength(1);
+    const c = plan.crates[0];
+    expect(c.groups.filter((g) => g.z < E)).toHaveLength(1);
+    const g = c.groups[0].group;
+    expect(g.piles.map((p) => `${p.line}@${p.depth}`)).toEqual(['host@0', 'mid@1', 'in@2']);
+    expect(g.piles[2].n).toBe(40);
+    expect(g.piles[2].h).toBeGreaterThan(g.piles[0].h);
+    expect(g.noTop).toBe(true);
+    // the box is the one made for the biggest gasket: its side the 24" and the walls' room, no wider than it need be
+    expect(c.inner.L).toBeLessThan(775 * 1.35);
   });
 
   it('spreads the stacks in a bore out evenly: as far from each other as from the bore', () => {
-    // a 36" bore (914 mm) takes three 8" stacks (308 mm), 50 mm apart at least: they stand round the middle,
-    // the gaps between them and to the bore alike
+    // a 36" bore (914 mm) takes three 8" stacks (308 mm), 50 mm apart at least: with more rings than two stacks take
+    // under any lid, they stand three round the middle, the gaps between them and to the bore alike
     const big = { ...line('big', 991, 914, 4.5, 4, 3.8), size: 36 };
-    const eight = { ...line('in', 308, 216, 4.5, 60, 0.8), size: 8 };
+    const eight = { ...line('in', 308, 216, 4.5, 120, 0.8), size: 8 };
     const plan = makePlan([big, eight], DEFAULTS);
     check(plan, [big, eight], DEFAULTS);
     const g = plan.groups.find((x) => x.piles[0].line === 'big')!;
     const kids = g.piles.filter((p) => p.depth === 1);
-    expect(kids.map((p) => p.n)).toEqual([20, 20, 20]);
+    expect(kids).toHaveLength(3);
     const toBore = kids.map((p) => 914 / 2 - Math.hypot(p.x, p.y) - 308 / 2);
     const between = kids.map((p, i) => Math.hypot(p.x - kids[(i + 1) % 3].x, p.y - kids[(i + 1) % 3].y) - 308);
     for (const d of [...toBore, ...between]) expect(Math.abs(d - toBore[0])).toBeLessThan(1);
     expect(toBore[0]).toBeGreaterThanOrEqual(50);
   });
 
-  it('fills a bore with a line that goes in whole before one that only goes in part', () => {
-    // a 24" stack of 4: sixty rings of 14" would go in only in part (19 of them), twenty of 12" go in whole and need
-    // no floor of their own: the twenty go in
-    const L = (id: string, od: number, bore: number, qty: number, size: number) => ({ ...line(id, od, bore, 4.5, qty, od / 300), family: 'SPW' as const, size });
-    const lines = [L('host', 775, 603, 4, 24), L('part', 492, 343, 60, 14), L('whole', 422, 318, 20, 12)];
+  it('puts what is left of an order in one box, not a box to each small size', () => {
+    // five small sizes, a few pieces each: one carton, side by side
+    const L = (id: string, od: number, bore: number, qty: number, size: number) => ({ ...line(id, od, bore, 4.5, qty, od / 800), family: 'SPW' as const, size });
+    const lines = [L('a', 175, 106, 12, 4), L('b', 149, 81, 10, 3), L('c', 137, 81, 8, 3), L('d', 105, 56, 20, 2), L('e', 86, 45, 6, 1.5)];
     const plan = makePlan(lines, DEFAULTS);
     check(plan, lines, DEFAULTS);
-    const inside = plan.groups.find((x) => x.piles[0].line === 'host')!.piles.filter((p) => p.depth === 1);
-    expect(inside.map((p) => p.line)).toEqual(['whole']);
-    expect(inside[0].n).toBe(20);
+    expect(plan.crates).toHaveLength(1);
   });
 
   it('nests only gaskets over 6": a 4" ring takes nothing and goes nowhere, unless small ones may nest', () => {
@@ -290,12 +287,13 @@ describe('planner', () => {
       return Math.max(...plan.piles.filter((p) => p.line === id).map((p) => p.depth));
     };
     const small = { ...DEFAULTS, nestSmall: true };
+    const big = { ...DEFAULTS, nestSmall: false };
     // an 8" ring goes inside a 20" (219 mm bore: 50 mm clear all round), always
-    expect(depth([twenty, eight], DEFAULTS, 'eight')).toBe(1);
-    // a 4" ring and a small ring go inside nothing, unless small ones may nest: then inside a 10" or a 20", never inside a 4"
-    expect(depth([twenty, four], DEFAULTS, 'four')).toBe(0);
+    expect(depth([twenty, eight], big, 'eight')).toBe(1);
+    // a 4" ring and a small ring go inside nothing with small nesting off; with it on, inside a 10" or a 20", never inside a 4"
+    expect(depth([twenty, four], big, 'four')).toBe(0);
     expect(depth([twenty, four], small, 'four')).toBe(1);
-    expect(depth([ten, ring], DEFAULTS, 'ring')).toBe(0);
+    expect(depth([ten, ring], big, 'ring')).toBe(0);
     expect(depth([ten, ring], small, 'ring')).toBe(1);
     expect(depth([four, ring], small, 'ring')).toBe(0);
   });

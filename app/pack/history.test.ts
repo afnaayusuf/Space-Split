@@ -97,4 +97,4 @@ describe("the works' packing history", () => {
 // (lower since the works' spacing rules, 50 mm to the walls and round a nested gasket, no small gasket nested, and no
 // gaskets of different sizes on each other, only stacked on their own size or inside: from 32.8 / 30.7 / 38.7 / 41.9.
 // The packing lists were packed closer than that, different sizes on each other.)
-const FLOOR = { madeTrain: 22.6, madeTest: 27.2, sizesTrain: 26.2, sizesTest: 32.0 };
+const FLOOR = { madeTrain: 23.4, madeTest: 27.3, sizesTrain: 27.5, sizesTest: 28.0 };

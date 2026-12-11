@@ -57,7 +57,13 @@ const TOPICS: { id: string; title: string; body: ReactNode }[] = [
           <b>Nesting.</b> A stack inside a stack: one gasket inside each gasket of the stack round it, on the same cardboard, so a nested stack has no more gaskets than the
           stack round it, nor stands taller; only the single stack of its size takes a full stack in its bore. Each bore takes as many stacks of the largest line that fits as it has room for, spread out evenly: one in the centre; two, three
           or more round it, as far from each other as from the bore. A nested stack's own bore takes smaller stacks again. Only gaskets over 6" nest; with <i>Small gaskets nest
-          too</i> on, smaller ones go inside them as well. Each layer is as high as the cardboard plus the thickest gasket on it.
+          too</i> on (the default), smaller ones go inside them as well. Each layer is as high as the cardboard plus the thickest gasket on it.
+        </p>
+        <p>
+          <b>As a packer packs.</b> With standard crate sizes and <i>Pack as a packer does</i> on, each crate starts with the biggest gasket left: it picks the box and
+          stands on its floor, in one stack if the box is high enough. The smaller gaskets then go inside, size by size, each into the tightest bore that takes it, the
+          lines of one size one on another, up to the lid; what goes in no bore stands beside, if all of it fits. A size stays together: it goes into a crate whole, or in
+          fair stacks if it needs several anyway. What is left starts the next crate. In these crates the lid limits a stack, not <i>Tallest stack</i>.
         </p>
         <p>
           <b>Clearances.</b> <i>Nested gasket to the bore, all round</i> is kept between a nested stack and the bore it stands in (and at least as much between stacks in one bore); <i>Between stacks</i> between stacks and between squares; <i>To the crate wall</i>{' '}

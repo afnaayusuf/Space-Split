@@ -170,6 +170,7 @@ export function SettingsSheet({ settings, onChange, onClose, truckName, onTruckF
                   <Num label="Floor and lid" unit="mm" step={1} value={s.sizeBase ?? 10} onChange={(sizeBase) => set({ sizeBase })} />
                   <Num label="Under the lid" unit="mm" step={1} value={s.sizeTop ?? 15} onChange={(sizeTop) => set({ sizeTop })} />
                 </div>
+                <Toggle label="Pack as a packer does: biggest gasket first, smaller ones inside" on={s.byHand !== false} onChange={(byHand) => set({ byHand })} />
                 <Toggle label="Lower lid when the stacks are low (custom height)" on={!!s.lowLids} onChange={(lowLids) => set({ lowLids })} />
                 <SizeList value={s.crateSizes ?? CRATE_SIZES} onChange={(crateSizes) => set({ crateSizes })} />
                 <button type="button" className="btn ghost" onClick={() => set({ crateSizes: CRATE_SIZES })}>

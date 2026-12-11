@@ -1,8 +1,7 @@
 import type { Crate, FleetOption, Line, Load, Plan, Settings, Vehicle } from '../model/types';
-import { packCrates } from './crates';
-import { packStandard } from './sizes';
+import { packOrder } from './sizes';
 import { loadCrates, space, type LoadResult } from './load';
-import { makePiles, nest } from './nest';
+import { makePiles } from './nest';
 
 const area = (v: Vehicle) => v.L * v.W;
 
@@ -65,12 +64,11 @@ export function makePlan(lines: Line[], s: Settings): Plan {
     else good.push(g);
   }
   const piles = makePiles(good, s);
-  const groups = nest(piles, s);
   const auto = s.vehicleId === 'auto' || !s.vehicles.some((v) => v.id === s.vehicleId);
   const vehicle = s.vehicles.find((v) => v.id === s.vehicleId) ?? s.vehicles[0];
   // crates are sized for the deck they go on; on Auto, for the widest deck on the list
   const deckW = auto ? Math.max(...s.vehicles.map((v) => space(v, s).W)) : space(vehicle, s).W;
-  const crates = s.useSizes && s.crateSizes?.length ? packStandard(groups, s, deckW, s.crateSizes) : packCrates(groups, s, deckW);
+  const crates = packOrder(piles, s, deckW);
   let fleet: FleetOption[] = [];
   let mixed: string | null = null;
   let res: LoadResult;
@@ -103,7 +101,7 @@ export function makePlan(lines: Line[], s: Settings): Plan {
   // compaction, tier by tier: nesting, gaskets in crates, crates on the deck
   const disc = (od: number) => od * od; // a stack's square, as it stands on a cardboard square
   const allSquares = piles.reduce((a, p) => a + disc(p.od), 0);
-  const groupSquares = groups.reduce((a, g) => a + g.side * g.side, 0);
+  const groupSquares = crates.reduce((a, c) => a + c.groups.reduce((b, pg) => b + pg.group.side * pg.group.side, 0), 0);
   const gasketVol = crates.reduce((a, c) => a + c.groups.reduce((b, pg) => b + pg.group.side * pg.group.side * pg.group.h, 0), 0);
   const insideVol = crates.reduce((a, c) => a + c.inner.L * c.inner.W * c.inner.H, 0);
   const deckUsed = loads.reduce((a, l) => a + l.length * space(l.vehicle, s).W, 0);

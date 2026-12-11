@@ -126,9 +126,22 @@ function walk(
     const side = M(g.side);
     const tops: number[] = [];
     let y = 0;
+    const own = g.piles[0]?.n ?? 0;
     for (let k = 0; k < g.layers.length; k++) {
-      if (lite) add(board, sq, mat(side, M(y + s.sheet), side, 0, 0, 0), p.board);
-      else add(board, sq, mat(side, M(s.sheet), side, 0, M(y), 0), p.board);
+      if (k < own) {
+        if (lite) add(board, sq, mat(side, M(y + s.sheet), side, 0, 0, 0), p.board);
+        else add(board, sq, mat(side, M(s.sheet), side, 0, M(y), 0), p.board);
+      } else {
+        // above the square's own stack only the stacks nested in it go on: a board as wide as each of them, not the
+        // square's (the outermost ones still standing; what is nested in them shares their board)
+        const up = g.piles.filter((q) => q.n > k);
+        for (const q of up) {
+          if (up.some((o) => o !== q && Math.hypot(q.x - o.x, q.y - o.y) + q.od / 2 <= o.bore / 2 + 0.5)) continue;
+          const w = M(q.od);
+          if (lite) add(board, sq, mat(w, M(s.sheet), w, M(q.x), M(y), M(-q.y)), p.board);
+          else add(board, sq, mat(w, M(s.sheet), w, M(q.x), M(y), M(-q.y)), p.board);
+        }
+      }
       tops.push(y + s.sheet);
       y += g.layers[k];
     }
