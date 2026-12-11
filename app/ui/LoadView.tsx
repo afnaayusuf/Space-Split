@@ -174,7 +174,7 @@ export function LoadView(p: Props) {
                         <span>{dims(c.outer.L, c.outer.W, c.outer.H)}</span>
                       </span>
                       <span className="crate-kg">{kg(c.gross)}</span>
-                      {q.on !== 'floor' && <span className="tag">{q.on === 'same' ? 'stacked' : 'bridge'}</span>}
+                      {q.on !== 'floor' && <span className="tag">{q.on === 'bridge' ? 'bridge' : 'stacked'}</span>}
                     </button>
                   </li>
                 );

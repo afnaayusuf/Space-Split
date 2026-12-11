@@ -49,7 +49,7 @@ const GAPS_BEFORE: Record<string, unknown> = { ring: 15, pile: 10, wall: 10 };
 const GAPS_V3: Record<string, unknown> = { pile: 50 };
 
 /** Saved settings carry this, so each upgrade of the defaults runs once and never resets a value chosen later. */
-const SETTINGS_VERSION = 6;
+const SETTINGS_VERSION = 8;
 
 /** Settings as saved, with anything missing (a newer version's fields) from the defaults and anything dropped left out. */
 export function loadSettings(): Settings {
@@ -65,8 +65,14 @@ export function loadSettings(): Settings {
   if (!(Number(s.version) >= 4)) for (const [k, was] of Object.entries(GAPS_V3)) if (s[k] === was) out[k] = defaults[k];
   // small gaskets go inside the big ones unless switched off: a setting saved while that was off by default follows
   if (!(Number(s.version) >= 5) && s.nestSmall === false) out.nestSmall = defaults.nestSmall;
-  // nested gaskets 3–4" apart (the bore and each other): a clearance still at the old 50 mm moves to today's
-  if (!(Number(s.version) >= 6)) for (const k of ['ring', 'ringSmall']) if (s[k] === 50) out[k] = defaults[k];
+  // nested gaskets 4–5 cm apart (the bore and each other), not 4": a clearance still at the 101.6 mm of versions 6 and 7
+  // goes back to today's
+  if (!(Number(s.version) >= 8)) for (const k of ['ring', 'ringSmall']) if (s[k] === 101.6) out[k] = defaults[k];
+  // crates in columns on the vehicle, three high, none across four: settings still at the old defaults follow
+  if (!(Number(s.version) >= 7)) {
+    if (s.tiers === 2) out.tiers = defaults.tiers;
+    if (s.bridge === true) out.bridge = defaults.bridge;
+  }
   // the vehicle list is the current catalogue, with the user's edits to any type kept by id
   const saved = new Map((Array.isArray(s.vehicles) ? (s.vehicles as Vehicle[]) : []).map((v) => [v.id, v]));
   out.vehicles = DEFAULTS.vehicles.map((v) => ({ ...v, ...(saved.get(v.id) ?? {}) }));

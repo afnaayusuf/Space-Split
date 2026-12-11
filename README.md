@@ -10,19 +10,25 @@ Upload a PRN and WaveForce:
    out on the crate's floor plan (2D): one in the middle, several of a size evenly
    round it, or sizes mixed in one bore, and a nested gasket taking a smaller one in
    its own bore. Only gaskets over 6″ nest, both the one inside and the one round
-   it; nested gaskets keep **4″ (102 mm) clear of the bore and of each other**, and
+   it; nested gaskets keep **50 mm (4–5 cm) clear of the bore and of each other**, and
    are at least 120 mm smaller in OD. Smaller gaskets go inside too, with
    **Small gaskets nest too** on (the default; some clients do not want it), but only
-   inside a gasket over 6″, 4″ clear; nothing goes inside a small gasket;
+   inside a gasket over 6″, 50 mm clear; nothing goes inside a small gasket;
 3. packs the squares into **crates made to measure**: each crate is a grid of cells
    the size of its largest square, filled with squares nearly as big, smaller
    squares stacked on bigger ones; the grid is chosen to use the least deck area
    once the crates stand on the vehicle, within the longest-side, height and
    weight limits; the crate is then sized round its contents with the wall
    clearance and lid headroom;
-4. **loads** the crates on the vehicle in rows across the deck. A crate only goes on
-   top of another as a same-footprint crate (heavier underneath, at most "Most
-   crates high") or as one crate across four identical crates in a 2 × 2 block.
+4. **loads** the crates on the vehicle in rows across the deck, in **columns** as a
+   loader (and EasyCargo) builds them: the biggest footprint first, each crate on top
+   of a column whose top crate it stands on whole — same footprint or bigger, heavier
+   underneath, under the roof, at most "Most crates high" (3) — else starting a
+   column; a smaller crate stands in the middle of the one under it. ("One crate
+   across four" identical crates in a 2 × 2 block is there too, off by default.)
+   On EasyCargo's own job for KNPC lot 1 (33 crates, a 40 ft HC container), EasyCargo
+   took 10.6 m of the container; the columns take 9.3 m with no gaps (9.7 m with the
+   works' 50 / 40 / 100 mm).
    The rows are ordered so the **centre of gravity** lands on the ideal point
    between the kingpin (or front axle) and the rear axles, and each row is
    mirrored if that keeps the load even side to side.
@@ -202,7 +208,7 @@ lists' own boxes on the same trailer.
    see; a box that takes all of that gasket comes before one that takes part, and of those the best filled wins;
 2. then, size by size, the **smaller gaskets go inside**: each into the tightest bore in the crate that takes it,
    whatever stands in it already — placement is worked out on the floor plan alone (2D): each nested gasket a
-   disc 4″ clear of the bore and of its neighbours, the widest first, as far out as it goes so the middle is left
+   disc 50 mm clear of the bore and of its neighbours, the widest first, as far out as it goes so the middle is left
    for the next, so a bore may hold one in the middle, several of a size evenly round it (they are then spread
    out alike), or sizes mixed (the group then centred). A stack in a bore takes smaller ones in its own bore in
    turn, up to the lid. What goes in no bore stands on the floor beside, if all of it fits; at the end a stack

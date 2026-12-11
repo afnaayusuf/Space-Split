@@ -114,7 +114,7 @@ export function SettingsSheet({ settings, onChange, onClose, truckName, onTruckF
           <section>
             <h3>Gaskets in the crate</h3>
             <div className="grid2">
-              <Num label="Nested gaskets apart, and from the bore (4″ = 102)" unit="mm" value={s.ring} onChange={(ring) => set({ ring })} />
+              <Num label="Nested gaskets apart, and from the bore (4–5 cm)" unit="mm" value={s.ring} onChange={(ring) => set({ ring })} />
               <Num label="Between stacks" unit="mm" value={s.pile} onChange={(pile) => set({ pile })} />
               <Num label="To the crate wall" unit="mm" value={s.wall} onChange={(wall) => set({ wall })} />
               <Num label="Under the lid" unit="mm" value={s.top} onChange={(top) => set({ top })} />

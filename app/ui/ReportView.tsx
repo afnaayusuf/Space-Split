@@ -24,7 +24,7 @@ export function ReportView({ job, plan, lines, contents }: Props) {
     for (const l of plan.loads)
       for (const q of [...l.placed].sort((a, b) => a.step - b.step)) {
         const c = crates.get(q.crate)!;
-        loading.push([l.no, q.step, c.no, c.name, c.outer.L, c.outer.W, c.outer.H, +c.gross.toFixed(1), Math.round(q.x), Math.round(q.y), Math.round(q.z), q.on === 'floor' ? 'Floor' : q.on === 'same' ? 'Same-footprint crate' : 'Four crates']);
+        loading.push([l.no, q.step, c.no, c.name, c.outer.L, c.outer.W, c.outer.H, +c.gross.toFixed(1), Math.round(q.x), Math.round(q.y), Math.round(q.z), q.on === 'floor' ? 'Floor' : q.on === 'same' ? 'Same-footprint crate' : q.on === 'top' ? 'Bigger crate' : 'Four crates']);
       }
     const crateRows: Cell[][] = [['Crate', 'Layout', 'Inner L', 'Inner W', 'Inner H', 'Outer L', 'Outer W', 'Outer H', 'Gaskets kg', 'Crate kg', 'Gross kg', 'Fill %', 'Vehicle', 'Step']];
     for (const c of plan.crates)
@@ -130,7 +130,7 @@ export function ReportView({ job, plan, lines, contents }: Props) {
                         <td className="num">{kg(c.gross)}</td>
                         <td className="num">{n0(q.x)}</td>
                         <td className="num">{n0(q.y)}</td>
-                        <td>{q.on === 'floor' ? 'Floor' : q.on === 'same' ? `On crate ${crates.get(l.placed.find((u) => Math.abs(u.z + u.H - q.z) < 1 && Math.abs(u.x - q.x) < 1 && Math.abs(u.y - q.y) < 1)?.crate ?? '')?.no ?? ''}` : 'Across four'}</td>
+                        <td>{q.on === 'floor' ? 'Floor' : q.on === 'same' || q.on === 'top' ? `On crate ${crates.get(l.placed.find((u) => Math.abs(u.z + u.H - q.z) < 1 && Math.abs(u.x - q.x) < 1 && Math.abs(u.y - q.y) < 1)?.crate ?? '')?.no ?? ''}` : 'Across four'}</td>
                       </tr>
                     );
                   })}

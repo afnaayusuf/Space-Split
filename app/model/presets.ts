@@ -28,6 +28,8 @@ export const VEHICLES: Vehicle[] = [
   rigid('mxl32', '32 ft MXL', 9750, 2440, 2440, 16000, 1500),
   { id: 'c20', name: '20 ft container', kind: 'container', L: 5898, W: 2352, H: 2393, payload: 21700, front: { x: 0, max: 13000 }, rear: { x: 5898, max: 13000 } },
   { id: 'c40', name: '40 ft container', kind: 'container', L: 12032, W: 2352, H: 2393, payload: 26500, front: { x: 0, max: 15900 }, rear: { x: 12032, max: 15900 } },
+  // as EasyCargo has it
+  { id: 'c40hc', name: '40 ft HC container', kind: 'container', L: 12117, W: 2388, H: 2694, payload: 28600, front: { x: 0, max: 15900 }, rear: { x: 12117, max: 15900 } },
   { id: 'tr40', name: '40 ft trailer', kind: 'semi', L: 12190, W: 2440, H: 2700, payload: 28000, front: { x: 1200, max: 12000 }, rear: { x: 9900, max: 28000 } },
 ];
 
@@ -78,8 +80,8 @@ export const CRATE_SIZES: { L: number; W: number; H: number }[] = [
 ];
 
 export const DEFAULTS: Settings = {
-  // 4" clear between nested gaskets, and between a nested gasket and the bore round it (the works: 3–4")
-  ring: 101.6,
+  // 50 mm clear between nested gaskets, and between a nested gasket and the bore round it (the works: 4–5 cm)
+  ring: 50,
   pile: 10,
   wall: 50,
   top: 25,
@@ -92,7 +94,7 @@ export const DEFAULTS: Settings = {
   nestMax: 0,
   nestFrom: 6,
   nestSmall: true,
-  ringSmall: 101.6,
+  ringSmall: 50,
   nestStep: 120,
   maxDensity: 1000,
   crateMaxSide: 2300,
@@ -130,8 +132,8 @@ export const DEFAULTS: Settings = {
   deckTop: 100,
   stacking: 'auto',
   cogShift: false,
-  tiers: 2,
-  bridge: true,
+  tiers: 3,
+  bridge: false,
   vehicleId: 'auto',
   vehicles: VEHICLES,
   truckTurn: 0,

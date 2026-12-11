@@ -82,12 +82,13 @@ export const space = (v: Vehicle, s: Settings): Space => ({ L: v.L - 2 * s.deckW
 export const targetX = (v: Vehicle) => (v.front.x * v.front.max + v.rear.x * v.rear.max) / (v.front.max + v.rear.max);
 
 /**
- * Builds the units. Crates only go on top of others two ways: on a crate with
- * the same footprint (the heavier underneath, up to `tiers` high), or one crate
- * across a 2 × 2 block of four identical crates — big enough to bear on all
- * four (at least half the block each way) and no heavier than half of what is
- * under it. A crate holding a non-stackable gasket carries nothing: it stands
- * alone, or goes on top. One holding a non-rotatable line keeps its way round.
+ * Builds the units. Crates go on top of others two ways: in a column, each on a
+ * crate it stands on whole (same footprint or bigger, the heavier underneath, up
+ * to `tiers` high and under the roof), or one crate across a 2 × 2 block of four
+ * identical crates — big enough to bear on all four (at least half the block
+ * each way) and no heavier than half of what is under it. A crate holding a
+ * non-stackable gasket carries nothing: it stands alone, or goes on top. One
+ * holding a non-rotatable line keeps its way round.
  */
 function makeUnits(crates: Crate[], sp: Space, s: Settings, stack: boolean, payload: number): Unit[] {
   if (!stack) return crates.map(single);
@@ -157,36 +158,45 @@ function makeUnits(crates: Crate[], sp: Space, s: Settings, stack: boolean, payl
       });
     }
   }
-  for (const c of alone) units.push(single(c));
-
-  // same-footprint crates in towers, heaviest at the bottom, as many as the height allows
-  for (const pool of pools.values()) {
-    let i = 0;
-    while (i < pool.length) {
-      const tower: Crate[] = [];
-      let H = 0;
-      let kg = 0;
-      while (i < pool.length && tower.length < tiers && H + pool[i].outer.H <= sp.H + E && (!tower.length || kg + pool[i].gross <= payload + E)) {
-        H += pool[i].outer.H;
-        kg += pool[i].gross;
-        tower.push(pool[i++]);
-      }
-      if (!tower.length) tower.push(pool[i++]); // too tall for the deck on its own: the loader flags it
-      let z = 0;
-      units.push({
-        L: tower[0].outer.L,
-        W: tower[0].outer.W,
-        H: tower.reduce((a, c) => a + c.outer.H, 0),
-        kg: tower.reduce((a, c) => a + c.gross, 0),
-        members: tower.map((c, k) => {
-          const m = { crate: c, x: 0, y: 0, z, L: c.outer.L, W: c.outer.W, H: c.outer.H, turned: false, on: k ? ('same' as const) : ('floor' as const) };
-          z += c.outer.H;
-          return m;
-        }),
-        rotate: tower.every((c) => c.rotate),
-      });
-    }
+  // a crate that carries nothing still rides on top of a column, or stands alone
+  for (const c of alone) {
+    const k = `alone:${c.id}`;
+    pools.set(k, [c]);
   }
+
+  // columns, as a loader builds them: the crates from the biggest footprint down, each on top of a column whose top
+  // crate it stands on whole (that crate stackable and no lighter, the column under the roof, no more than `tiers`
+  // high, within the payload), else starting a column of its own. Of the columns it may go on: the one with the
+  // smallest top it fits, then the one it brings closest to the roof. A same footprint stacks square on square; a
+  // smaller crate stands in the middle of the bigger one under it
+  const cols: { base: Crate; top: Crate; tL: number; tW: number; H: number; kg: number; members: Member[] }[] = [];
+  const rest = [...pools.values()].flat().sort((a, b) => b.outer.L * b.outer.W - a.outer.L * a.outer.W || b.gross - a.gross || b.outer.H - a.outer.H);
+  for (const c of rest) {
+    let best: { col: (typeof cols)[number]; L: number; W: number; turned: boolean; key: number[] } | null = null;
+    for (const col of cols) {
+      if (!col.top.stack || col.members.length >= tiers || col.H + c.outer.H > sp.H + E || c.gross > col.top.gross + E || col.kg + c.gross > payload + E) continue;
+      for (const turned of c.rotate ? [false, true] : [false]) {
+        const L = turned ? c.outer.W : c.outer.L;
+        const W = turned ? c.outer.L : c.outer.W;
+        if (L > col.tL + E || W > col.tW + E) continue;
+        const key = [col.tL * col.tW, sp.H - col.H - c.outer.H];
+        if (!best || key[0] < best.key[0] - E || (Math.abs(key[0] - best.key[0]) <= E && key[1] < best.key[1] - E)) best = { col, L, W, turned, key };
+      }
+    }
+    if (best) {
+      const col = best.col;
+      const same = Math.abs(best.L - col.tL) < 1 && Math.abs(best.W - col.tW) < 1;
+      const under = col.members[col.members.length - 1];
+      col.members.push({ crate: c, x: under.x + (under.L - best.L) / 2, y: under.y + (under.W - best.W) / 2, z: col.H, L: best.L, W: best.W, H: c.outer.H, turned: best.turned, on: same ? 'same' : 'top' });
+      col.top = c;
+      col.tL = best.L;
+      col.tW = best.W;
+      col.H += c.outer.H;
+      col.kg += c.gross;
+    } else cols.push({ base: c, top: c, tL: c.outer.L, tW: c.outer.W, H: c.outer.H, kg: c.gross, members: [{ crate: c, x: 0, y: 0, z: 0, L: c.outer.L, W: c.outer.W, H: c.outer.H, turned: false, on: 'floor' }] });
+  }
+  for (const col of cols)
+    units.push({ L: col.base.outer.L, W: col.base.outer.W, H: col.H, kg: col.kg, members: col.members, rotate: col.members.every((m) => m.crate.rotate) });
   return units;
 }
 

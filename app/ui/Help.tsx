@@ -56,7 +56,7 @@ const TOPICS: { id: string; title: string; body: ReactNode }[] = [
         <p>
           <b>Nesting.</b> A stack inside a stack, worked out on the crate's floor plan (2D; the height comes last). A bore takes one stack in the middle, several of a size
           evenly round it, as far from each other as from the bore, or sizes mixed side by side, the group centred; a nested stack's own bore takes smaller ones again.
-          Nested gaskets keep 4″ clear of the bore and of each other (<i>Nested gaskets apart, and from the bore</i>). Only gaskets over 6" nest; with <i>Small gaskets nest
+          Nested gaskets keep 50 mm clear of the bore and of each other (<i>Nested gaskets apart, and from the bore</i>). Only gaskets over 6" nest; with <i>Small gaskets nest
           too</i> on (the default), smaller ones go inside them as well. Each layer is as high as the cardboard plus the thickest gasket on it.
         </p>
         <p>
@@ -101,9 +101,10 @@ const TOPICS: { id: string; title: string; body: ReactNode }[] = [
     body: (
       <>
         <p>
-          Crates stand in rows across the deck, kept <i>To the walls</i> and <i>Between crates</i> apart. A crate goes on top of another only two ways: on a crate with the{' '}
-          <b>same footprint</b>, heavier underneath and no more than <i>Most crates high</i>, or <b>one crate across four</b> identical crates in a 2 × 2 block, big enough to bear on
-          all four and no heavier than half of them.{' '}
+          Crates stand in rows across the deck, kept <i>To the walls</i> and <i>Between crates</i> apart, in <b>columns</b> as a loader builds them (and as EasyCargo does): the
+          biggest footprint first, each crate on top of a column whose top crate it stands on whole (same footprint or bigger, heavier underneath, under the roof and no more
+          than <i>Most crates high</i>), else starting a column of its own; a smaller crate stands in the middle of the one under it. With <i>One crate across four</i> on, a
+          crate may also ride across four identical crates in a 2 × 2 block, big enough to bear on all four and no heavier than half of them.{' '}
           <i>Stack when it saves a vehicle</i> keeps everything on the floor unless stacking means one vehicle fewer.
         </p>
         <p>

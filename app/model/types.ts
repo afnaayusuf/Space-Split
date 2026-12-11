@@ -201,7 +201,7 @@ export interface Placement {
   H: number;
   turned: boolean;
   step: number; // loading order on this vehicle, from 1
-  on: 'floor' | 'same' | 'bridge'; // same = on a crate with the same footprint
+  on: 'floor' | 'same' | 'top' | 'bridge'; // same = on a crate with the same footprint; top = on a bigger one, standing on it whole
 }
 
 export interface Load {

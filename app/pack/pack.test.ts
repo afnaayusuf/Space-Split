@@ -144,6 +144,12 @@ function check(plan: Plan, lines: Line[], s: Settings) {
         const u = under[0];
         expect(Math.abs(u.x - p.x) + Math.abs(u.y - p.y) + Math.abs(u.L - p.L) + Math.abs(u.W - p.W)).toBeLessThan(E);
         expect(byId.get(u.crate)!.gross).toBeGreaterThanOrEqual(top.gross - E);
+      } else if (p.on === 'top') {
+        // on one bigger crate, standing on it whole, the heavier underneath
+        expect(under).toHaveLength(1);
+        const u = under[0];
+        expect(p.x >= u.x - E && p.y >= u.y - E && p.x + p.L <= u.x + u.L + E && p.y + p.W <= u.y + u.W + E, `load ${l.no}: ${p.crate} stands on ${u.crate} whole`).toBe(true);
+        expect(byId.get(u.crate)!.gross).toBeGreaterThanOrEqual(top.gross - E);
       } else {
         expect(p.on).toBe('bridge');
         expect(under).toHaveLength(4);
@@ -238,7 +244,7 @@ describe('planner', () => {
     // the 14"; the inner stacks stand taller than the 24" stack, up to the lid, and nothing is beside it
     const L = (id: string, od: number, bore: number, qty: number, size: number) => ({ ...line(id, od, bore, 4.5, qty, od / 300), family: 'SPW' as const, size });
     const lines = [L('host', 775, 603, 4, 24), L('mid', 492, 343, 2, 14), L('in', 222, 157, 40, 8)];
-    const s = { ...DEFAULTS, ring: 50, ringSmall: 50 }; // (50 mm clear: a 14" goes in a 24")
+    const s = DEFAULTS;
     const plan = makePlan(lines, s);
     check(plan, lines, s);
     expect(plan.crates).toHaveLength(1);
@@ -258,7 +264,7 @@ describe('planner', () => {
     // under any lid, they stand three round the middle, the gaps between them and to the bore alike
     const big = { ...line('big', 991, 914, 4.5, 4, 3.8), size: 36 };
     const eight = { ...line('in', 308, 216, 4.5, 120, 0.8), size: 8 };
-    const s = { ...DEFAULTS, ring: 50, ringSmall: 50 };
+    const s = DEFAULTS;
     const plan = makePlan([big, eight], s);
     check(plan, [big, eight], s);
     const g = plan.groups.find((x) => x.piles[0].line === 'big')!;
@@ -270,11 +276,12 @@ describe('planner', () => {
     expect(toBore[0]).toBeGreaterThanOrEqual(50);
   });
 
-  it('nests on the floor plan in any pattern: sizes mixed in one bore, one inside another, all 4" apart', () => {
-    // a 36" bore (914 mm) takes a 12" (400 mm) and beside it two small rings of other sizes; the 12" takes a 2" in its
-    // own bore: every nested gasket 4" clear of its bore and of its neighbours, nothing on anything of another size
+  it('nests on the floor plan in any pattern: sizes mixed in one bore, one inside another, all 50 mm apart', () => {
+    // a 36" bore (914 mm) takes a 12" (500 mm, a 300 mm bore) and beside it two small rings of other sizes, too wide for
+    // the 12" bore; the 12" takes a 2" in its own: every nested gasket 50 mm clear of its bore and of its neighbours,
+    // nothing on anything of another size
     const S = (id: string, od: number, bore: number, size: number) => ({ ...line(id, od, bore, 4.5, 4, od / 300), family: 'SPW' as const, size });
-    const lines = [S('host', 991, 914, 36), S('mid', 400, 300, 12), S('a', 150, 100, 4), S('b', 140, 90, 3), S('tiny', 90, 50, 2)];
+    const lines = [S('host', 991, 914, 36), S('mid', 500, 300, 12), S('a', 220, 150, 6), S('b', 210, 150, 5), S('tiny', 90, 50, 2)];
     const plan = makePlan(lines, DEFAULTS);
     check(plan, lines, DEFAULTS);
     expect(plan.crates).toHaveLength(1);
@@ -282,11 +289,11 @@ describe('planner', () => {
     const at = (id: string) => g.piles.find((p) => p.line === id)!;
     expect(['mid', 'a', 'b'].map((id) => at(id)?.depth)).toEqual([1, 1, 1]);
     expect(at('tiny').depth).toBe(2);
-    expect(Math.hypot(at('tiny').x - at('mid').x, at('tiny').y - at('mid').y) + 45).toBeLessThanOrEqual(150 - 101.6 + E);
+    expect(Math.hypot(at('tiny').x - at('mid').x, at('tiny').y - at('mid').y) + 45).toBeLessThanOrEqual(150 - 50 + E);
     const kids = ['mid', 'a', 'b'].map(at);
-    for (const p of kids) expect(Math.hypot(p.x, p.y) + p.od / 2).toBeLessThanOrEqual(914 / 2 - 101.6 + E);
+    for (const p of kids) expect(Math.hypot(p.x, p.y) + p.od / 2).toBeLessThanOrEqual(914 / 2 - 50 + E);
     for (let i = 0; i < 3; i++)
-      for (let j = i + 1; j < 3; j++) expect(Math.hypot(kids[i].x - kids[j].x, kids[i].y - kids[j].y) - (kids[i].od + kids[j].od) / 2).toBeGreaterThanOrEqual(101.6 - E);
+      for (let j = i + 1; j < 3; j++) expect(Math.hypot(kids[i].x - kids[j].x, kids[i].y - kids[j].y) - (kids[i].od + kids[j].od) / 2).toBeGreaterThanOrEqual(50 - E);
   });
 
   it('puts what is left of an order in one box, not a box to each small size', () => {
@@ -601,6 +608,33 @@ describe('loading', () => {
       ...[1, 2, 3, 4].map((i) => crate(`C${i}`, 400, 400, 400, 120)),
     ];
     expect(tally(loadCrates(crates, v, s), crates)).toEqual(crates.map(() => 1));
+  });
+
+  it('loads in columns as EasyCargo does: KNPC lot 1 in one 40 ft HC, shorter than EasyCargo made it', () => {
+    // EasyCargo's own job (report "KNPC LOT 1 MAB"): 33 crates, 100 kg each, in a 40 ft HC: 10.617 m of it loaded
+    const list: [number, number, number, number][] = [[40, 40, 46, 15], [46, 46, 37, 3], [56, 56, 49, 1], [52, 52, 23, 1], [43, 43, 32, 7], [44, 44, 22, 1], [64, 64, 15, 1], [68, 68, 15, 1], [42, 42, 26, 1], [37, 37, 27, 1], [40, 40, 15, 1]];
+    const crates = list.flatMap(([L, W, H, n]) => Array.from({ length: n }, (_, i) => crate(`${L}x${W}x${H}.${i}`, L * 25.4, W * 25.4, H * 25.4, 100)));
+    const v = VEHICLES.find((x) => x.id === 'c40hc')!;
+    for (const s of [{ ...DEFAULTS, deckWall: 0, deckGap: 0, deckTop: 0 }, DEFAULTS] as Settings[]) {
+      const r = loadCrates(crates, v, s);
+      expect(r.loads).toHaveLength(1);
+      expect(tally(r, crates)).toEqual(crates.map(() => 1));
+      if (!s.deckGap) expect(r.loads[0].length).toBeLessThanOrEqual(10617);
+      const P = r.loads[0].placed;
+      const byId = new Map(crates.map((c) => [c.id, c]));
+      for (const p of P) {
+        expect(p.z + p.H).toBeLessThanOrEqual(v.H - s.deckTop + E);
+        for (const q of P) if (p !== q) expect(p.x < q.x + q.L - E && q.x < p.x + p.L - E && p.y < q.y + q.W - E && q.y < p.y + p.W - E && p.z < q.z + q.H - E && q.z < p.z + p.H - E, `${p.crate} / ${q.crate}`).toBe(false);
+        if (p.z < E) continue;
+        // on one crate, standing on it whole, no smaller and no lighter
+        const under = P.filter((q) => Math.abs(q.z + q.H - p.z) < E && q.x < p.x + p.L - E && p.x < q.x + q.L - E && q.y < p.y + p.W - E && p.y < q.y + q.W - E);
+        expect(under).toHaveLength(1);
+        expect(p.x >= under[0].x - E && p.x + p.L <= under[0].x + under[0].L + E && p.y >= under[0].y - E && p.y + p.W <= under[0].y + under[0].W + E).toBe(true);
+        expect(byId.get(under[0].crate)!.gross).toBeGreaterThanOrEqual(byId.get(p.crate)!.gross);
+      }
+      // columns: no more than three high
+      for (const p of P) expect(P.filter((q) => q.z < p.z - E && q.x <= p.x + E && q.y <= p.y + E && q.x + q.L >= p.x + p.L - E && q.y + q.W >= p.y + p.W - E).length).toBeLessThan(3);
+    }
   });
 
   it('keeps every vehicle within its payload, rows and towers included', () => {
