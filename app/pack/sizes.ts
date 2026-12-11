@@ -802,28 +802,34 @@ export function packByHand(piles: Pile[], s: Settings, deckW: number, sizes: Std
       }
       return cols.filter((col) => col.length);
     };
-    const fitsUnder = (cols: { k: HandKind; n: number }[][]) => cols.every((col) => col.reduce((a, r) => a + r.n * r.k.pitch, 0) <= T + 1e-6);
-    // shared out evenly over the fewest columns; a column over the height by the rounding: one column more
-    for (let c = least; c <= least + 2; c++) {
+    // (each column under the height, and within `colKg`: lines of one size may weigh differently)
+    const fitsUnder = (cols: { k: HandKind; n: number }[][]) =>
+      cols.every((col) => col.reduce((a, r) => a + r.n * r.k.pitch, 0) <= T + 1e-6 && (col.length === 1 && col[0].n === 1 ? true : col.reduce((a, r) => a + r.n * r.k.kgEach, 0) <= colKg + 1e-6));
+    // shared out evenly over the fewest columns; a column over the height (or the weight) by the rounding: one column more
+    for (let c = least; c <= least + 4; c++) {
       const cols = deal(c, (j) => ((j + 1) * total) / c);
       if (fitsUnder(cols)) return cols;
     }
     // (lines of very different thickness): each column filled to the height in turn
     const cols: { k: HandKind; n: number }[][] = [[]];
     let h = 0;
+    let w = 0;
     for (const r of runs) {
       let left = r.n;
       while (left > 0) {
-        // (an empty column takes one at least, however near its thickness is to the height)
-        const n = Math.min(left, Math.max(h > 0 ? 0 : 1, Math.floor((T - h) / r.k.pitch + 1e-9)));
+        // (an empty column takes one at least, however near its thickness is to the height; none over the weight)
+        const byW = r.k.kgEach > 0 ? Math.floor((colKg - w) / r.k.kgEach + 1e-9) : Infinity;
+        const n = Math.min(left, Math.max(h > 0 ? 0 : 1, Math.min(Math.floor((T - h) / r.k.pitch + 1e-9), byW)));
         if (n > 0) {
           cols[cols.length - 1].push({ k: r.k, n });
           h += n * r.k.pitch;
+          w += n * r.k.kgEach;
           left -= n;
         }
         if (left > 0) {
           cols.push([]);
           h = 0;
+          w = 0;
         }
       }
     }

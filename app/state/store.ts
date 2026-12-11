@@ -49,7 +49,7 @@ const GAPS_BEFORE: Record<string, unknown> = { ring: 15, pile: 10, wall: 10 };
 const GAPS_V3: Record<string, unknown> = { pile: 50 };
 
 /** Saved settings carry this, so each upgrade of the defaults runs once and never resets a value chosen later. */
-const SETTINGS_VERSION = 8;
+const SETTINGS_VERSION = 9;
 
 /** Settings as saved, with anything missing (a newer version's fields) from the defaults and anything dropped left out. */
 export function loadSettings(): Settings {
@@ -68,6 +68,8 @@ export function loadSettings(): Settings {
   // nested gaskets 4–5 cm apart (the bore and each other), not 4": a clearance still at the 101.6 mm of versions 6 and 7
   // goes back to today's
   if (!(Number(s.version) >= 8)) for (const k of ['ring', 'ringSmall']) if (s[k] === 101.6) out[k] = defaults[k];
+  // big gaskets of different sizes may lie on one another: a setting saved while that was off by default follows
+  if (!(Number(s.version) >= 9) && s.mixSizes === false) out.mixSizes = defaults.mixSizes;
   // crates in columns on the vehicle, three high, none across four: settings still at the old defaults follow
   if (!(Number(s.version) >= 7)) {
     if (s.tiers === 2) out.tiers = defaults.tiers;

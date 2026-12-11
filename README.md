@@ -160,7 +160,8 @@ What the history taught (each one a setting, explained in Help):
 - the works' spacing rules: **10 mm between stacks** side by side, **50 mm to the crate walls**
   (standard boxes and crates made to measure alike), and 50 mm round a nested gasket and between
   stacks in one bore;
-- gaskets of **different sizes never stand on each other** (Settings can allow it): a stack goes on
+- small gaskets of **different sizes never stand on each other**; big ones (both over 7″, the upper covering 80 % of
+  the one under) may, with *Different sizes may stand on each other* (on by default). Otherwise a stack goes on
   the floor, on a stack of its own size (same OD and bore, with the same sizes nested in it where
   they would stand one over the other: stacks of a size are nested alike, whatever line they are),
   or inside a bigger one. A crate of many
@@ -212,13 +213,13 @@ nested in them, one over the other, of one size too), or — with *Different siz
 bigger gasket of another size, both over 7″, the upper covering at least 80 % of the one under it and standing on
 it whole, nothing nested rising above the one under. Big rings too wide to nest in one another or to stand side by
 side then share a crate, as the works pack them: on the history, 121 crates instead of 132 (261000058: 1 crate,
-as the works; 261000031: 2 for their 4), 73.8 m³ instead of 85.4. Off by default: the rule that different sizes
-never stand on one another. A column no standard box
+as the works; 261000031: 2 for their 4), 73.8 m³ instead of 85.4; Book1: 412 crates on 15 vehicles (24 before).
+On by default; switched off, different sizes never stand on one another. No column is over the crate's weight
+limit: a size's columns are shared out by weight as well as height. A column no standard box
 takes gets a crate made to measure round it (a 2.35 m gasket's bore full of smaller ones, as the works do it). How
 high the stacks may stand changes how much floor they need, so this is done at six heights from the list: the
-fewest crates, then the fewest stacks of their own (the most nested), then the least volume. On the history: 132
-crates (the works: 174), 84.5 m³; 17 % of all pieces nested, 581 stacks on their own (crate by crate: 14 %, 952).
-Book1: 428 crates, 24 vehicles, 17 s.
+fewest crates, then the fewest stacks of their own (the most nested), then the least volume. On the history: 121
+crates (the works: 174), 73.8 m³; Book1: 412 crates, 15 vehicles, 21 s.
 
 **As a packer packs.** With *Nest the whole order first* off, the crates are made one by one, the way the packers
 do it by hand (Settings → *Pack as a packer does*, on; off brings back the square-by-square routine described above):
