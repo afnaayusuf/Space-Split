@@ -40,7 +40,7 @@ interface Column {
   closed: boolean;
 }
 
-interface Fit {
+export interface Fit {
   placed: PlacedGroup[];
   used: Set<Group>;
   net: number;
@@ -208,7 +208,7 @@ const nameOf = (b: StdSize) => {
   return `${f1(b.L)} × ${f1(b.W)} × ${f1(b.H)} in`;
 };
 
-function makeCrate(n: number, b: StdSize, fit: Fit, s: Settings): Crate {
+export function makeCrate(n: number, b: StdSize, fit: Fit, s: Settings): Crate {
   const outer = { L: b.L * IN, W: b.W * IN, H: b.H * IN };
   const inner = insideOf(b, s);
   const net = fit.net;

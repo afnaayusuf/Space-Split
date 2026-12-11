@@ -1,4 +1,4 @@
-import type { Crate, FleetOption, Line, Load, Plan, Settings, Vehicle } from '../model/types';
+import type { Crate, FleetOption, Line, Load, Pile, Plan, Settings, Vehicle } from '../model/types';
 import { packOrder } from './sizes';
 import { loadCrates, space, type LoadResult } from './load';
 import { makePiles } from './nest';
@@ -53,8 +53,16 @@ function pickFleet(crates: Crate[], s: Settings): { result: LoadResult; fleet: F
   return { result: { loads, stranded: best.r.stranded }, fleet, mixed };
 }
 
+/** A plan from crates made some other way (a packing check list's boxes). */
+export interface PlanHow {
+  /** The crates, from the lines, their stacks and the deck width they are for; and what to say about them. */
+  pack?: (good: Line[], piles: Pile[], deckW: number) => { crates: Crate[]; notes: string[] };
+  /** Keep the crates' own numbers rather than number them in loading order. */
+  keepNumbers?: boolean;
+}
+
 /** The whole plan: stacks, nesting, crates, vehicles. Crates are numbered in loading order. */
-export function makePlan(lines: Line[], s: Settings): Plan {
+export function makePlan(lines: Line[], s: Settings, how: PlanHow = {}): Plan {
   const t0 = typeof performance !== 'undefined' ? performance.now() : Date.now();
   const skipped: Plan['skipped'] = [];
   const good: Line[] = [];
@@ -68,7 +76,8 @@ export function makePlan(lines: Line[], s: Settings): Plan {
   const vehicle = s.vehicles.find((v) => v.id === s.vehicleId) ?? s.vehicles[0];
   // crates are sized for the deck they go on; on Auto, for the widest deck on the list
   const deckW = auto ? Math.max(...s.vehicles.map((v) => space(v, s).W)) : space(vehicle, s).W;
-  const crates = packOrder(piles, s, deckW);
+  const packed = how.pack ? how.pack(good, piles, deckW) : { crates: packOrder(piles, s, deckW), notes: [] };
+  const crates = packed.crates;
   let fleet: FleetOption[] = [];
   let mixed: string | null = null;
   let res: LoadResult;
@@ -80,10 +89,10 @@ export function makePlan(lines: Line[], s: Settings): Plan {
   const order = new Map<string, number>();
   for (const l of loads) for (const p of [...l.placed].sort((a, b) => a.step - b.step)) order.set(p.crate, order.size + 1);
   for (const c of crates) if (!order.has(c.id)) order.set(c.id, order.size + 1);
-  for (const c of crates) c.no = order.get(c.id)!;
+  if (!how.keepNumbers) for (const c of crates) c.no = order.get(c.id)!;
   crates.sort((a, b) => a.no - b.no);
 
-  const notes: string[] = [];
+  const notes: string[] = [...packed.notes];
   if (auto && loads.length) {
     const main = loads[0].vehicle.name;
     const n = loads.length - (mixed ? 1 : 0);

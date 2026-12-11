@@ -8,6 +8,7 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "build:artifact": "vite build --mode artifact && node scripts/make-artifact.mjs",
+    "build:compare": "tsc --noEmit && vite build --mode compare",
     "preview": "vite preview",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",

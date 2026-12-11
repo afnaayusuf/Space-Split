@@ -56,6 +56,7 @@ and the R-ring table. A plain check list (description and quantity) also works.
 | Where | How |
 | --- | --- |
 | The website | https://waveforce.pages.dev — installs as an app and keeps working offline |
+| Packing lists against the planner | https://waveforce-compare.pages.dev — every order of the works' history, as the works packed it and as the planner packs it |
 | On one PC | Double-click `dist/index.html` |
 | claude.ai | The published artifact |
 
@@ -70,8 +71,23 @@ python3 scripts/prn_excels.py  # scorecard/prn/: one uploadable PRN Excel per or
 npm run scorecard      # scorecard/WaveForce-scorecard.xlsx: the planner's crates against the real boxes, order by order and line by line
 npm run build          # dist/: index.html (the whole app), sw.js, manifest, icon
 npm run build:artifact # dist-artifact/waveforce.html for claude.ai
+npm run build:compare  # dist-compare/: the planner with the works' packing lists beside it
 npx wrangler pages deploy dist --project-name waveforce --branch main
+npx wrangler pages deploy dist-compare --project-name waveforce-compare --branch main
 ```
+
+**Packing lists against the planner** (`npm run build:compare`). The same app with the works' packing
+check lists (pack/history.json) built in: pick an order (or put its PRN after `#` in the address, or step
+with `[` and `]`) and flick between **Packing list** — the boxes as the works packed it — and **Simulator** —
+the crates the planner makes of the same lines — with `V`; the bar shows each side's boxes, volume, gross
+weight and vehicles. The check list gives each box's size, pieces and gross weight and each line's box, not
+where each stack stood, so every box is laid out by the planner at its own size with what the check list puts
+in it: by the works' rules where they take it, else with tighter gaps, else as close as the packers put them
+(round gaskets in corners, mixed sizes in one bore, a stack across two others); a line spread over several
+boxes is shared out by the boxes' piece counts. A box that does not take its contents even so shows the rest
+above its lid (3 boxes of 176: elliptical gaskets, which the planner takes for round, and 2 m spiral wounds,
+which it takes as bowed 1 % of their OD). Both sides are loaded by the planner. The build carries no customer
+names, dates or transcription notes.
 
 The earlier 2-D version (2.2) is kept at https://v2.waveforce.pages.dev; its
 source is the `src/` folder, which is no longer built and can be deleted.

@@ -1,6 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Object3D } from 'three';
+import orders from 'virtual:pl-orders';
+import { CompareBar, type Side } from './compare/CompareBar';
+import { boxed } from './compare/manual';
 import type { Crate, Line, Settings } from './model/types';
+import { orderLines } from './pack/history';
 import { readPrn } from './parse/readPrn';
 import { readSheets } from './parse/sheet';
 import { loadFile, saveFile as storeFile } from './state/modelStore';
@@ -28,6 +32,21 @@ const TABS: { id: Tab; label: string; icon: IconName }[] = [
 ];
 const FILES = '.xlsx,.xlsm,.csv,.tsv,.txt';
 const THEME_KEY = 'waveforce/theme';
+const PRN_KEY = 'waveforce/compare/prn';
+
+/** The comparison build: the order in the address (#261000055), else the last one looked at, else the first. */
+function initialPrn(): string | null {
+  if (!__COMPARE__ || !orders.length) return null;
+  const want = decodeURIComponent(location.hash.replace(/^#/, ''));
+  if (orders.some((o) => o.prn === want)) return want;
+  try {
+    const kept = localStorage.getItem(PRN_KEY);
+    if (kept && orders.some((o) => o.prn === kept)) return kept;
+  } catch {
+    // storage blocked: the first order
+  }
+  return orders[0].prn;
+}
 
 function initialTheme(): 'light' | 'dark' {
   try {
@@ -41,7 +60,15 @@ function initialTheme(): 'light' | 'dark' {
 
 export default function App() {
   const [settings, setSettingsState] = useState<Settings>(loadSettings);
-  const [job, setJobState] = useState<Job | null>(loadJob);
+  const [uploaded, setJobState] = useState<Job | null>(() => (__COMPARE__ ? null : loadJob()));
+  // the comparison build: an order from the works' packing check lists, and which side of it is shown
+  const [prn, setPrn] = useState<string | null>(initialPrn);
+  const [side, setSide] = useState<Side>('pl');
+  const order = useMemo(() => (__COMPARE__ ? (orders.find((o) => o.prn === prn) ?? null) : null), [prn]);
+  const job = useMemo<Job | null>(
+    () => (order ? { file: `PRN ${order.prn}`, prn: `PRN ${order.prn}`, customer: '', lines: orderLines(order).lines, skipped: [], opened: '' } : uploaded),
+    [order, uploaded],
+  );
   const [tab, setTab] = useState<Tab>('load');
   const [selected, setSelected] = useState<string | null>(null);
   const [showSettings, setShowSettings] = useState(false);
@@ -52,7 +79,11 @@ export default function App() {
   const [truck, setTruck] = useState<{ name: string; model: Object3D } | null>(null);
   const dark = theme === 'dark';
 
-  const { plan, busy, error } = usePlan(job?.lines ?? null, settings);
+  const sim = usePlan(job?.lines ?? null, settings);
+  const manual = usePlan(order && boxed(order).length ? (job?.lines ?? null) : null, settings, order);
+  const { plan, busy, error } = order && side === 'pl' ? manual : sim;
+  const noBoxes = !!order && side === 'pl' && !boxed(order).length;
+  const noLines = !!job && !job.lines.length;
 
   // an uploaded truck model, kept in this browser
   useEffect(() => {
@@ -89,6 +120,25 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    if (!__COMPARE__ || !prn) return;
+    history.replaceState(null, '', `#${prn}`);
+    try {
+      localStorage.setItem(PRN_KEY, prn);
+    } catch {
+      // not kept: fine
+    }
+  }, [prn]);
+  useEffect(() => {
+    if (!__COMPARE__) return;
+    const hash = () => {
+      const want = decodeURIComponent(location.hash.replace(/^#/, ''));
+      if (orders.some((o) => o.prn === want)) setPrn(want);
+    };
+    window.addEventListener('hashchange', hash);
+    return () => window.removeEventListener('hashchange', hash);
+  }, []);
+
+  useEffect(() => {
     document.documentElement.dataset.theme = theme;
     try {
       localStorage.setItem(THEME_KEY, theme);
@@ -110,6 +160,10 @@ export default function App() {
   // ------------------------------------------------------------ reading a PRN (or a truck model)
   const openFile = useCallback(async (file: File) => {
     if (/\.(glb|gltf)$/i.test(file.name)) return setTruckFile(file);
+    if (__COMPARE__) {
+      notify('This page shows the works’ packing check lists. Plan a new PRN on the planner itself.', { tone: 'bad' });
+      return;
+    }
     if (!/\.(xlsx|xlsm|csv|tsv|txt|xls|pdf)$/i.test(file.name)) {
       notify(`${file.name} is not a PRN file. Open the Excel (.xlsx) or CSV.`, { tone: 'bad' });
       return;
@@ -179,6 +233,26 @@ export default function App() {
     };
   }, []);
 
+  // the comparison build: the order before or after, and the other side of it with the same crate picked
+  const pickOrder = (p: string) => {
+    setPrn(p);
+    setSelected(null);
+  };
+  const showSide = (to: Side) => {
+    if (to === side) return;
+    const cur = plan?.crates.find((c) => c.id === selected);
+    const other = (to === 'pl' ? manual.plan : sim.plan)?.crates.find((c) => c.no === cur?.no);
+    setSelected(other?.id ?? null);
+    setSide(to);
+  };
+  const stepRef = useRef((d: number) => void d);
+  stepRef.current = (d: number) => {
+    const at = orders.findIndex((o) => o.prn === prn);
+    if (at >= 0) pickOrder(orders[(at + d + orders.length) % orders.length].prn);
+  };
+  const flipRef = useRef(() => undefined as void);
+  flipRef.current = () => showSide(side === 'pl' ? 'sim' : 'pl');
+
   // keys
   const uploadRef = useRef(upload);
   uploadRef.current = upload;
@@ -193,6 +267,10 @@ export default function App() {
         void uploadRef.current();
       } else if (!typing && !e.ctrlKey && !e.metaKey && !e.altKey && /^[1-4]$/.test(e.key)) {
         setTab(TABS[Number(e.key) - 1].id);
+      } else if (__COMPARE__ && !typing && !e.ctrlKey && !e.metaKey && !e.altKey && (e.key === '[' || e.key === ']')) {
+        stepRef.current(e.key === ']' ? 1 : -1);
+      } else if (__COMPARE__ && !typing && !e.ctrlKey && !e.metaKey && !e.altKey && e.key.toLowerCase() === 'v') {
+        flipRef.current();
       }
     };
     window.addEventListener('keydown', key);
@@ -236,11 +314,12 @@ export default function App() {
 
   // ------------------------------------------------------------ screen
   return (
-    <div className="app">
+    <div className={`app${order ? ' has-compare' : ''}`}>
       <header className="topbar">
         <div className="brand">
           <span className="brand-mark" aria-hidden="true" />
           <span className="brand-name">WaveForce</span>
+          {__COMPARE__ && <span className="brand-tag">Packing lists</span>}
         </div>
 
         {job && (
@@ -255,7 +334,7 @@ export default function App() {
         )}
 
         <div className="top-right">
-          {job && (
+          {job && !__COMPARE__ && (
             <span className="file-chip" title={job.file}>
               <span className="file-name">{job.prn || job.file}</span>
               <span className="file-sub">{plural(job.lines.length, 'line')}</span>
@@ -264,10 +343,12 @@ export default function App() {
               </button>
             </span>
           )}
-          <button type="button" className="btn primary" onClick={() => void upload()} disabled={reading}>
-            <Icon name="upload" size={18} />
-            <span className="hide-sm">{reading ? 'Reading…' : 'Upload PRN'}</span>
-          </button>
+          {!__COMPARE__ && (
+            <button type="button" className="btn primary" onClick={() => void upload()} disabled={reading}>
+              <Icon name="upload" size={18} />
+              <span className="hide-sm">{reading ? 'Reading…' : 'Upload PRN'}</span>
+            </button>
+          )}
           <button type="button" className="round" aria-label={dark ? 'Light theme' : 'Dark theme'} title={dark ? 'Light theme' : 'Dark theme'} onClick={() => setTheme(dark ? 'light' : 'dark')}>
             <Icon name={dark ? 'sun' : 'moon'} />
           </button>
@@ -279,8 +360,15 @@ export default function App() {
           </button>
         </div>
       </header>
+      {order && <CompareBar orders={orders} order={order} onOrder={pickOrder} side={side} onSide={showSide} pl={manual} sim={sim} />}
 
-      {!job ? (
+      {noBoxes || noLines ? (
+        <main className="empty">
+          <div className="working">
+            {noLines ? `PRN ${order?.prn ?? ''}: no gasket lines to show.` : `The works shipped PRN ${order?.prn}${order?.why ? ` without boxes (${order.why.replace(/^No box:\s*/i, '')})` : ' without boxes'}.`}
+          </div>
+        </main>
+      ) : !job ? (
         <main className="empty">
           <div className="stagebox empty-stage">
             <LoadStage

@@ -1,15 +1,21 @@
 import type { Crate } from '../model/types';
 
 /**
- * The column a square of a crate stands in: the square and every square above or below it whose footprint
- * overlaps it, followed up and down (so a grid of small squares on a big one goes with it), as indices into
+ * The column a square of a crate stands in: the square and every square above or below it with its middle over
+ * the other's footprint, followed up and down (so a grid of small squares on a big one goes with it), as indices into
  * `crate.groups`, bottom up. Squares beside the column, however close, are not in it.
  */
 export function columnOf(c: Crate, i: number): number[] {
   const g = c.groups;
   if (!g[i]) return [];
-  const overlap = (a: number, b: number) =>
-    g[a].x < g[b].x + g[b].group.side - 1 && g[b].x < g[a].x + g[a].group.side - 1 && g[a].y < g[b].y + g[b].group.side - 1 && g[b].y < g[a].y + g[a].group.side - 1;
+  // the middle of one over the other's footprint (a square resting across two others, as a packer may put it in a
+  // tight box, does not join them into one column)
+  const over = (a: number, b: number) => {
+    const cx = g[a].x + g[a].group.side / 2;
+    const cy = g[a].y + g[a].group.side / 2;
+    return cx > g[b].x + 1 && cx < g[b].x + g[b].group.side - 1 && cy > g[b].y + 1 && cy < g[b].y + g[b].group.side - 1;
+  };
+  const overlap = (a: number, b: number) => over(a, b) || over(b, a);
   const inCol = new Set([i]);
   for (let grew = true; grew; ) {
     grew = false;

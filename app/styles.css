@@ -427,6 +427,138 @@ kbd {
   font-size: 12.5px;
 }
 
+/* ------------------------------------------------------------------ comparison build: packing list against planner */
+.app.has-compare {
+  grid-template-rows: auto auto minmax(0, 1fr);
+}
+.brand-tag {
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.compare-bar {
+  display: flex;
+  align-items: stretch;
+  gap: 12px;
+  padding: 0 max(16px, env(safe-area-inset-right)) 14px max(16px, env(safe-area-inset-left));
+}
+.cmp-pick {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px 6px 6px;
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  flex: none;
+}
+.cmp-select select {
+  height: 38px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface-2);
+  color: var(--ink);
+  font: 600 14px var(--font);
+  max-width: 230px;
+}
+.cmp-count {
+  color: var(--ink-3);
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+.cmp-sides {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+.cmp-side {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  min-width: 0;
+  padding: 7px 14px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--ink-2);
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+.cmp-side:hover {
+  background: var(--surface-2);
+}
+.cmp-side.is-on {
+  background: var(--ink);
+  color: var(--surface);
+}
+.cmp-label {
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cmp-sub {
+  margin-left: 6px;
+  font-weight: 500;
+  opacity: 0.7;
+  font-size: 12.5px;
+}
+.cmp-stats {
+  font-size: 13px;
+  opacity: 0.85;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+@media (max-width: 1000px) {
+  .compare-bar {
+    flex-wrap: wrap;
+  }
+  .cmp-pick {
+    flex: 1 1 100%;
+  }
+  .cmp-select {
+    flex: 1;
+    min-width: 0;
+  }
+  .cmp-select select {
+    width: 100%;
+    max-width: none;
+  }
+}
+@media (max-width: 640px) {
+  .cmp-sides {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .cmp-stats {
+    white-space: normal;
+  }
+  .brand-tag {
+    display: none;
+  }
+}
+
 /* ------------------------------------------------------------------ cards and rails */
 .card {
   padding: 20px;

@@ -47,7 +47,7 @@ export interface OrderScore {
 const IN = 25.4;
 
 /** The order's lines as the planner reads them: the description and the quantity, as on a check list. */
-export function orderLines(o: Order): { lines: Line[]; unread: string[] } {
+export function orderLines(o: Pick<Order, 'lines'>): { lines: Line[]; unread: string[] } {
   const rows = [['SL No', 'Description', 'Qty'], ...o.lines.map((l) => [String(l.sl), l.desc, String(l.qty)])];
   const read = readPrn(rows);
   return { lines: read.lines, unread: read.skipped.map((s) => s.text) };

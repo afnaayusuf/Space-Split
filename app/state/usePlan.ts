@@ -2,14 +2,16 @@ import { useEffect, useRef, useState } from 'react';
 import type { Line, Plan, Settings } from '../model/types';
 import PlanWorker from '../pack/worker?worker&inline';
 import { makePlan } from '../pack/plan';
+import { manualPlan, type PlOrder } from '../compare/manual';
 
 /**
- * Plans in a worker whenever the lines or settings change; the last plan stays
+ * Plans in a worker whenever the lines or settings change (with a packing check list: the crates as the works
+ * packed them); the last plan stays
  * on screen while the next is worked out. A change made while a plan is still
  * being worked out stops that worker and starts a fresh one, so the newest
  * settings never wait behind stale plans.
  */
-export function usePlan(lines: Line[] | null, settings: Settings) {
+export function usePlan(lines: Line[] | null, settings: Settings, pl?: PlOrder | null) {
   const [plan, setPlan] = useState<Plan | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -25,13 +27,14 @@ export function usePlan(lines: Line[] | null, settings: Settings) {
     }
   };
 
-  useEffect(() => {
-    spawn();
-    return () => {
+  // the worker is started when there is something to plan, and stopped with the page
+  useEffect(
+    () => () => {
       worker.current?.terminate();
       worker.current = null;
-    };
-  }, []);
+    },
+    [],
+  );
 
   useEffect(() => {
     if (!lines || !lines.length) {
@@ -43,8 +46,9 @@ export function usePlan(lines: Line[] | null, settings: Settings) {
     setBusy(true);
     if (pending.current && worker.current) {
       worker.current.terminate();
-      spawn();
+      worker.current = null;
     }
+    if (!worker.current) spawn();
     const w = worker.current;
     const done = (p: Plan | null, err: string | null) => {
       if (id !== seq.current) return;
@@ -56,7 +60,7 @@ export function usePlan(lines: Line[] | null, settings: Settings) {
     if (!w) {
       const t = setTimeout(() => {
         try {
-          done(makePlan(lines, settings), null);
+          done(pl ? manualPlan(pl, lines, settings) : makePlan(lines, settings), null);
         } catch (e) {
           done(null, e instanceof Error ? e.message : String(e));
         }
@@ -71,19 +75,19 @@ export function usePlan(lines: Line[] | null, settings: Settings) {
       e.preventDefault?.();
       done(null, e instanceof ErrorEvent && e.message ? `Planning stopped: ${e.message}` : 'Planning stopped: the planner could not finish.');
       worker.current?.terminate();
-      spawn();
+      worker.current = null;
     };
     w.addEventListener('message', on);
     w.addEventListener('error', fail);
     w.addEventListener('messageerror', fail);
     pending.current = true;
-    w.postMessage({ id, lines, settings });
+    w.postMessage({ id, lines, settings, ...(pl ? { pl } : {}) });
     return () => {
       w.removeEventListener('message', on);
       w.removeEventListener('error', fail);
       w.removeEventListener('messageerror', fail);
     };
-  }, [lines, settings]);
+  }, [lines, settings, pl]);
 
   return { plan, busy, error };
 }
