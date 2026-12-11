@@ -216,7 +216,12 @@ side then share a crate: on the history that would be 121 crates instead of 132.
 rule is that gaskets of different sizes never stand on one another — so a big ring that neither nests in another
 nor fits beside it takes a crate of its own. No column is over the crate's weight limit: a size's columns are
 shared out by weight as well as height. A column no standard box
-takes gets a crate made to measure round it (a 2.35 m gasket's bore full of smaller ones, as the works do it). How
+takes gets a crate made to measure round it (a 2.35 m gasket's bore full of smaller ones, as the works do it).
+Last, crates are brought together: from the emptiest (under half full), each with another crate in turn, all that
+is in the two nested afresh (the same nesting, so a ring of one may go into a bore of the other) and crated; if it
+all goes in one box, that box takes the place of the two. (On the history none can: of 116 pairs, 65 would be over
+the 300 kg limit together and the rest need two boxes — big rings that neither nest in one another at 50 mm nor
+stand side by side, and may not lie on a ring of another size.) How
 high the stacks may stand changes how much floor they need, so this is done at six heights from the list: the
 fewest crates, then the fewest stacks of their own (the most nested), then the least volume.
 

@@ -1428,6 +1428,22 @@ export function packByHand(piles: Pile[], s: Settings, deckW: number, sizes: Std
    * list's boxes: the fewest crates, then the least volume. Null if some gasket stands in no stack at any of them.
    */
   function nestFirst(): Crate[] | null {
+    const heights = [...new Set(boxes.map((b) => Math.round(insideOf(b, s).H - top)))].filter((h) => h > 0).sort((a, b) => a - b);
+    if (!heights.length) return null; // (no box on the list goes across the deck)
+    // a few heights, from low to the highest on the list
+    const tryH = [...new Set([0.15, 0.35, 0.55, 0.75, 0.9, 1].map((q) => heights[Math.min(heights.length - 1, Math.floor(q * (heights.length - 1)))]))];
+    const best = nestAt(tryH);
+    if (!best) return null;
+    const out = consolidate(best.crates, best.H);
+    for (const z of all) {
+      z.left = 0;
+      for (const k of z.kinds) k.left = 0;
+    }
+    return out;
+  }
+
+  /** The pool as it is: nested and crated at each height, the best (the pool is left as it was); null if none takes it all. */
+  function nestAt(tryH: number[]): { crates: Crate[]; vol: number; H: number; own: number } | null {
     const start = all.map((z) => ({ z, left: z.left, kinds: z.kinds.map((k) => k.left) }));
     const reset = () => {
       for (const w of start) {
@@ -1435,16 +1451,12 @@ export function packByHand(piles: Pile[], s: Settings, deckW: number, sizes: Std
         w.z.kinds.forEach((k, i) => (k.left = w.kinds[i]));
       }
     };
-    const widest = Math.max(...all.map((z) => z.od));
-    const heights = [...new Set(boxes.map((b) => Math.round(insideOf(b, s).H - top)))].filter((h) => h > 0).sort((a, b) => a - b);
-    if (!heights.length) return null; // (no box on the list goes across the deck)
-    // a few heights, from low to the highest on the list
-    const tryH = [...new Set([0.15, 0.35, 0.55, 0.75, 0.9, 1].map((q) => heights[Math.min(heights.length - 1, Math.floor(q * (heights.length - 1)))]))];
+    const widest = Math.max(...all.filter((z) => z.left > 0).map((z) => z.od));
     let best: { crates: Crate[]; vol: number; H: number; own: number } | null = null;
     for (const H of tryH) {
       reset();
       const lead = all.find((z) => z.left > 0);
-      if (!lead) return [];
+      if (!lead) return { crates: [], vol: 0, H, own: 0 };
       const placed = fill({ L: 0, W: 0, H: 0 }, lead, { inner: { L: 1e9, W: widest + 2 * wall + 1, H: H + top }, colKg: s.crateMaxKg });
       if (!placed || all.some((z) => z.left > 0)) continue;
       // the columns, each with what is nested in it
@@ -1467,12 +1479,71 @@ export function packByHand(piles: Pile[], s: Settings, deckW: number, sizes: Std
       if (!best || cs.length < best.crates.length || (cs.length === best.crates.length && (own < best.own || (own === best.own && vol < best.vol)))) best = { crates: cs, vol, H, own };
     }
     reset();
-    if (!best) return null;
-    for (const z of all) {
-      z.left = 0;
-      for (const k of z.kinds) k.left = 0;
+    return best;
+  }
+
+  /**
+   * Crates brought together: no box left half empty when what is in it goes in with another crate's. The emptiest
+   * crate first, with each other crate in turn (the emptiest first): all that is in the two nested afresh — the same
+   * nesting, so a ring of one may go in a bore of the other — and crated; if it all goes in one box (the spacing rules,
+   * the lid, the weight limit kept), that one box takes the place of the two. Over again until no two go together.
+   */
+  function consolidate(cs: Crate[], H: number): Crate[] {
+    const was = all.map((z) => ({ z, left: z.left, kinds: z.kinds.map((k) => k.left) }));
+    const lineOf = new Map<string, HandKind>(byLine);
+    const holds = (c: Crate) => {
+      const m = new Map<string, number>();
+      for (const g of c.groups) for (const p of g.group.piles) m.set(p.line, (m.get(p.line) ?? 0) + p.n);
+      return m;
+    };
+    const biggest = Math.max(...boxes.map((b) => { const i = insideOf(b, s); return i.L * i.W * i.H; }));
+    const bulk = (c: Crate) => c.groups.reduce((a, g) => a + g.group.side ** 2 * g.group.h, 0);
+    let list = [...cs];
+    let tries = 0;
+    const most = 20 + 2 * cs.length; // (a few tries a crate: enough for an order, quick for a big one)
+    const together = (a: Crate, b: Crate): Crate | null => {
+      if (!a.standard || !b.standard || a.net + b.net > s.crateMaxKg + 1e-6 || bulk(a) + bulk(b) > biggest) return null;
+      tries++;
+      for (const z of all) {
+        z.left = 0;
+        for (const k of z.kinds) k.left = 0;
+      }
+      for (const c of [a, b])
+        for (const [line, n] of holds(c)) {
+          const k = lineOf.get(line)!;
+          k.left += n;
+          all.find((z) => z.kinds.includes(k))!.left += n;
+        }
+      const r = nestAt([H]);
+      return r && r.crates.length === 1 ? r.crates[0] : null;
+    };
+    for (let again = true; again && tries < most; ) {
+      again = false;
+      const order = [...list].sort((x, y) => x.fill - y.fill || x.net - y.net);
+      // (each pair once: the two together are the same either way round)
+      // (from a crate under half full: a fuller one has no room to give)
+      search: for (let i = 0; i < order.length && order[i].fill < 0.5; i++)
+        for (let j = i + 1; j < order.length; j++) {
+          const a = order[i];
+          const b = order[j];
+          if (tries >= most) break search;
+          const m = together(a, b);
+          if (!m) continue;
+          list = [...list.filter((x) => x !== a && x !== b), m];
+          again = true;
+          break search;
+        }
     }
-    return best.crates;
+    for (const w of was) {
+      w.z.left = w.left;
+      w.z.kinds.forEach((k, i) => (k.left = w.kinds[i]));
+    }
+    // (numbered afresh: ids one to a crate)
+    list.forEach((c, i) => {
+      c.id = `k${i + 1}`;
+      c.no = i + 1;
+    });
+    return list;
   }
 
   /**
