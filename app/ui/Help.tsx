@@ -60,10 +60,13 @@ const TOPICS: { id: string; title: string; body: ReactNode }[] = [
           from the crate walls. Only gaskets over 6" nest; with <i>Small gaskets nest too</i> on (the default), smaller ones go inside them as well.
         </p>
         <p>
-          <b>The tube engine</b> (on by default; off: the previous engine, kept as it was). The cardboard between the gaskets of a stack is a square as wide as the gasket
-          with its bore cut out, so a stack nested in the bore stands on the crate floor, not on the cardboard round it, and every stack is as high as its own gaskets'
-          thickness plus their cardboard. A stack is one gasket size, its lines one on another (never another size on top; a size's ribbed lines go on its plain ones,
-          and what is nested in it stays under the ribs). The crates can be no fewer than the order's weight over 300 kg, rounded up, nor than its big gaskets that
+          <b>The tube engine</b> (on by default; off: the previous engine, kept as it was). A column is a stack on the crate floor with the stacks nested in its bore.
+          Its cardboard comes in 3 mm sheets as wide as the column's biggest gasket, full squares: one under every <i>Gaskets to a cardboard</i> (5) gaskets of each
+          stack, every stack of the column on the same sheets, the nested gaskets lying on them beside the one round them; a sheet has a hole only where a bore has
+          nothing on it. A nested stack has <b>no more gaskets than the stack round it</b>: it never rises above it. A gasket of another size may go on a stack if it
+          is at most <i>Another size on a stack</i> (10 %) smaller in OD than the gasket under it and its ring rests on that ring (a tenth of its width at least):
+          the bigger always under, and only where it saves a stack of its own. A size's ribbed lines go on its plain ones, and what is nested stays under the ribs.
+          There is 1 inch between the top gasket and the lid. The crates can be no fewer than the order's weight over 300 kg, rounded up, nor than its big gaskets that
           share no floor and nest in nothing: that bound is the target. Nesting comes first, always: the whole order is nested (every gasket into the tightest bore
           anywhere that takes it) at a few stack heights, and also with each size that has a bore spread over twice as many stacks, so more bores take what would
           stand on its own (stacks left with nothing in them go back together). Only then are crates made round the nested columns; the search moves whole columns
@@ -178,9 +181,6 @@ const TOPICS: { id: string; title: string; body: ReactNode }[] = [
           </li>
           <li>The round buttons give the 3D, side, top and rear views; the scan button shows inside the crates; the target button shows the centre of gravity.</li>
           <li>The card over the view says how much of the container's space and payload the load takes, and how far the centre of gravity is from the ideal point.</li>
-          <li>
-            The bar at the bottom plays the loading order. Click or drag the scale to go to a step; <Icon name="last" size={14} /> shows the whole load again.
-          </li>
           <li>
             The container is drawn as its floor and walls; the walls between you and the load drop away whichever way you turn. Each crate is painted in its
             layout's colour, the same colour as its square in the list, with its number and size printed on every face. Pick a crate, in the list or in the view,

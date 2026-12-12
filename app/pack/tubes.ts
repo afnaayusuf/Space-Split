@@ -7,14 +7,16 @@ import { densityCap, insideOf, lowerLids, makeCrate, snapToRange, type Fit, type
 /**
  * The tube engine.
  *
- * The model. Between the gaskets of a stack lies cardboard, a square as wide as the gasket with its bore cut out, so
- * a stack nested in a bore does not stand on the cardboard of the gaskets round it: it goes down to the crate floor,
- * a tube of its own, as high as its own gaskets are thick (each gasket's thickness plus its share of cardboard). A
- * tube is one gasket size, its lines one on another (never a gasket of another size on top); in its bore stand
- * tubes of smaller sizes, each clear of the bore and of each other by the nesting gap, and in theirs smaller ones
- * again. A tube on the floor, with all that stands in its bore, is a column: a cardboard square on the floor, apart
- * from the next by the floor gap and from the walls by the wall gap. Every tube is no higher than the lid allows,
- * whatever stands round it: a bore is floor for a full-height tube however few gaskets are round it.
+ * The model. A column is a stack of gaskets on the crate floor with the stacks nested in its bore (and in theirs).
+ * Cardboard goes in sheets (`sheet` mm thick) as wide as the column's square, the biggest gasket's: one under the first
+ * `every` gaskets of every stack in the column, one under the next `every`, and so on — a plane of gaskets on each
+ * sheet, the nested ones lying on it beside the one round them, the same way on every plane; a sheet's holes are the
+ * bores with nothing on that plane in them. A plane is as high as the thickest of its stacks' gaskets on it, the
+ * column the sum of its planes and sheets. A stack nested in a bore has at most as many gaskets as the stack round it
+ * (it never rises above it). A tube is the gaskets of one stack: one size, or one on another where the upper is at
+ * most `stackPct` % smaller in OD than the one under it (the bigger always under); in its bore stand tubes of smaller
+ * sizes, each clear of the bore and of each other by the nesting gap, and in theirs smaller ones again. A column's
+ * square stands apart from the next by the floor gap and from the walls by the wall gap, under the lid.
  *
  * The problem. Fewest crates first, then the least volume:
  *
@@ -44,6 +46,31 @@ import { densityCap, insideOf, lowerLids, makeCrate, snapToRange, type Fit, type
 
 const IN = 25.4;
 const E = 1e-6;
+/** A plan of the sheets of a column: where each lies, and how high the column is (mm). */
+export interface Planes {
+  at: number[];
+  height: number;
+}
+/**
+ * The planes of a column of stacks (each the bodies of its gaskets, bottom up): a sheet under each `every` gaskets of
+ * every stack, each plane as high as the most its stacks' gaskets on it take.
+ */
+export function planesOf(stacks: number[][], sheet: number, every: number): Planes {
+  const P = Math.max(0, ...stacks.map((b) => Math.ceil(b.length / every)));
+  const at: number[] = [];
+  let z = 0;
+  for (let p = 0; p < P; p++) {
+    at.push(z);
+    let most = 0;
+    for (const b of stacks) {
+      let sum = 0;
+      for (let j = p * every; j < Math.min(b.length, (p + 1) * every); j++) sum += b[j];
+      most = Math.max(most, sum);
+    }
+    z += sheet + most;
+  }
+  return { at, height: z };
+}
 type At = { x: number; y: number };
 
 /** A gasket size: its lines, one OD and bore (plain ones first, then those with ribs across the bore). */
@@ -66,22 +93,29 @@ interface TSize {
 interface TLine {
   i: number;
   proto: Pile;
+  /** One gasket's own height, without cardboard. */
+  body: number;
+  /** Its height with its share of the sheets (body + sheet / every): no stack of n is lower than n of these. */
   pitch: number;
+  /** A stack of this one gasket alone: on its sheet. */
+  one: number;
   kg: number;
   z: TSize;
 }
-/** One size's lines one on another, standing on the floor of the crate or of a bore; tubes in its own bore. */
+/** Lines one on another (one size, or smaller ones within `stackPct` on a bigger), on the crate floor or in a bore; tubes in its own bore. */
 interface Tube {
+  /** The size at the bottom: the biggest, its square. */
   z: TSize;
   segs: { l: TLine; n: number }[];
+  /** Its gaskets. */
+  n: number;
+  /** Its own height, on its sheets, as if alone. */
   h: number;
   kg: number;
   kids: Tube[];
   discs: Disc[];
   /** Where its kids stand in its bore, from its middle, as laid out so far. */
   plan: At[];
-  /** How high it may rise: under the ribs of every ribbed gasket round it (Infinity: to the lid). */
-  under: number;
 }
 /** A tube on the floor (with all in its bore), its square's corner inside the crate. */
 interface Col {
@@ -129,6 +163,10 @@ export function packTubes(piles: Pile[], s: Settings, deckW: number, list: StdSi
   const sideWood = s.sizeWall ?? 12;
   const baseWood = s.sizeBase ?? 25;
   const odStep = s.nestStep ?? 0;
+  const sheet = Math.max(0, s.sheet);
+  const every = Math.max(1, Math.round(s.sheetEvery ?? 1));
+  /** How much smaller in OD a gasket may be than the one it stands on (a share; 0: only its own size). */
+  const mix = Math.max(0, s.stackPct ?? 0) / 100;
   const volOf = (b: StdSize) => b.L * b.W * b.H * IN ** 3;
   const capOf = (outer: { L: number; W: number; H: number }) => {
     const dense = densityCap(outer, s);
@@ -192,7 +230,8 @@ export function packTubes(piles: Pile[], s: Settings, deckW: number, list: StdSi
       z = { i: 0, od: p.od, bore: p.bore, proto: p, lines: [], stack: p.stack, host: hosts(p), nests: p.stack && mayNest(p, s), g: Math.max(nestGap(p, s), s.pile), tall: 0 };
       bySize.set(key, z);
     }
-    const l: TLine = { i: lines.length, proto: p, pitch: p.pitch ?? p.thk + s.sheet, kg: p.kg / p.n, z };
+    const body = Math.max(0.1, p.body ?? (p.pitch ?? p.thk + s.sheet) - sheet / every);
+    const l: TLine = { i: lines.length, proto: p, body, pitch: body + sheet / every, one: body + sheet, kg: p.kg / p.n, z };
     byLine.set(p.line, l.i);
     lines.push(l);
     counts.push(p.n);
@@ -213,6 +252,12 @@ export function packTubes(piles: Pile[], s: Settings, deckW: number, list: StdSi
       if (Math.min(inner.L, inner.W) >= z.od + 2 * wall - E) z.tall = Math.max(z.tall, inner.H - top);
     }
   const goesIn = (z: TSize, h: TSize) => h.host && z.nests && z !== h && z.od <= h.od - odStep + E && z.od / 2 + z.g <= h.bore / 2 + E;
+  /**
+   * Size z may stand on size u: the same size; or both stackable, z no bigger, at most `mix` smaller in OD, and its ring
+   * resting on u's ring for a tenth of its width at least (not over u's bore).
+   */
+  const onTo = (z: TSize, u: TSize) =>
+    z === u || (mix > 0 && z.stack && u.stack && z.od <= u.od + E && u.od - z.od <= mix * u.od + E && z.od - Math.max(u.bore, z.bore) >= 0.1 * (z.od - z.bore) - E);
   const tallest = Math.max(0, ...boxes.map((b) => inOf(b).H - top));
 
   const pool0 = Int32Array.from(counts);
@@ -239,16 +284,31 @@ export function packTubes(piles: Pile[], s: Settings, deckW: number, list: StdSi
    */
   const widest = Math.max(0, ...boxes.map((b) => Math.max(inOf(b).L, inOf(b).W)));
   const big = sizes.map((z) => z.od + gap > (widest - 2 * wall + gap) / 2 && !sizes.some((h) => goesIn(z, h)));
+  // (big sizes one may stand on another, a chain from the biggest: one group, sharing columns)
+  const chain = new Int32Array(sizes.length).fill(-1);
+  for (const z of sizes) {
+    if (!big[z.i] || !z.stack) continue;
+    const under = sizes.find((u) => u.i < z.i && big[u.i] && u.stack && onTo(z, u));
+    chain[z.i] = under ? chain[under.i] : z.i;
+  }
   const bound = (left: Int32Array) => {
     if (empty(left)) return 0;
     let n = Math.ceil(kgLeft(left) / s.crateMaxKg - 1e-9);
     let g = 0;
     const zl = zOf(left);
+    const groupH = new Map<number, { h: number; tall: number }>();
     for (const z of sizes) {
       if (!big[z.i] || zl[z.i] <= 0) continue;
+      if (!z.stack) {
+        g += zl[z.i];
+        continue;
+      }
       const hgt = z.lines.reduce((a, l) => a + left[l.i] * l.pitch, 0);
-      g += z.stack ? Math.max(1, Math.ceil(hgt / Math.max(z.tall || tallest, 1) - 1e-9)) : zl[z.i];
+      const k = chain[z.i];
+      const o = groupH.get(k) ?? { h: 0, tall: 0 };
+      groupH.set(k, { h: o.h + hgt, tall: Math.max(o.tall, z.tall || tallest) });
     }
+    for (const { h, tall } of groupH.values()) g += Math.max(1, Math.ceil(h / Math.max(tall, 1) - 1e-9));
     n = Math.max(n, g, 1);
     return n;
   };
@@ -256,7 +316,7 @@ export function packTubes(piles: Pile[], s: Settings, deckW: number, list: StdSi
   // a bore's plan with one more disc (kept for the order: asked again and again)
   const plans = new Map<string, At[] | null>();
   const withOne = (h: Tube, z: TSize): At[] | null => {
-    const B = h.z.bore / 2;
+    const B = boreOf(h) / 2;
     const r = z.od / 2;
     const discs = [...h.discs, { r, g: z.g }];
     if (h.discs.every((d) => Math.abs(d.r - r) <= 0.5 && Math.abs(d.g - z.g) <= 0.5) && discs.length > boreRoom(B, r, z.g)) return null;
@@ -267,54 +327,206 @@ export function packTubes(piles: Pile[], s: Settings, deckW: number, list: StdSi
     if (!plans.has(key)) plans.set(key, inBore(B, discs, h.plan));
     return plans.get(key)!;
   };
-  const tallOf = (t: Tube): number => Math.max(t.h, ...t.kids.map(tallOf));
+  /** A tube's own height, on its sheets: its gaskets, and a sheet to every `every` of them. */
+  const ownH = (segs: { l: TLine; n: number }[]) => {
+    let n = 0;
+    let b = 0;
+    for (const x of segs) {
+      n += x.n;
+      b += x.n * x.l.body;
+    }
+    return b + Math.ceil(n / every - 1e-9) * sheet;
+  };
+  const bodies = (t: Tube, out: number[][]) => {
+    const b: number[] = [];
+    for (const x of t.segs) for (let k = 0; k < x.n; k++) b.push(x.l.body);
+    out.push(b);
+    t.kids.forEach((k) => bodies(k, out));
+    return out;
+  };
+  /** The most gaskets of one height (`body`) a stack takes under T, on their sheets. */
+  const mostUnder = (body: number, T: number) => {
+    let n = Math.floor(T / (body + sheet / every) + 1e-9);
+    while (n > 0 && n * body + Math.ceil(n / every - 1e-9) * sheet > T + E) n--;
+    return n;
+  };
+  /** A column's height: its planes, each as high as the most any of its stacks has on it, and the sheets. */
+  const colH = (root: Tube): number => (root.kids.length ? planesOf(bodies(root, []), sheet, every).height : root.h);
   /**
-   * How high what stands in a tube's bore may rise: under its own ribbed rings (on its plain ones), and under those of
-   * every gasket round it.
+   * How many gaskets what stands in a tube's bore may have: as many as the tube has, up to the plane under its first
+   * gasket that takes nothing in its bore (ribs across it, or a size too small to nest in).
    */
   const reach = (t: Tube) => {
-    let h = 0;
-    for (const { l, n } of t.segs) {
-      if (l.proto.rib) return Math.min(h - 1, t.under);
-      h += n * l.pitch;
+    let n = 0;
+    for (const { l, n: m } of t.segs) {
+      if (l.proto.rib || !l.z.host) return Math.floor(n / every) * every;
+      n += m;
     }
-    return t.under;
+    return n;
   };
-  /** A tube put in h's bore: it, and all that ever stands in it, under whatever h stands under. */
-  const inside = (t: Tube, h: Tube) => {
-    const lim = reach(h);
-    const mark = (x: Tube) => {
-      x.under = Math.min(x.under, lim);
-      x.kids.forEach(mark);
-    };
-    mark(t);
+  /** The sizes of a tube that what stands in its bore passes: those under its reach. */
+  const hostSizes = (t: Tube) => {
+    const out: TSize[] = [];
+    let n = 0;
+    const lim = reach(t);
+    for (const { l, n: m } of t.segs) {
+      if (n >= lim) break;
+      if (!out.includes(l.z)) out.push(l.z);
+      n += m;
+    }
+    return out.length ? out : [t.z];
   };
+  /** The narrowest bore a tube's nested stacks pass. */
+  const boreOf = (t: Tube) => Math.min(...hostSizes(t).map((z) => z.bore));
+  /** Size z may stand in tube h's bore: in every size it passes. */
+  const goesInT = (z: TSize, h: Tube) => reach(h) > 0 && hostSizes(h).every((u) => goesIn(z, u));
   const kgOf = (t: Tube): number => t.kg + t.kids.reduce((a, k) => a + kgOf(k), 0);
   const envOf = (t: Tube): number => t.z.od * t.z.od * t.h + t.kids.reduce((a, k) => a + envOf(k), 0);
   const within = (t: Tube, x: Tube): boolean => t === x || t.kids.some((k) => within(k, x));
 
-  /** A tube of size z, its lines one on another up to T and within `room` kg (one gasket over it, alone, up to `first`). */
-  const makeTube = (z: TSize, T: number, room: number, left: Int32Array, zl: Int32Array, first: number): Tube | null => {
-    const t: Tube = { z, segs: [], h: 0, kg: 0, kids: [], discs: [], plan: [], under: Infinity };
+  /**
+   * More of size z on tube t (its lines, plain first), up to `most` gaskets in all, its column (`root`) no higher than T,
+   * within `room` kg (one gasket over it, alone, on an empty tube, up to `first`). How many went on.
+   */
+  const pile = (t: Tube, root: Tube, z: TSize, T: number, room: number, left: Int32Array, zl: Int32Array, first: number, most: number): number => {
+    let put = 0;
     for (const l of z.lines) {
-      if (left[l.i] <= 0 || l.pitch > T - t.h + E) continue;
-      let n = Math.min(left[l.i], Math.floor((T - t.h) / l.pitch + 1e-9));
-      if (!z.stack) n = Math.min(n, 1);
+      if (left[l.i] <= 0 || t.n >= most) continue;
+      if (!z.stack && t.n > 0) break;
+      let cap = Math.min(left[l.i], most - t.n);
+      if (!z.stack) cap = Math.min(cap, 1);
       let alone = false;
       if (l.kg > 0) {
         const byKg = Math.floor((room - t.kg) / l.kg + 1e-9);
         alone = byKg < 1 && !t.segs.length && l.kg <= first + E;
-        n = alone ? Math.min(n, 1) : Math.min(n, byKg);
+        cap = alone ? Math.min(cap, 1) : Math.min(cap, byKg);
       }
-      if (n <= 0) continue;
-      t.segs.push({ l, n });
-      left[l.i] -= n;
-      zl[z.i] -= n;
-      t.h += n * l.pitch;
-      t.kg += n * l.kg;
+      if (cap <= 0) continue;
+      // the most that keep the column under T (its height grows with the count: a binary search)
+      const seg = { l, n: 0 };
+      t.segs.push(seg);
+      const fits = (n: number) => {
+        seg.n = n;
+        t.h = ownH(t.segs);
+        return colH(root) <= T + E;
+      };
+      let lo = 0;
+      let hi = cap;
+      if (!fits(1)) hi = 0;
+      else {
+        lo = 1;
+        while (lo < hi) {
+          const mid = Math.ceil((lo + hi) / 2);
+          if (fits(mid)) lo = mid;
+          else hi = mid - 1;
+        }
+      }
+      fits(lo);
+      if (lo <= 0) {
+        t.segs.pop();
+        t.h = ownH(t.segs);
+        continue;
+      }
+      // (a line already on top of the tube: one run)
+      const prev = t.segs[t.segs.length - 2];
+      if (prev && prev.l === l) {
+        prev.n += lo;
+        t.segs.pop();
+      }
+      left[l.i] -= lo;
+      zl[z.i] -= lo;
+      t.n += lo;
+      t.kg += lo * l.kg;
+      put += lo;
       if (!z.stack || alone) break; // (a gasket heavier than the crate limit goes alone)
     }
+    t.h = ownH(t.segs);
+    return put;
+  };
+  /** A tube of size z, its lines one on another up to T and within `room` kg (one gasket over it, alone, up to `first`), at most `most` gaskets. */
+  const makeTube = (z: TSize, T: number, room: number, left: Int32Array, zl: Int32Array, first: number, most = Infinity): Tube | null => {
+    const t: Tube = { z, segs: [], n: 0, h: 0, kg: 0, kids: [], discs: [], plan: [] };
+    pile(t, t, z, T, room, left, zl, first, most);
     return t.segs.length ? t : null;
+  };
+  /**
+   * A stack of size z in h's bore (its column `root`): no more gaskets than h reaches, its column under T, within
+   * `room` kg. Laid out in the bore with the rest; null if it does not go in.
+   */
+  const nestIn = (h: Tube, root: Tube, z: TSize, T: number, room: number, left: Int32Array, zl: Int32Array): Tube | null => {
+    const plan = withOne(h, z);
+    if (!plan) return null;
+    const t: Tube = { z, segs: [], n: 0, h: 0, kg: 0, kids: [], discs: [], plan: [] };
+    h.kids.push(t);
+    pile(t, root, z, T, room, left, zl, 0, reach(h));
+    if (!t.segs.length) {
+      h.kids.pop();
+      return null;
+    }
+    h.discs.push({ r: z.od / 2, g: z.g });
+    h.plan = plan;
+    return t;
+  };
+  /**
+   * The next size up a column's tube, on its top gasket: what is left of z, if z may stand on the size under it, as much
+   * as goes under T and within `room` kg. How many went on.
+   */
+  const topUp = (t: Tube, root: Tube, z: TSize, T: number, room: number, left: Int32Array, zl: Int32Array, most = Infinity): number => {
+    const under = t.segs[t.segs.length - 1]?.l.z;
+    if (!under || under === z || !onTo(z, under) || t.segs.some((x) => !x.l.proto.stack)) return 0;
+    const was = { segs: t.segs.map((x) => ({ ...x })), n: t.n, kg: t.kg };
+    const put = pile(t, root, z, T, room, left, zl, 0, t.n + most);
+    // (what stands in its bore still under all it reaches, and in every size of it it passes: else as it was)
+    if (put > 0 && t.kids.some((k) => k.n > reach(t) || !goesInT(k.z, t))) {
+      for (let i = 0; i < t.segs.length; i++) {
+        const add = t.segs[i].n - (was.segs[i]?.n ?? 0);
+        left[t.segs[i].l.i] += add;
+        zl[t.segs[i].l.z.i] += add;
+      }
+      t.segs = was.segs;
+      t.n = was.n;
+      t.kg = was.kg;
+      t.h = ownH(t.segs);
+      return 0;
+    }
+    return put;
+  };
+  /** How many of size z a column would take on top (tried, then undone). */
+  const roomFor = (r: Tube, z: TSize, T: number, room: number, left: Int32Array, zl: Int32Array): number => {
+    const was = { segs: r.segs.map((x) => ({ ...x })), n: r.n, kg: r.kg };
+    const k = topUp(r, r, z, T, room, left.slice(), zl.slice());
+    r.segs = was.segs;
+    r.n = was.n;
+    r.kg = was.kg;
+    r.h = ownH(r.segs);
+    return k;
+  };
+  /**
+   * What is left of size z on columns of a size it may stand on (`stackPct`), only where it saves stacks of its own:
+   * on as few of them as take it (the roomiest first), so it stands in no more places than its own stacks would be.
+   * `roomOf`: the kg a column may still take. How many went on.
+   */
+  const onColumns = (cols: Tube[], z: TSize, T: number, roomOf: (r: Tube) => number, left: Int32Array, zl: Int32Array): number => {
+    if (mix <= 0 || !z.stack || zl[z.i] <= 0) return 0;
+    const N = zl[z.i];
+    const most = Math.max(1, mostUnder(Math.max(0, ...z.lines.filter((l) => left[l.i] > 0).map((l) => l.body)), T));
+    const need = Math.ceil(N / most - 1e-9);
+    const caps = cols
+      .filter((r) => r.segs[r.segs.length - 1].l.z !== z && onTo(z, r.segs[r.segs.length - 1].l.z))
+      .map((r) => ({ r, cap: roomFor(r, z, T, roomOf(r), left, zl) }))
+      .filter((c) => c.cap > 0)
+      .sort((a, b) => b.cap - a.cap);
+    let best: { m: number; own: number } | null = null;
+    let sum = 0;
+    for (let m = 1; m <= Math.min(need, caps.length); m++) {
+      sum += caps[m - 1].cap;
+      const own = Math.ceil(Math.max(0, N - sum) / most - 1e-9);
+      if (m + own <= need && own < need && (!best || own < best.own)) best = { m, own };
+    }
+    if (!best) return 0;
+    let put = 0;
+    for (const { r } of caps.slice(0, best.m)) put += topUp(r, r, z, T, roomOf(r), left, zl);
+    return put;
   };
 
   /**
@@ -330,15 +542,22 @@ export function packTubes(piles: Pile[], s: Settings, deckW: number, list: StdSi
     const floor = new MaxRects({ x: 0, y: 0, w: inner.L - 2 * wall + gap, h: inner.W - 2 * wall + gap });
     const cols: Col[] = [];
     const open: Tube[] = []; // the tubes with a bore, tightest first
+    const rootOf = new Map<Tube, Tube>();
     let kg = 0;
     const opens = (t: Tube) => {
       if (!t.z.host || reach(t) <= 0) return;
       let i = open.length;
-      while (i > 0 && open[i - 1].z.bore > t.z.bore) i--;
+      while (i > 0 && boreOf(open[i - 1]) > boreOf(t)) i--;
       open.splice(i, 0, t);
     };
     const make = (z: TSize, high = T) => makeTube(z, high, cap.kg - kg, left, zl, kg <= E ? cap.first : 0);
     const onFloor = (z: TSize) => {
+      // first on columns of a size it may stand on, where that saves stacks of its own; then floors of its own
+      const was = cols.reduce((a, c) => a + c.root.kg, 0);
+      // (the crate's weight as it is at each column: what is put on one is not room for the next)
+      const crateNow = () => kg + cols.reduce((a, c) => a + c.root.kg, 0) - was;
+      if (onColumns(cols.map((c) => c.root), z, T, (r) => cap.kg - crateNow() + r.kg, left, zl) > 0) kg += cols.reduce((a, c) => a + c.root.kg, 0) - was;
+      if (zl[z.i] <= 0 || kg >= cap.kg - E) return;
       while (zl[z.i] > 0 && kg < cap.kg - E) {
         const spot = floor.find(z.od + gap, z.od + gap, false, 'corner');
         if (!spot) return;
@@ -346,6 +565,7 @@ export function packTubes(piles: Pile[], s: Settings, deckW: number, list: StdSi
         if (!t) return;
         floor.place(spot);
         cols.push({ root: t, x: wall + spot.x, y: wall + spot.y });
+        rootOf.set(t, t);
         kg += t.kg;
         opens(t);
       }
@@ -353,18 +573,14 @@ export function packTubes(piles: Pile[], s: Settings, deckW: number, list: StdSi
     const inBores = (z: TSize) => {
       if (!z.nests || !open.length) return;
       // the bores that take it, tightest first (a road: roomiest first); tubes put in open bores for the sizes after
-      const list = open.filter((h) => goesIn(z, h.z));
+      const list = open.filter((h) => goesInT(z, h));
       if (mode.roomy) list.reverse();
       for (const h of list) {
+        const root = rootOf.get(h)!;
         while (zl[z.i] > 0 && kg < cap.kg - E) {
-          const plan = withOne(h, z);
-          if (!plan) break;
-          const t = make(z, Math.min(T, reach(h)));
+          const t = nestIn(h, root, z, T, cap.kg - kg, left, zl);
           if (!t) break;
-          inside(t, h);
-          h.kids.push(t);
-          h.discs.push({ r: z.od / 2, g: z.g });
-          h.plan = plan;
+          rootOf.set(t, root);
           kg += t.kg;
           opens(t);
         }
@@ -394,7 +610,7 @@ export function packTubes(piles: Pile[], s: Settings, deckW: number, list: StdSi
     const kg = cols.reduce((a, c) => a + kgOf(c.root), 0);
     const alone = cols.length === 1 && cols[0].root.segs.length === 1 && cols[0].root.segs[0].n === 1 && !cols[0].root.kids.length;
     if (kg > (alone ? cap.first : cap.kg) + E) return null;
-    if (cols.some((c) => c.root.z.od + 2 * wall > Math.min(inner.L, inner.W) + E || tallOf(c.root) > T + E)) return null;
+    if (cols.some((c) => c.root.z.od + 2 * wall > Math.min(inner.L, inner.W) + E || colH(c.root) > T + E)) return null;
     const floor = new MaxRects({ x: 0, y: 0, w: inner.L - 2 * wall + gap, h: inner.W - 2 * wall + gap });
     const out: Col[] = [];
     for (const c of [...cols].sort((a, x) => x.root.z.od - a.root.z.od)) {
@@ -412,7 +628,7 @@ export function packTubes(piles: Pile[], s: Settings, deckW: number, list: StdSi
    */
   const tight = (cols: Col[]): { box: StdSize; cols: Col[] } | null => {
     if (!range || !cols.length) return null;
-    const tall = Math.max(...cols.map((c) => tallOf(c.root)));
+    const tall = Math.max(...cols.map((c) => colH(c.root)));
     const kg = cols.reduce((a, c) => a + kgOf(c.root), 0);
     const H = Math.max(range.minH, Math.ceil((tall + top + baseWood) / IN - 1e-9));
     if (H > range.maxH) return null;
@@ -470,7 +686,7 @@ export function packTubes(piles: Pile[], s: Settings, deckW: number, list: StdSi
   const madeFor = (pool: Int32Array): Crt => {
     const zl = zOf(pool);
     const lead = sizes.find((z) => zl[z.i] > 0)!;
-    const T = Math.max(tallest, ...lead.lines.filter((l) => pool[l.i] > 0).map((l) => l.pitch));
+    const T = Math.max(tallest, ...lead.lines.filter((l) => pool[l.i] > 0).map((l) => l.one));
     const inner = { L: lead.od + 2 * wall, W: lead.od + 2 * wall, H: T + top };
     const r = fill(null, inner, { kg: s.crateMaxKg, first: Infinity }, pool, MODES[0])!;
     // (one column: the floor is the gasket's own square)
@@ -479,7 +695,7 @@ export function packTubes(piles: Pile[], s: Settings, deckW: number, list: StdSi
 
   /** The frontier of the boxes that take size z: none other is at least as long, as wide and as high. */
   const frontier = (z: TSize, left: Int32Array) => {
-    const low = Math.min(...z.lines.filter((l) => left[l.i] > 0).map((l) => l.pitch));
+    const low = Math.min(...z.lines.filter((l) => left[l.i] > 0).map((l) => l.one));
     const ok = boxes.filter((b) => {
       const i = inOf(b);
       return Math.min(i.L, i.W) >= z.od + 2 * wall - E && i.H - top >= low - E;
@@ -630,9 +846,27 @@ export function packTubes(piles: Pile[], s: Settings, deckW: number, list: StdSi
     return cur;
   };
 
+  /** Two stacks as one, b on a (b's lowest size on a's top one): what stands in their bores in one bore. Null if it does not go. */
+  const stackOn = (a: Tube, b: Tube, T: number): Tube | null => {
+    const upper = a.segs[a.segs.length - 1].l.z;
+    if (!a.z.stack || !b.z.stack || !onTo(b.z, upper) || a.segs.some((x) => !x.l.proto.stack) || b.segs.some((x) => !x.l.proto.stack)) return null;
+    // one size: its plain lines under its ribbed ones; sizes the bigger under
+    const segs = a.z === b.z && b.segs.every((x) => x.l.z === a.z) && a.segs.every((x) => x.l.z === a.z) ? [...a.segs, ...b.segs].sort((x, y) => (x.l.proto.rib ? 1 : 0) - (y.l.proto.rib ? 1 : 0)) : [...a.segs, ...b.segs];
+    const t: Tube = { z: a.z, segs, n: a.n + b.n, h: 0, kg: a.kg + b.kg, kids: [...a.kids, ...b.kids], discs: [...a.discs, ...b.discs], plan: [] };
+    t.h = ownH(t.segs);
+    if (t.kids.length) {
+      // (every one in its bore no higher than it reaches, of a size that goes in it, laid out afresh)
+      if (t.kids.some((k) => k.n > reach(t) || !goesInT(k.z, t))) return null;
+      const plan = inBore(boreOf(t) / 2, t.discs);
+      if (!plan) return null;
+      t.plan = plan;
+    }
+    return colH(t) <= T + E ? t : null;
+  };
   /**
-   * Stacks of one size side by side in a crate go one on another, as one tube, where its lid allows and what stands in
-   * their bores fits in one (laid out afresh); the floor they free lets the crate take a smaller box.
+   * Stacks side by side in a crate go one on another, as one tube — of one size, or a smaller size within `stackPct` on
+   * a bigger — where its lid allows and what stands in their bores fits in one; the floor they free lets the crate take
+   * a smaller box.
    */
   const merge = (cs: Crt[]): Crt[] =>
     cs.map((c) => {
@@ -642,19 +876,13 @@ export function packTubes(piles: Pile[], s: Settings, deckW: number, list: StdSi
       for (let again = true; again; ) {
         again = false;
         search: for (let i = 0; i < cols.length; i++)
-          for (let j = i + 1; j < cols.length; j++) {
+          for (let j = 0; j < cols.length; j++) {
+            if (i === j) continue;
             const a = cols[i].root;
             const b = cols[j].root;
-            if (a.z !== b.z || a.h + b.h > T + E || !a.z.stack) continue;
-            // (no ribbed ring over what stands in either bore)
-            const ribbed = [...a.segs, ...b.segs].some((x) => x.l.proto.rib);
-            if (ribbed && (a.kids.length || b.kids.length)) continue;
-            const discs = [...a.discs, ...b.discs];
-            const plan = discs.length ? inBore(a.z.bore / 2, discs) : [];
-            if (!plan) continue;
-            const segs = [...a.segs, ...b.segs].sort((x, y) => (x.l.proto.rib ? 1 : 0) - (y.l.proto.rib ? 1 : 0));
-            const t: Tube = { z: a.z, segs, h: a.h + b.h, kg: a.kg + b.kg, kids: [...a.kids, ...b.kids], discs, plan, under: Infinity };
-            if (Math.max(t.h, ...t.kids.map(tallOf)) > T + E) continue;
+            if (a.h + b.h > T + E) continue;
+            const t = stackOn(a, b, T);
+            if (!t) continue;
             cols = cols.filter((_, k) => k !== i && k !== j);
             cols.push({ root: t, x: 0, y: 0 });
             changed = again = true;
@@ -682,27 +910,33 @@ export function packTubes(piles: Pile[], s: Settings, deckW: number, list: StdSi
       for (const col of [...c.cols].sort((a, x) => x.root.z.od - a.root.z.od)) {
         const z = col.root.z;
         if (!z.nests || !c.cols.includes(col)) continue;
+        // (a column of one size goes in a bore whole; one of several sizes stays where it is)
+        if (col.root.segs.some((x) => x.l.z !== z)) continue;
         const kg = kgOf(col.root);
-        const tall = tallOf(col.root);
         // (in its own crate first; else the tightest bore in any other)
         const pick: { v: { t: Crt; h: Tube; plan: At[] } | null } = { v: null };
-        const better = (t: Crt, h: Tube) => !pick.v || (pick.v.t !== c && t === c) || ((pick.v.t === c) === (t === c) && h.z.bore < pick.v.h.z.bore - E);
+        const better = (t: Crt, h: Tube) => !pick.v || (pick.v.t !== c && t === c) || ((pick.v.t === c) === (t === c) && boreOf(h) < boreOf(pick.v.h) - E);
         for (const t of [c, ...cs.filter((x) => x !== c)]) {
           if (pick.v && pick.v.t === c) break;
-          if (tall > t.inner.H - top + E || (t !== c && crateKg(t) + kg > capFor(t).kg + E)) continue;
-          const walk = (h: Tube) => {
+          if (colH(col.root) > t.inner.H - top + E || (t !== c && crateKg(t) + kg > capFor(t).kg + E)) continue;
+          const walk = (h: Tube, root: Tube) => {
             if (within(col.root, h)) return;
-            if (goesIn(z, h.z) && tall <= reach(h) + E && better(t, h)) {
+            if (goesInT(z, h) && col.root.n <= reach(h) && better(t, h)) {
               const plan = withOne(h, z);
-              if (plan) pick.v = { t, h, plan };
+              if (plan) {
+                // (its column still under the lid with it in)
+                h.kids.push(col.root);
+                const ok = colH(root) <= t.inner.H - top + E;
+                h.kids.pop();
+                if (ok) pick.v = { t, h, plan };
+              }
             }
-            h.kids.forEach(walk);
+            h.kids.forEach((k) => walk(k, root));
           };
-          for (const o of t.cols) if (o !== col) walk(o.root);
+          for (const o of t.cols) if (o !== col) walk(o.root, o.root);
         }
         if (!pick.v) continue;
         const { t, h, plan } = pick.v;
-        inside(col.root, h);
         h.kids.push(col.root);
         h.discs.push({ r: z.od / 2, g: z.g });
         h.plan = plan;
@@ -743,7 +977,7 @@ export function packTubes(piles: Pile[], s: Settings, deckW: number, list: StdSi
     const opens = (t: Tube) => {
       if (!t.z.host || reach(t) <= 0) return;
       let i = open.length;
-      while (i > 0 && open[i - 1].z.bore > t.z.bore) i--;
+      while (i > 0 && boreOf(open[i - 1]) > boreOf(t)) i--;
       open.splice(i, 0, t);
     };
     const kept = (h: TSize, z: TSize) => {
@@ -753,21 +987,15 @@ export function packTubes(piles: Pile[], s: Settings, deckW: number, list: StdSi
     for (const z of sizes) {
       if (zl[z.i] <= 0) continue;
       if (z.nests && open.length) {
-        const list = open.filter((h) => goesIn(z, h.z) && !kept(h.z, z));
+        const list = open.filter((h) => goesInT(z, h) && !kept(h.z, z));
         if (roomy) list.reverse();
         for (const h of list) {
           const root = rootOf.get(h)!;
           while (zl[z.i] > 0) {
             const room = s.crateMaxKg - colKg.get(root)!;
             if (room <= E) break;
-            const plan = withOne(h, z);
-            if (!plan) break;
-            const t = makeTube(z, Math.min(T, reach(h)), room, left, zl, 0);
+            const t = nestIn(h, root, z, T, room, left, zl);
             if (!t) break;
-            inside(t, h);
-            h.kids.push(t);
-            h.discs.push({ r: z.od / 2, g: z.g });
-            h.plan = plan;
             rootOf.set(t, root);
             colKg.set(root, colKg.get(root)! + t.kg);
             opens(t);
@@ -775,19 +1003,33 @@ export function packTubes(piles: Pile[], s: Settings, deckW: number, list: StdSi
           if (zl[z.i] <= 0) break;
         }
       }
+      // then on columns of a size it may stand on (within `stackPct`), where that saves stacks of its own
+      if (mix > 0 && z.stack && zl[z.i] > 0) {
+        const was = new Map(roots.map((r) => [r, r.kg]));
+        if (onColumns(roots, z, T, (r) => s.crateMaxKg - colKg.get(r)! + r.kg, left, zl) > 0)
+          for (const r of roots) {
+            if (r.kg === was.get(r)) continue;
+            colKg.set(r, colKg.get(r)! + r.kg - was.get(r)!);
+            // (a host size on top: its bore is the column's while what is in it reaches)
+            open.splice(open.indexOf(r), open.includes(r) ? 1 : 0);
+            opens(r);
+          }
+      }
       // what is left of it: columns of its own, as few as the lid and the weight limit allow, shared out evenly (23 that
       // need two stacks stand 12 and 11, not 16 and 7)
       const rest = z.lines.filter((l) => left[l.i] > 0);
-      const restH = rest.reduce((a, l) => a + left[l.i] * l.pitch, 0);
+      const restN = rest.reduce((a, l) => a + left[l.i], 0);
       const restKg = rest.reduce((a, l) => a + left[l.i] * l.kg, 0);
-      // (`spread`, a road: a size with a bore over twice as many stacks, so twice the bores take what is nested)
-      const least = z.stack ? Math.max(1, Math.ceil(restH / T - 1e-9), Math.ceil(restKg / s.crateMaxKg - 1e-9)) : 1;
-      const k = z.stack && z.host ? Math.min(least * spread, rest.reduce((a, l) => a + left[l.i], 0)) : least;
-      const high = Math.min(T, restH / k + Math.max(0, ...rest.map((l) => l.pitch)) - 1e-6);
+      // (as many to a stack as go under T, on their sheets; `spread`, a road: a size with a bore over twice as many
+      // stacks, so twice the bores take what is nested)
+      const most = Math.max(1, mostUnder(Math.max(0, ...rest.map((l) => l.body)), T));
+      const least = z.stack ? Math.max(1, Math.ceil(restN / most - 1e-9), Math.ceil(restKg / s.crateMaxKg - 1e-9)) : 1;
+      const k = z.stack && z.host ? Math.min(least * spread, restN) : least;
+      const per = z.stack ? Math.ceil(restN / k - 1e-9) : 1;
       const heavy = Math.min(s.crateMaxKg, restKg / k + Math.max(0, ...rest.map((l) => l.kg)) - 1e-6);
       while (zl[z.i] > 0) {
         // (a gasket heavier than the crate limit stands alone)
-        const t = makeTube(z, high, heavy, left, zl, Infinity) ?? makeTube(z, T, s.crateMaxKg, left, zl, Infinity);
+        const t = makeTube(z, T, heavy, left, zl, Infinity, per) ?? makeTube(z, T, s.crateMaxKg, left, zl, Infinity);
         if (!t) return null;
         roots.push(t);
         rootOf.set(t, t);
@@ -806,7 +1048,7 @@ export function packTubes(piles: Pile[], s: Settings, deckW: number, list: StdSi
    */
   const crateCols = (roots: Tube[], width: number, deadline: number): Crt[] => {
     type CC = { t: Tube; side: number; tall: number; kg: number; env: number; idx: number };
-    const all: CC[] = roots.map((t) => ({ t, side: t.z.od, tall: tallOf(t), kg: kgOf(t), env: envOf(t), idx: 0 })).sort((a, b) => b.side - a.side || b.tall - a.tall);
+    const all: CC[] = roots.map((t) => ({ t, side: t.z.od, tall: colH(t), kg: kgOf(t), env: envOf(t), idx: 0 })).sort((a, b) => b.side - a.side || b.tall - a.tall);
     all.forEach((c, i) => (c.idx = i));
     const into = (b: StdSize, list: CC[]) => {
       const inner = inOf(b);
@@ -933,14 +1175,15 @@ export function packTubes(piles: Pile[], s: Settings, deckW: number, list: StdSi
     const out: Tube[] = [];
     const bare = new Map<TSize, Tube[]>();
     for (const r of roots) {
-      if (r.kids.length || !r.z.stack) out.push(r);
+      if (r.kids.length || !r.z.stack || r.segs.some((x) => x.l.z !== r.z)) out.push(r);
       else bare.set(r.z, [...(bare.get(r.z) ?? []), r]);
     }
     for (const list of bare.values()) {
       const segs = list.flatMap((t) => t.segs).sort((a, b) => (a.l.proto.rib ? 1 : 0) - (b.l.proto.rib ? 1 : 0) || a.l.i - b.l.i);
-      const H = segs.reduce((a, x) => a + x.n * x.l.pitch, 0);
+      const N = segs.reduce((a, x) => a + x.n, 0);
       const kg = segs.reduce((a, x) => a + x.n * x.l.kg, 0);
-      const k = Math.max(1, Math.ceil(H / T - 1e-9), Math.ceil(kg / s.crateMaxKg - 1e-9));
+      const most = Math.max(1, mostUnder(Math.max(...segs.map((x) => x.l.body)), T));
+      const k = Math.max(1, Math.ceil(N / most - 1e-9), Math.ceil(kg / s.crateMaxKg - 1e-9));
       if (k >= list.length) {
         out.push(...list);
         continue;
@@ -953,11 +1196,11 @@ export function packTubes(piles: Pile[], s: Settings, deckW: number, list: StdSi
         left[x.l.i] += x.n;
         zl[z.i] += x.n;
       }
-      const high = Math.min(T, H / k + Math.max(...segs.map((x) => x.l.pitch)) - 1e-6);
+      const per = Math.ceil(N / k - 1e-9);
       const heavy = Math.min(s.crateMaxKg, kg / k + Math.max(...segs.map((x) => x.l.kg)) - 1e-6);
       const made: Tube[] = [];
       while (zl[z.i] > 0) {
-        const t = makeTube(z, high, heavy, left, zl, Infinity) ?? makeTube(z, T, s.crateMaxKg, left, zl, Infinity);
+        const t = makeTube(z, T, heavy, left, zl, Infinity, per) ?? makeTube(z, T, s.crateMaxKg, left, zl, Infinity);
         if (!t) break;
         made.push(t);
       }
@@ -1004,23 +1247,47 @@ export function packTubes(piles: Pile[], s: Settings, deckW: number, list: StdSi
   function groupOf(col: Col, n: number, k: number): Group {
     const out: Pile[] = [];
     let seq = 0;
+    // the column's sheets: every stack's planes on the same ones
+    const planes = planesOf(bodies(col.root, []), sheet, every);
     const put = (t: Tube, x: number, y: number, depth: number) => {
-      let base = 0;
+      // each gasket on its plane's sheet, after those of its stack already on that plane
+      const zOf = (j: number, bodiesBefore: number) => planes.at[Math.floor(j / every)] + sheet + bodiesBefore;
+      let j = 0;
+      let onPlane = 0;
       for (const { l, n: m } of t.segs) {
-        const p: Pile = { ...l.proto, id: `${l.proto.line}.c${n}.${k}.${++seq}`, n: m, h: +(m * l.pitch).toFixed(2), kg: m * l.kg, pitch: l.pitch, x, y, depth, base: +base.toFixed(3) };
+        let base = 0;
+        let topZ = 0;
+        for (let q = 0; q < m; q++, j++) {
+          if (j % every === 0) onPlane = 0;
+          const z0 = zOf(j, onPlane);
+          if (q === 0) base = z0;
+          topZ = z0 + l.body;
+          onPlane += l.body;
+        }
+        const h = topZ - base;
+        const p: Pile = { ...l.proto, id: `${l.proto.line}.c${n}.${k}.${++seq}`, n: m, h, kg: m * l.kg, pitch: h / m, body: l.body, k0: j - m, x, y, depth, base };
         delete p.from;
         out.push(p);
-        base += m * l.pitch;
       }
       if (t.kids.length) {
         // where they stand in the bore, as finished: one in the middle, several of a size evenly round it, sizes mixed centred
-        const at = finishBore(t.z.bore / 2, t.discs, t.plan);
+        const at = finishBore(boreOf(t) / 2, t.discs, t.plan);
         t.kids.forEach((kid, i) => put(kid, x + at[i].x, y + at[i].y, depth + 1));
       }
     };
     put(col.root, 0, 0, 0);
-    const h = Math.max(...out.map((p) => (p.base ?? 0) + p.h));
-    return { id: `k${n}.t${k + 1}`, side: col.root.z.od, h: +h.toFixed(2), kg: out.reduce((a, p) => a + p.kg, 0), layers: [], piles: out, noTop: true, tubes: true };
+    const h = Math.max(planes.height, ...out.map((p) => (p.base ?? 0) + p.h));
+    return {
+      id: `k${n}.t${k + 1}`,
+      side: col.root.z.od,
+      h,
+      kg: out.reduce((a, p) => a + p.kg, 0),
+      layers: [],
+      piles: out,
+      noTop: true,
+      tubes: true,
+      card: { at: planes.at.map((v) => +v.toFixed(3)), thk: sheet, every },
+    };
   }
 
   function toCrate(c: Crt, n: number): Crate {

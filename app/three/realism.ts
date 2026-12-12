@@ -1,132 +1,87 @@
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Vehicle } from '../model/types';
 
 /**
- * The load as a planner draws it: the container as plain planes (a floor and four walls), crates as boxes painted in
- * their layout's colour with their number and size printed on every face, and the open crate of the crate view in
- * plywood. Textures are drawn on canvases; sizes are in metres.
+ * The load as Google would draw it: the container and the open crate as plain planes (a floor with a faint grid and
+ * four walls, facing in), crates as boxes painted in their layout's colour with their number and size printed on every
+ * face. Textures are drawn on canvases; sizes are in metres.
  */
 
-const shared = <T extends THREE.Texture>(t: T) => {
-  t.userData.shared = true;
-  return t;
-};
+/** Pushes a surface's depth back a hair, so lines drawn on it (edges, seams) always win and never flicker. */
+const backed = { polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 };
 
-/** Plywood: pale pine with long grain, tiling every 0.8 m. */
-let plywood: THREE.CanvasTexture | null = null;
-export function plywoodTexture(): THREE.CanvasTexture {
-  if (plywood) return plywood;
+/**
+ * A floor as Google draws a canvas: a soft tonal surface with a faint grid, a line every `cell` metres and a stronger
+ * one every five. One texture per tone, tiled; kept for the page's life.
+ */
+const grids = new Map<string, THREE.CanvasTexture>();
+function gridTexture(base: string, line: string): THREE.CanvasTexture {
+  const key = `${base}/${line}`;
+  let t = grids.get(key);
+  if (t) return t;
   const c = document.createElement('canvas');
-  c.width = 512;
-  c.height = 512;
+  c.width = 640;
+  c.height = 640;
   const x = c.getContext('2d')!;
-  x.fillStyle = '#d9bd8e';
-  x.fillRect(0, 0, 512, 512);
-  // a seeded scatter of grain lines, darker and lighter, gently waving
-  let seed = 11;
-  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-  for (let i = 0; i < 140; i++) {
-    const y0 = rnd() * 512;
-    const amp = 2 + rnd() * 6;
-    const k = 0.004 + rnd() * 0.012;
-    const dark = rnd() < 0.7;
-    x.strokeStyle = dark ? `rgba(120, 82, 40, ${0.05 + rnd() * 0.12})` : `rgba(255, 238, 205, ${0.06 + rnd() * 0.1})`;
-    x.lineWidth = 0.6 + rnd() * 2.2;
+  x.fillStyle = base;
+  x.fillRect(0, 0, 640, 640);
+  x.strokeStyle = line;
+  for (let k = 0; k <= 5; k++) {
+    const v = k * 128;
+    x.globalAlpha = k % 5 === 0 ? 1 : 0.7;
+    x.lineWidth = k % 5 === 0 ? 6 : 3;
     x.beginPath();
-    for (let px = 0; px <= 512; px += 8) {
-      const y = y0 + Math.sin(px * k + i) * amp;
-      if (px === 0) x.moveTo(px, y);
-      else x.lineTo(px, y);
-    }
+    x.moveTo(v, 0);
+    x.lineTo(v, 640);
+    x.moveTo(0, v);
+    x.lineTo(640, v);
     x.stroke();
   }
-  // a few knots
-  for (let i = 0; i < 5; i++) {
-    const kx = rnd() * 512;
-    const ky = rnd() * 512;
-    const g = x.createRadialGradient(kx, ky, 0, kx, ky, 9);
-    g.addColorStop(0, 'rgba(110, 70, 30, 0.45)');
-    g.addColorStop(1, 'rgba(110, 70, 30, 0)');
-    x.fillStyle = g;
-    x.beginPath();
-    x.ellipse(kx, ky, 12, 5, 0, 0, Math.PI * 2);
-    x.fill();
-  }
-  plywood = shared(new THREE.CanvasTexture(c));
-  plywood.colorSpace = THREE.SRGBColorSpace;
-  plywood.wrapS = plywood.wrapT = THREE.RepeatWrapping;
-  plywood.anisotropy = 4;
-  return plywood;
+  t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.anisotropy = 8;
+  t.userData.shared = true;
+  grids.set(key, t);
+  return t;
 }
 
-/** The container floor: hardwood boards along its length, tiling every 2.4 m. */
-let planks: THREE.CanvasTexture | null = null;
-function plankTexture(): THREE.CanvasTexture {
-  if (planks) return planks;
-  const c = document.createElement('canvas');
-  c.width = 512;
-  c.height = 512;
-  const x = c.getContext('2d')!;
-  let seed = 5;
-  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-  const rows = 8;
-  for (let r = 0; r < rows; r++) {
-    const y = (r * 512) / rows;
-    const l = 60 + rnd() * 9;
-    x.fillStyle = `hsl(${30 + rnd() * 6}, ${26 + rnd() * 10}%, ${l}%)`;
-    x.fillRect(0, y, 512, 512 / rows);
-    for (let i = 0; i < 18; i++) {
-      x.strokeStyle = `rgba(90, 60, 30, ${0.05 + rnd() * 0.08})`;
-      x.lineWidth = 1;
-      const yy = y + rnd() * (512 / rows);
-      x.beginPath();
-      x.moveTo(0, yy);
-      x.lineTo(512, yy + (rnd() - 0.5) * 4);
-      x.stroke();
-    }
-    // board joints across, staggered
-    x.fillStyle = 'rgba(80, 52, 26, 0.35)';
-    const j = rnd() * 512;
-    x.fillRect(j, y, 2, 512 / rows);
-    x.fillRect(0, y, 512, 1.5);
-  }
-  planks = shared(new THREE.CanvasTexture(c));
-  planks.colorSpace = THREE.SRGBColorSpace;
-  planks.wrapS = planks.wrapT = THREE.RepeatWrapping;
-  planks.anisotropy = 4;
-  return planks;
-}
-
-/** UVs in metres over `tile`: every face of a box shows the texture at one scale, whatever its size. */
-function metricUV(geo: THREE.BufferGeometry, tile: number) {
-  const pos = geo.getAttribute('position') as THREE.BufferAttribute;
-  const nor = geo.getAttribute('normal') as THREE.BufferAttribute;
+/** A floor plane `L` × `W` m at height y, its grid a line every `cell` m (from its corner x0, z0 = its middle in z). */
+function gridFloor(L: number, W: number, x0: number, y: number, cell: number, tones: ContainerTones): THREE.Mesh {
+  const geo = new THREE.PlaneGeometry(L, W).rotateX(-Math.PI / 2).translate(x0 + L / 2, y, 0);
   const uv = geo.getAttribute('uv') as THREE.BufferAttribute;
-  for (let i = 0; i < uv.count; i++) {
-    const nx = Math.abs(nor.getX(i));
-    const ny = Math.abs(nor.getY(i));
-    const px = pos.getX(i);
-    const py = pos.getY(i);
-    const pz = pos.getZ(i);
-    // grain along the longest way of each face: x on the sides and the top, z on the ends
-    if (ny > 0.5) uv.setXY(i, px / tile, pz / tile);
-    else if (nx > 0.5) uv.setXY(i, pz / tile, py / tile);
-    else uv.setXY(i, px / tile, py / tile);
-  }
-  uv.needsUpdate = true;
+  // (a tile is five cells)
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) * L) / (5 * cell), (uv.getY(i) * W) / (5 * cell));
+  const m = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ map: gridTexture(tones.floor, tones.grid), ...backed }));
+  m.receiveShadow = true;
+  return m;
+}
+
+/** Walls round a floor, each a plane facing in: drawn from inside only, so those between the camera and what is in drop away. */
+function wallsRound(g: THREE.Group, x0: number, x1: number, z0: number, z1: number, y0: number, H: number, tones: ContainerTones) {
+  const wall = (w: number, turn: number, x: number, z: number, color: string) => {
+    const geo = new THREE.PlaneGeometry(w, H).rotateY(turn).translate(x, y0 + H / 2, z);
+    const m = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color, ...backed }));
+    m.receiveShadow = true;
+    g.add(m);
+  };
+  const L = x1 - x0;
+  const W = z1 - z0;
+  wall(L, 0, (x0 + x1) / 2, z0, tones.wall); // the far side, facing +z
+  wall(L, Math.PI, (x0 + x1) / 2, z1, tones.wall); // the near side, facing −z
+  wall(W, Math.PI / 2, x0, (z0 + z1) / 2, tones.end); // the front end, facing +x
+  wall(W, -Math.PI / 2, x1, (z0 + z1) / 2, tones.end); // the far end, facing −x
 }
 
 export interface ContainerTones {
   wall: string;
   end: string;
   floor: string;
+  grid: string;
 }
-export const CONTAINER_LIGHT: ContainerTones = { wall: '#eef2f6', end: '#dfe6ed', floor: '#ffffff' };
-export const CONTAINER_DARK: ContainerTones = { wall: '#3b4450', end: '#333b46', floor: '#b9b0a4' };
-
-/** Pushes a surface's depth back a hair, so lines drawn on it (edges, seams) always win and never flicker. */
-const backed = { polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 };
+/** Google's tonal greys and blues: the walls a shade apart, the floor lighter, its grid a little darker. */
+export const CONTAINER_LIGHT: ContainerTones = { wall: '#e6ebf2', end: '#d8e0ea', floor: '#e4e9f0', grid: '#c3cedb' };
+export const CONTAINER_DARK: ContainerTones = { wall: '#2f3338', end: '#292c31', floor: '#3a3e44', grid: '#4a4f56' };
 
 /**
  * The container as five planes: the floor and four walls, each facing in. A wall is drawn only from its inner side, so
@@ -139,22 +94,8 @@ export function buildContainer(v: Vehicle, tones: ContainerTones): { group: THRE
   const W = v.W / 1000;
   const H = v.H / 1000;
   const deck = 0.02;
-  const fgeo = new THREE.PlaneGeometry(L, W).rotateX(-Math.PI / 2).translate(L / 2, deck, 0);
-  const uv = fgeo.getAttribute('uv') as THREE.BufferAttribute;
-  for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) * L) / 2.4, (uv.getY(i) * W) / 2.4);
-  const floor = new THREE.Mesh(fgeo, new THREE.MeshLambertMaterial({ map: plankTexture(), color: tones.floor, ...backed }));
-  floor.receiveShadow = true;
-  g.add(floor);
-  const wall = (w: number, turn: number, x: number, z: number, color: string) => {
-    const geo = new THREE.PlaneGeometry(w, H).rotateY(turn).translate(x, deck + H / 2, z);
-    const m = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color, ...backed }));
-    m.receiveShadow = true;
-    g.add(m);
-  };
-  wall(L, 0, L / 2, -W / 2, tones.wall); // far side, facing +z
-  wall(L, Math.PI, L / 2, W / 2, tones.wall); // near side, facing −z
-  wall(W, Math.PI / 2, 0, 0, tones.end); // front end, facing +x
-  wall(W, -Math.PI / 2, L, 0, tones.end); // doors, facing −x
+  g.add(gridFloor(L, W, 0, deck, 0.1, tones));
+  wallsRound(g, 0, L, -W / 2, W / 2, deck, H, tones);
   return { group: g, deck };
 }
 
@@ -320,54 +261,21 @@ export function buildLabelledCrate(L: number, W: number, H: number, look: CrateL
   return { group: g, body, edges, faces, repaint };
 }
 
-/** The open crate of the crate view: a plywood floor on skids, a batten frame round see-through plywood sides. */
-export function buildWoodOpenCrate(L: number, W: number, H: number, board: number, skid: number): THREE.Group {
+/**
+ * The open crate of the crate view, as the container is drawn: its floor (a grid of 100 mm cells) and its four walls,
+ * plain planes facing in, no frame; the walls between the camera and the stacks drop away. Centred on its group's
+ * origin; sizes in mm.
+ */
+export function buildCratePlanes(L: number, W: number, H: number, board: number, skid: number, tones: ContainerTones): THREE.Group {
   const l = L / 1000;
   const w = W / 1000;
   const h = H / 1000;
+  const b = board / 1000;
+  const floorY = -h / 2 + skid / 1000;
   const g = new THREE.Group();
-  const base = Math.max(skid, board) / 1000;
-  const fgeo = new THREE.BoxGeometry(l, base, w);
-  metricUV(fgeo, 0.8);
-  const floor = new THREE.Mesh(fgeo, new THREE.MeshLambertMaterial({ map: plywoodTexture() }));
-  floor.position.y = -h / 2 + base / 2;
-  floor.receiveShadow = true;
-  floor.castShadow = true;
-  g.add(floor);
-  const t = board / 1000;
-  const wallH = h - skid / 1000;
-  const y = -h / 2 + skid / 1000 + wallH / 2;
-  const side = new THREE.MeshLambertMaterial({ map: plywoodTexture(), transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide });
-  for (const [sx, sz, x, z] of [
-    [l, t, 0, w / 2 - t / 2],
-    [l, t, 0, -w / 2 + t / 2],
-    [t, w, l / 2 - t / 2, 0],
-    [t, w, -l / 2 + t / 2, 0],
-  ] as [number, number, number, number][]) {
-    const geo = new THREE.BoxGeometry(sx, wallH, sz);
-    metricUV(geo, 0.8);
-    const m = new THREE.Mesh(geo, side);
-    m.position.set(x, y, z);
-    m.renderOrder = 2;
-    g.add(m);
-  }
-  // the frame: battens up the corners and round the top
-  const b = Math.max(0.02, Math.min(0.05, Math.min(l, w) / 14));
-  const bars: THREE.BufferGeometry[] = [];
-  const bar = (sx: number, sy: number, sz: number, x: number, yy: number, z: number) => {
-    const bg = new THREE.BoxGeometry(sx, sy, sz);
-    bg.translate(x, yy, z);
-    bars.push(bg);
-  };
-  const top = y + wallH / 2 - b / 2;
-  for (const x of [-1, 1]) for (const z of [-1, 1]) bar(b, wallH, b, (x * (l - b)) / 2, y, (z * (w - b)) / 2);
-  for (const z of [-1, 1]) bar(l, b, b, 0, top, (z * (w - b)) / 2);
-  for (const x of [-1, 1]) bar(b, b, w, (x * (l - b)) / 2, top, 0);
-  const merged = mergeGeometries(bars);
-  bars.forEach((x) => x.dispose());
-  metricUV(merged, 0.8);
-  const frame = new THREE.Mesh(merged, new THREE.MeshLambertMaterial({ map: plywoodTexture(), color: '#b98d57' }));
-  frame.castShadow = true;
-  g.add(frame);
+  const il = l - 2 * b;
+  const iw = w - 2 * b;
+  g.add(gridFloor(il, iw, -il / 2, floorY, 0.1, tones));
+  wallsRound(g, -il / 2, il / 2, -iw / 2, iw / 2, floorY, h / 2 - floorY, tones);
   return g;
 }

@@ -102,6 +102,7 @@ export interface Settings {
   tubes?: boolean; // the tube engine (on): every stack on its own cardboard cut round its bore, crates searched for the fewest; off: the previous engine
   searchSec?: number; // the tube engine: the most seconds its search for fewer crates may take
   freeSizes?: boolean; // the tube engine: crates any whole-inch size between the list's least and greatest (on), or only the listed sizes
+  stackPct?: number; // the tube engine: a gasket of another size may stand on a stack if at most this % smaller in OD than the gasket under it (0: never)
   fewest?: boolean; // crates from the standard sizes: fewest crates first, then the least volume (off: volume and count weighed together)
   lowLids?: boolean; // a standard crate whose stacks are low keeps its floor and takes the lowest height on the list over them (custom)
   level?: boolean; // every standard crate laid out again level and spread over the floor, in the smallest box where that can be done
@@ -152,6 +153,10 @@ export interface Pile {
    * cardboard, cut round its bore, so a stack nested in it goes down to the floor and each is as high as its own gaskets.
    */
   base?: number;
+  /** The tube engine: one gasket's own height, without cardboard (mm). */
+  body?: number;
+  /** The tube engine: the stack's first gasket, counted from the floor of its tube (from 0), for the cardboard planes. */
+  k0?: number;
   stack: boolean; // false: one gasket, nothing on top of it
   rotate: boolean;
   rib?: boolean; // ribs across the bore: nothing nests in it
@@ -173,6 +178,11 @@ export interface Group {
   noTop: boolean; // carries a non-stackable gasket, or a stack nested taller than the one round it: nothing goes on this square
   /** Packed by the tube engine: each stack its own height from its `base` (no shared layers; `layers` empty). */
   tubes?: boolean;
+  /**
+   * The tube engine's cardboard: a sheet `thk` thick, as wide as the column's square, under every `every` gaskets of
+   * each stack — every stack's k-th plane on the same sheet; `at`, where each sheet lies (mm from the square's floor).
+   */
+  card?: { at: number[]; thk: number; every: number };
 }
 
 export interface PlacedGroup {

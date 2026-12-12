@@ -5,7 +5,7 @@ import { Contents, LoadXray, ShapeCache, type SquareProxy } from './contents';
 import { columnOf, columnsOf } from '../pack/column';
 import { dressTruck } from './custom';
 import { buildVehicle, contactShadow, CRATE_COLORS, DARK, LIGHT, M, placeAt, sizeTag, squareTag, type Palette } from './models';
-import { buildContainer, buildLabelledCrate, buildWoodOpenCrate, CONTAINER_DARK, CONTAINER_LIGHT, type LabelledCrate } from './realism';
+import { buildContainer, buildCratePlanes, buildLabelledCrate, CONTAINER_DARK, CONTAINER_LIGHT, type LabelledCrate } from './realism';
 
 export type ViewName = '3d' | 'side' | 'top' | 'rear';
 
@@ -332,7 +332,7 @@ export class Stage {
     const g = new THREE.Group();
     const H = M(c.outer.H);
     g.position.y = H / 2;
-    g.add(buildWoodOpenCrate(c.outer.L, c.outer.W, c.outer.H, c.board ?? s.board, c.skid ?? s.skid));
+    g.add(buildCratePlanes(c.outer.L, c.outer.W, c.outer.H, c.board ?? s.board, c.skid ?? s.skid, this.dark ? CONTAINER_DARK : CONTAINER_LIGHT));
     const contents = new Contents(c, s, colorOf, this.palette, this.shapes);
     g.add(contents);
     this.open = contents;

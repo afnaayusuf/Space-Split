@@ -205,14 +205,25 @@ measures every tier on the history against the previous engine and against the p
 lists' own boxes on the same trailer.
 
 **The tube engine** (`app/pack/tubes.ts`; Settings → *Tube engine*, on; off runs the previous engine,
-`app/pack/sizes.ts`, kept as it was). The works' rules: gaskets of different sizes never stand on one another;
-nested gaskets 40 mm clear of the bore and of each other; stacks side by side 35 mm apart and 35 mm from the crate
-walls; 300 kg a crate. The cardboard between the gaskets of a stack is a square as wide as the gasket with its bore
-cut out, so a stack nested in a bore stands on the crate floor, not on the cardboard round it, and each stack is as
-high as its own gaskets (each gasket's thickness and its share of cardboard: no allowance for a big spiral wound one
-not lying flat, `bow` 0). A tube is one size, its lines one on another (a size's ribbed lines on its plain ones; what
-is nested in it stays under the ribs, 1 mm clear); tubes of smaller sizes stand in its bore, as high as the lid
-allows however few gaskets are round them.
+`app/pack/sizes.ts`, kept as it was). The works' rules: nested gaskets 40 mm clear of the bore and of each other;
+stacks side by side 35 mm apart and 35 mm from the crate walls; 300 kg a crate; 1 inch from the top gasket to the
+lid. A column is a stack on the crate floor with the stacks nested in its bore (and in theirs). Its cardboard comes in
+3 mm sheets (`sheet`), full squares as wide as the column's biggest gasket: a sheet under every 5 gaskets
+(`sheetEvery`) of every stack of the column, all of them on the same sheets — a plane of gaskets on each, the nested
+ones lying beside the one round them; a sheet has holes only where a bore has nothing on that plane. A plane is as
+high as the most any of its stacks has on it, the column the sum of its planes and sheets (`planesOf`). A nested
+stack has no more gaskets than the stack whose bore holds it, so it never rises above it. A stack is one size, or a
+smaller size on a bigger one when it is at most `stackPct` (10 %) smaller in OD and its ring rests on the ring under
+it for a tenth of its width at least — the bigger always under, and only where it saves stacks of its own; a size's
+ribbed lines go on its plain ones, and what is nested stays under the plane of the first ribbed gasket.
+
+**Why 10 %.** In the works' own boxes (the packing history), 42 hold one column only — no two of their gaskets fit
+side by side — so every size in them that nests in nothing stands in that one column, the bigger under. Between
+neighbours in those columns there are 57 steps from one size to the next: the median 7.4 % smaller in OD, 77 % of them
+within 10 %, 89 % within 15.6 %. Within 10 % the upper ring rests on the lower one for at least 11 % of its width (most
+for 40–100 %); of the 13 bigger steps the works made, 8 leave less than a third of it resting (as little as 3 %), the
+rest over the bore on the cardboard alone. 10 % keeps what the works do most, on ring support; the setting is
+*Another size on a stack*.
 
 The problem, as an equation: min crates, every gasket in one tube under its crate's lid, every tube on a floor or
 in a bore that takes it, each crate a box from the list (made to measure only round a gasket no box takes) within

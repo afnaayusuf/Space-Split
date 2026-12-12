@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { DEFAULTS, VEHICLES } from '../model/presets';
-import type { Crate, Line, Plan, Settings } from '../model/types';
+import type { Crate, Line, Pile, Plan, Settings } from '../model/types';
 import { readPrn } from '../parse/readPrn';
 import { readSheets } from '../parse/sheet';
 import history from './history.json';
@@ -42,13 +42,55 @@ function check(plan: Plan, lines: Line[], s: Settings) {
     if (!g.tubes) expect(g.layers.length).toBe(Math.max(...g.piles.map(topLayer)));
     for (const p of g.piles) expect(g.h).toBeGreaterThanOrEqual((g.tubes ? (p.base ?? 0) : 0) + p.h - E);
   }
-  // the tube engine: every stack stands on the floor of its square or on a line of its own size in the same place
-  for (const g of plan.groups.filter((x) => x.tubes))
-    for (const p of g.piles.filter((x) => (x.base ?? 0) > E))
-      expect(
-        g.piles.some((q) => q !== p && q.depth === p.depth && Math.hypot(q.x - p.x, q.y - p.y) < E && Math.abs((q.base ?? 0) + q.h - (p.base ?? 0)) < 1e-3 && Math.abs(q.od - p.od) <= 0.5 && Math.abs(q.bore - p.bore) <= 0.5),
-        `${p.id} stands on a line of its own size`,
-      ).toBe(true);
+  // the tube engine: every stack on the cardboard planes of its column — a sheet under every `every` gaskets of each
+  // stack, all its stacks' planes on the same sheets, no gasket in a sheet; a stack starts on the floor's sheet or on
+  // the line under it in the same place (its own size, or at most `stackPct` smaller in OD on a bigger one); a nested
+  // stack has no more gaskets than the one round it
+  for (const g of plan.groups.filter((x) => x.tubes)) {
+    const card = g.card!;
+    expect(card, `${g.id} has its sheets`).toBeTruthy();
+    expect(card.at[0]).toBeCloseTo(0, 6);
+    for (let i = 1; i < card.at.length; i++) expect(card.at[i]).toBeGreaterThan(card.at[i - 1] + card.thk - E);
+    const tubes = new Map<string, Pile[]>();
+    for (const p of g.piles) {
+      const key = `${p.depth}/${p.x.toFixed(3)}/${p.y.toFixed(3)}`;
+      tubes.set(key, [...(tubes.get(key) ?? []), p]);
+    }
+    const counts = new Map<string, number>();
+    for (const [key, list] of tubes) {
+      list.sort((a, b) => (a.k0 ?? 0) - (b.k0 ?? 0));
+      let j = 0;
+      let on = 0;
+      for (let i = 0; i < list.length; i++) {
+        const p = list[i];
+        expect(p.k0, `${p.id} follows the line under it`).toBe(j);
+        // each gasket inside its plane: on the sheet (after the stack's gaskets already on it), under the next
+        for (let q = 0; q < p.n; q++, j++) {
+          if (j % card.every === 0) on = 0;
+          const plane = Math.floor(j / card.every);
+          const z0 = card.at[plane] + card.thk + on;
+          on += p.body!;
+          if (q === 0) expect(p.base!, `${p.id} starts where its plane puts it`).toBeCloseTo(z0, 6);
+          const roof = plane + 1 < card.at.length ? card.at[plane + 1] : g.h;
+          expect(z0 + p.body!, `${p.id} gasket ${q + 1} under the next sheet`).toBeLessThanOrEqual(roof + E);
+        }
+        if (i > 0) {
+          const u = list[i - 1];
+          const same = Math.abs(u.od - p.od) <= 0.5 && Math.abs(u.bore - p.bore) <= 0.5;
+          expect(same || (p.stack && u.stack && p.od <= u.od + E && u.od - p.od <= ((s.stackPct ?? 0) / 100) * u.od + E), `${p.id} on ${u.id}: its own size, or at most ${s.stackPct ?? 0} % smaller`).toBe(true);
+        }
+      }
+      counts.set(key, j);
+    }
+    // nested: no more gaskets than the stack whose bore holds it
+    for (const [key, list] of tubes) {
+      const p = list[0];
+      if (p.depth === 0) continue;
+      const host = [...tubes.entries()].find(([, o]) => o[0].depth === p.depth - 1 && Math.hypot(o[0].x - p.x, o[0].y - p.y) + p.od / 2 <= o[0].bore / 2 + E);
+      expect(host, `${p.id} stands in a bore`).toBeTruthy();
+      expect(counts.get(key)!, `${p.id}: no more gaskets than the stack round it`).toBeLessThanOrEqual(counts.get(host![0])!);
+    }
+  }
 
   // nesting: inside a bore with `ring` clearance (a small gasket: `ringSmall`), `pile` clearance between neighbours, all inside the square
   for (const g of plan.groups) {
@@ -66,9 +108,14 @@ function check(plan: Plan, lines: Line[], s: Settings) {
         // nothing in a ribbed gasket's bore but below it: its ribs over nothing
         if (inA && a.rib) expect(rb[1], `${b.id} under the ribs of ${a.id}`).toBeLessThanOrEqual(ra[0] - (g.tubes ? 1 : 0) + E);
         if (inB && b.rib) expect(ra[1], `${a.id} under the ribs of ${b.id}`).toBeLessThanOrEqual(rb[0] - (g.tubes ? 1 : 0) + E);
-        // one line on another (layers apart, rings over rings): in one place, of one size — never a different gasket on top
+        // one line on another (layers apart, rings over rings): in one place — of one size, or in the tube engine a size
+        // at most `stackPct` smaller on a bigger one (above, checked line by line)
         if (!inA && !inB && (ra[1] <= rb[0] + E || rb[1] <= ra[0] + E) && d < (a.od + b.od) / 2 - E) {
-          expect(d < E && Math.abs(a.od - b.od) <= 0.5 && Math.abs(a.bore - b.bore) <= 0.5 && a.depth === b.depth, `${a.id} / ${b.id}: one on the other`).toBe(true);
+          const oneSize = Math.abs(a.od - b.od) <= 0.5 && Math.abs(a.bore - b.bore) <= 0.5;
+          // (the tube engine: or a cardboard sheet between them, the lower on a plane under the upper's)
+          const [lo, hi] = ra[1] <= rb[0] + E ? [ra, rb] : [rb, ra];
+          const sheetBetween = !!g.tubes && g.card!.at.some((z) => z >= lo[1] - E && z + g.card!.thk <= hi[0] + E);
+          expect((d < E && a.depth === b.depth && (oneSize || !!g.tubes)) || sheetBetween, `${a.id} / ${b.id}: one on the other`).toBe(true);
           continue;
         }
         // two nested side by side (in one bore): the nesting clearance between them too
@@ -275,9 +322,9 @@ describe('planner', () => {
     expect(none.piles.filter((p) => p.line === 'small' || p.line === 'tiny').every((p) => p.depth === 0)).toBe(true);
   });
 
-  it('packs as a packer does: the biggest gasket picks the box, the smaller ones go inside, to the lid', () => {
-    // four 24" rings, two of 14" and a hundred of 8": one crate, the 24" on the floor, the 14" inside it, the 8" inside
-    // the 14"; the inner stacks stand taller than the 24" stack, up to the lid, and nothing is beside it
+  it('packs as a packer does: the biggest gasket picks the box, the smaller ones go inside, no higher than the stack round them', () => {
+    // four 24" rings, two of 14" and forty of 8": the 24" on the floor, the 14" inside it, the 8" inside the 14" — each
+    // nested stack no more gaskets than the one round it (two 8" in the two 14"); the other 8" stand on the floor
     const L = (id: string, od: number, bore: number, qty: number, size: number) => ({ ...line(id, od, bore, 4.5, qty, od / 300), family: 'SPW' as const, size });
     const lines = [L('host', 775, 603, 4, 24), L('mid', 492, 343, 2, 14), L('in', 222, 157, 40, 8)];
     const s = DEFAULTS;
@@ -285,29 +332,32 @@ describe('planner', () => {
     check(plan, lines, s);
     expect(plan.crates).toHaveLength(1);
     const c = plan.crates[0];
-    expect(c.groups.filter((g) => g.z < E)).toHaveLength(1);
-    const g = c.groups[0].group;
+    const g = c.groups.find((x) => x.group.piles[0].line === 'host')!.group;
     expect(g.piles.map((p) => `${p.line}@${p.depth}`)).toEqual(['host@0', 'mid@1', 'in@2']);
-    expect(g.piles[2].n).toBe(40);
-    expect(g.piles[2].h).toBeGreaterThan(g.piles[0].h);
+    expect(g.piles[1].n).toBe(2);
+    expect(g.piles[2].n).toBe(2);
+    expect(g.piles[2].base! + g.piles[2].h).toBeLessThanOrEqual(g.piles[1].base! + g.piles[1].h + E);
     expect(g.noTop).toBe(true);
-    // the box is the one made for the biggest gasket: its side the 24" and the walls' room, no wider than it need be
-    expect(c.inner.L).toBeLessThan(775 * 1.35);
+    // the rest of the 8" in stacks of their own on the floor, every one of them in the crate
+    expect(plan.piles.filter((p) => p.line === 'in').reduce((a, p) => a + p.n, 0)).toBe(40);
+    expect(c.groups.filter((x) => x.group.piles[0].line === 'in').length).toBeGreaterThanOrEqual(1);
   });
 
   it('spreads the stacks in a bore out evenly: as far from each other as from the bore', () => {
     // a 36" bore (914 mm) takes four 8" stacks (308 mm), 40 mm apart at least (three at 50). The previous engine crate
-    // by crate, under its lid, puts three round the middle. Nesting the order first (both engines), all the rings go in (as many
-    // stacks as the crate's height needs); either way the gaps between them and to the bore alike
+    // by crate, under its lid, puts three round the middle; nesting the order first, all the rings go in (as many stacks
+    // as the crate's height needs). The tube engine: as many 8" stacks as the bore takes, each no more gaskets than the
+    // 36" stack round it. Either way the gaps between them and to the bore alike
     const big = { ...line('big', 991, 914, 4.5, 4, 3.8), size: 36 };
     const eight = { ...line('in', 308, 216, 4.5, 120, 0.8), size: 8 };
-    for (const [s, n] of [[{ ...DEFAULTS, tubes: false, nestFirst: false }, 3], [{ ...DEFAULTS, tubes: false }, 0], [DEFAULTS, 0]] as [Settings, number][]) {
+    for (const [s, n] of [[{ ...DEFAULTS, tubes: false, nestFirst: false }, 3], [{ ...DEFAULTS, tubes: false }, 0], [DEFAULTS, -1]] as [Settings, number][]) {
       const plan = makePlan([big, eight], s);
       check(plan, [big, eight], s);
       const g = plan.groups.find((x) => x.piles[0].line === 'big')!;
       const kids = g.piles.filter((p) => p.depth === 1);
-      if (n) expect(kids).toHaveLength(n);
-      else expect(plan.piles.filter((p) => p.line === 'in').every((p) => p.depth === 1)).toBe(true);
+      if (n > 0) expect(kids).toHaveLength(n);
+      else if (n === 0) expect(plan.piles.filter((p) => p.line === 'in').every((p) => p.depth === 1)).toBe(true);
+      else for (const k of kids) expect(k.n).toBeLessThanOrEqual(g.piles.filter((p) => p.depth === 0).reduce((a, p) => a + p.n, 0));
       expect(kids.length).toBeGreaterThanOrEqual(2);
       const toBore = kids.map((p) => 914 / 2 - Math.hypot(p.x, p.y) - 308 / 2);
       const between = kids.length === 2 ? [Math.hypot(kids[0].x - kids[1].x, kids[0].y - kids[1].y) - 308] : kids.map((p, i) => Math.hypot(p.x - kids[(i + 1) % kids.length].x, p.y - kids[(i + 1) % kids.length].y) - 308);

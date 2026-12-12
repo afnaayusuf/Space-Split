@@ -56,21 +56,34 @@ describe("the works' packing history", () => {
       for (const c of makePlan(orderLines(x).lines, asNew(x)).crates) {
         if (!c.standard) continue;
         const room = c.inner.H - (DEFAULTS.sizeTop ?? DEFAULTS.top);
-        const bySize = new Map<string, { places: Set<string>; h: number }>();
+        const bySize = new Map<string, { places: Set<string>; h: number; n: number; body: number }>();
         for (const g of c.groups) {
           // (the tube engine spreads a size with a bore over more stacks when their bores take more: only the stacks
           // with nothing nested in them are counted)
           if (g.group.tubes && g.group.piles.some((p) => p.depth > 0)) continue;
-          const k = `${g.group.side.toFixed(1)}x${g.group.piles[0].bore.toFixed(1)}`;
-          const e = bySize.get(k) ?? { places: new Set<string>(), h: 0 };
-          e.places.add(`${Math.round(g.x)},${Math.round(g.y)}`);
-          // (the square's own stack: in the tube engine what is nested stands apart, and may rise above it)
-          e.h += g.group.tubes ? g.group.piles.filter((p) => p.depth === 0).reduce((a, p) => a + p.h, 0) : g.group.h;
-          bySize.set(k, e);
+          // (the tube engine: each size of a stack, a smaller one on a bigger one counted with its own size)
+          for (const p of g.group.tubes ? g.group.piles : [g.group.piles[0]]) {
+            const k = `${p.od.toFixed(1)}x${p.bore.toFixed(1)}`;
+            const e = bySize.get(k) ?? { places: new Set<string>(), h: 0, n: 0, body: 0 };
+            e.places.add(`${Math.round(g.x)},${Math.round(g.y)}`);
+            if (g.group.tubes) {
+              e.n += p.n;
+              e.body = Math.max(e.body, p.body ?? p.thk);
+            } else e.h += g.group.h;
+            bySize.set(k, e);
+          }
         }
+        // (the tube engine: the most of a size a stack takes under the lid, on its cardboard sheets)
+        const every = Math.max(1, Math.round(DEFAULTS.sheetEvery ?? 1));
+        const mostUnder = (body: number) => {
+          let n = Math.floor(room / (body + DEFAULTS.sheet / every));
+          while (n > 0 && n * body + Math.ceil(n / every) * DEFAULTS.sheet > room + 1e-6) n--;
+          return Math.max(1, n);
+        };
         for (const e of bySize.values()) {
           sizes++;
-          if (e.places.size > Math.ceil(e.h / room - 1e-9)) over++;
+          const need = e.n ? Math.ceil(e.n / mostUnder(e.body)) : Math.ceil(e.h / room - 1e-9);
+          if (e.places.size > need) over++;
         }
       }
     console.log(`gasket sizes in crates: ${sizes}; standing in more stacks than their height needs: ${over}`);

@@ -13,8 +13,8 @@ export const dims = (a: number, b: number, c?: number) => [a, b, c].filter((x) =
 export const pct = (v: number) => `${Math.round(v * 100)}%`;
 export const plural = (n: number, one: string, many = `${one}s`) => `${nf.format(n)} ${n === 1 ? one : many}`;
 
-/** Line colours for the stacks: distinct, calm hues. */
-const HUES = ['#2b8bff', '#2bc79b', '#ff9f43', '#8b6cff', '#ff6b81', '#16b4d9', '#f5c400', '#5f7d95', '#9bd34a', '#e86fd1', '#3d5afe', '#00a37a'];
+/** Line colours for the stacks: Google's own, distinct and clear. */
+const HUES = ['#4285f4', '#34a853', '#fbbc04', '#ea4335', '#a142f4', '#24c1e0', '#fa7b17', '#f439a0', '#1a73e8', '#188038', '#e37400', '#c5221f'];
 export const lineColor = (index: number) => HUES[index % HUES.length];
 
 const hex = (h: number, s: number, l: number) => {

@@ -168,10 +168,13 @@ export function SettingsSheet({ settings, onChange, onClose, truckName, onTruckF
                 <div className="grid2">
                   <Num label="Box side" unit="mm" step={1} value={s.sizeWall ?? 3} onChange={(sizeWall) => set({ sizeWall })} />
                   <Num label="Floor and lid" unit="mm" step={1} value={s.sizeBase ?? 10} onChange={(sizeBase) => set({ sizeBase })} />
-                  <Num label="Under the lid" unit="mm" step={1} value={s.sizeTop ?? 15} onChange={(sizeTop) => set({ sizeTop })} />
+                  <Num label="Under the lid" unit="mm" step={0.1} value={s.sizeTop ?? 25.4} onChange={(sizeTop) => set({ sizeTop })} />
                 </div>
                 <Toggle label="Pack as a packer does: biggest gasket first, smaller ones inside" on={s.byHand !== false} onChange={(byHand) => set({ byHand })} />
-                <Toggle label="Tube engine: each stack on its own cardboard, cut round the bore (off: the previous engine)" on={s.tubes !== false} onChange={(tubes) => set({ tubes })} />
+                <Toggle label="Tube engine: cardboard sheets the width of each column, nested stacks no higher than the one round them (off: the previous engine)" on={s.tubes !== false} onChange={(tubes) => set({ tubes })} />
+                {s.tubes !== false && (
+                  <Num label="Another size on a stack, at most this much smaller in OD (0: never)" unit="%" min={0} step={1} value={s.stackPct ?? 10} onChange={(stackPct) => set({ stackPct: Math.max(0, stackPct) })} />
+                )}
                 {s.tubes !== false && <Num label="Search for fewer crates, at most" unit="s" min={1} step={5} value={s.searchSec ?? 60} onChange={(searchSec) => set({ searchSec: Math.max(1, searchSec) })} />}
                 {s.tubes !== false && (
                   <Toggle label="Any crate size within the list's range, in whole inches (off: only the sizes on the list)" on={s.freeSizes !== false} onChange={(freeSizes) => set({ freeSizes })} />

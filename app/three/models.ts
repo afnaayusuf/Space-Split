@@ -30,7 +30,7 @@ export const LIGHT: Palette = {
   edge: '#7a8b9e',
   accent: '#1a8cff',
   mint: '#2bc79b',
-  board: '#d9cdb3',
+  board: '#e6d2ad',
 };
 
 export const DARK: Palette = {
@@ -40,7 +40,7 @@ export const DARK: Palette = {
   floor: '#3a414b',
   frame: '#5d6b7a',
   edge: '#9fb3c8',
-  board: '#bdb196',
+  board: '#a8926e',
 };
 
 /** Crate colours, one per crate layout: each crate is painted in its layout's colour in the 3D view, with its number and

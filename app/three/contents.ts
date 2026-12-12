@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import type { Crate, Settings } from '../model/types';
+import type { Crate, Pile, Settings } from '../model/types';
 import { M, type Palette } from './models';
-import { nestGap, topLayer } from '../pack/nest';
+import { topLayer } from '../pack/nest';
 
 /**
  * What is inside the crates, drawn with instancing: every gasket of one size
@@ -14,7 +14,7 @@ import { nestGap, topLayer } from '../pack/nest';
  */
 
 /** Gaskets in one crate drawn one by one, at most. */
-const MAX_RINGS = 3000;
+const MAX_RINGS = 2500;
 
 /** Ring and board shapes, shared by everything on the stage: built once, kept until the stage goes. */
 export class ShapeCache {
@@ -35,53 +35,72 @@ export class ShapeCache {
     }
     const o = Math.max(2, Math.round(od / 2) * 2);
     const b = bore > 2 ? Math.min(o - 2, Math.round(bore / 2) * 2) : 0;
-    return { geometry: this.make(`${o}/${b}`, M(o / 2), M(b / 2), Math.max(10, Math.min(32, Math.round(o / 45)))), scale: 1 };
+    return { geometry: this.make(`${o}/${b}`, M(o / 2), M(b / 2), Math.max(24, Math.min(96, Math.round(o / 16)))), scale: 1 };
   }
 
-  private boards = new Map<string, THREE.BufferGeometry>();
+  private gaskets = new Map<string, THREE.BufferGeometry>();
   /**
-   * Cardboard: a square as wide as a gasket (mm), its bore cut out — so what is nested in the bore stands on the floor,
-   * not on the cardboard round it — and, for a nested stack, its corners trimmed to the circle `clip` from its middle
-   * (its clear space, inside the bore round it). 1 m deep, standing on y = 0.
+   * One gasket as it is: a ring of the given diameters and height (mm), round to the eye (many sides), its edges
+   * softly rounded, standing on y = 0. Drawn at its size: not scaled.
    */
-  board(side: number, bore: number, clip = Infinity): THREE.BufferGeometry {
-    const a = Math.max(2, Math.round(side / 2));
-    const b = bore > 2 ? Math.min(a - 1, Math.round(bore / 2)) : 0;
-    const r = clip < a * Math.SQRT2 - 1 ? Math.max(a, Math.round(clip)) : 0;
-    const key = `${a}/${b}/${r}`;
-    let g = this.boards.get(key);
+  gasket(od: number, bore: number, h: number): THREE.BufferGeometry {
+    const o = Math.max(2, Math.round(od));
+    const b = bore > 2 ? Math.min(o - 2, Math.round(bore)) : 0;
+    const t = Math.max(0.2, Math.round(h * 10) / 10);
+    const key = `${o}/${b}/${t}`;
+    let g = this.gaskets.get(key);
+    if (!g) {
+      const ro = M(o / 2);
+      const ri = M(b / 2);
+      const H = M(t);
+      // the cross-section: a rectangle from the bore to the OD, its corners rounded by a little under half its height
+      const r = Math.min(H * 0.42, (ro - ri) * 0.25, M(3));
+      const pts: THREE.Vector2[] = [];
+      const arc = (cx: number, cy: number, a0: number) => {
+        for (let k = 0; k <= 3; k++) {
+          const a = a0 + (k / 3) * (Math.PI / 2);
+          pts.push(new THREE.Vector2(cx + r * Math.cos(a), cy + r * Math.sin(a)));
+        }
+      };
+      // (counter-clockwise round the section, so the faces point out: bottom, outside, top, inside)
+      arc(ro - r, r, -Math.PI / 2);
+      arc(ro - r, H - r, 0);
+      arc(ri + r, H - r, Math.PI / 2);
+      arc(ri + r, r, Math.PI);
+      pts.push(pts[0].clone());
+      g = new THREE.LatheGeometry(pts, Math.max(40, Math.min(128, Math.round(o / 14))));
+      g.deleteAttribute('uv');
+      this.gaskets.set(key, g);
+    }
+    return g;
+  }
+
+  private sheets = new Map<string, THREE.BufferGeometry>();
+  /**
+   * A cardboard sheet: a square as wide as the column (mm), `thk` thick, with a hole for each bore that has nothing on
+   * that plane in it (x, y from the square's middle; r, mm). Full corners: the square is the biggest gasket's.
+   */
+  cardSheet(side: number, thk: number, holes: { x: number; y: number; r: number }[]): THREE.BufferGeometry {
+    const a = Math.max(1, Math.round(side / 2));
+    const hs = holes.map((h) => ({ x: Math.round(h.x), y: Math.round(h.y), r: Math.max(1, Math.round(h.r)) })).filter((h) => h.r > 1);
+    const key = `${a}/${thk}/${hs.map((h) => `${h.x},${h.y},${h.r}`).join(';')}`;
+    let g = this.sheets.get(key);
     if (!g) {
       const A = M(a);
       const shape = new THREE.Shape();
-      if (!r) {
-        shape.moveTo(-A, -A);
-        shape.lineTo(A, -A);
-        shape.lineTo(A, A);
-        shape.lineTo(-A, A);
-        shape.closePath();
-      } else {
-        // the square inside the circle of radius R: each side from where the circle cuts it, the corners round on it
-        const R = M(r);
-        const c = Math.sqrt(Math.max(0, R * R - A * A));
-        const f = Math.atan2(c, A);
-        shape.moveTo(A, -c);
-        shape.lineTo(A, c);
-        shape.absarc(0, 0, R, f, Math.PI / 2 - f, false);
-        shape.lineTo(-c, A);
-        shape.absarc(0, 0, R, Math.PI / 2 + f, Math.PI - f, false);
-        shape.lineTo(-A, -c);
-        shape.absarc(0, 0, R, Math.PI + f, (3 * Math.PI) / 2 - f, false);
-        shape.lineTo(c, -A);
-        shape.absarc(0, 0, R, (3 * Math.PI) / 2 + f, 2 * Math.PI - f, false);
-      }
-      if (b > 0) {
+      shape.moveTo(-A, -A);
+      shape.lineTo(A, -A);
+      shape.lineTo(A, A);
+      shape.lineTo(-A, A);
+      shape.closePath();
+      for (const h of hs) {
         const hole = new THREE.Path();
-        hole.absarc(0, 0, M(b), 0, Math.PI * 2, true);
+        hole.absarc(M(h.x), M(h.y), M(h.r), 0, Math.PI * 2, true);
         shape.holes.push(hole);
       }
-      g = new THREE.ExtrudeGeometry(shape, { depth: 1, bevelEnabled: false, curveSegments: Math.max(10, Math.min(32, Math.round(a / 45))) }).rotateX(-Math.PI / 2);
+      g = new THREE.ExtrudeGeometry(shape, { depth: M(thk), bevelEnabled: false, curveSegments: Math.max(24, Math.min(96, Math.round(a / 8))) }).rotateX(-Math.PI / 2);
       g.deleteAttribute('uv');
-      this.boards.set(key, g);
+      this.sheets.set(key, g);
     }
     return g;
   }
@@ -106,8 +125,10 @@ export class ShapeCache {
   dispose() {
     for (const g of this.rings.values()) g.dispose();
     this.rings.clear();
-    for (const g of this.boards.values()) g.dispose();
-    this.boards.clear();
+    for (const g of this.gaskets.values()) g.dispose();
+    this.gaskets.clear();
+    for (const g of this.sheets.values()) g.dispose();
+    this.sheets.clear();
     this.box.dispose();
     this.sheet.dispose();
   }
@@ -133,7 +154,8 @@ class Batches {
   }
   /** One instanced mesh per shape, sharing one material. */
   build(): { mesh: THREE.InstancedMesh; base: Float32Array; owner: Uint32Array; part: Int32Array }[] {
-    const material = new THREE.MeshLambertMaterial({ color: '#ffffff' });
+    // (soft, a little glossy: the rounded edges catch the light)
+    const material = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.55, metalness: 0 });
     return [...this.map].map(([geometry, b]) => {
       const mesh = new THREE.InstancedMesh(geometry, material, b.owner.length);
       mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(b.color), 3);
@@ -173,35 +195,75 @@ function walk(
     const tier = c.groups.filter((q) => q.z < pg.z - 1e-6 && Math.abs(q.x + q.group.side / 2 - scx) < 1 && Math.abs(q.y + q.group.side / 2 - scy) < 1).length;
     sq.userData = { index, home: sq.position.clone(), side: g.side, h: g.h, pieces: g.piles.reduce((a, q) => a + q.n, 0), tier };
 
-    if (g.tubes) {
-      // every stack on its own cardboard, a square with its bore cut out (a nested one's corners trimmed to its clear
-      // space): what is nested goes down to the floor, and each stack is as high as its own gaskets — a board under
-      // every gasket, or every few as the cardboard comes (each gasket's share of it is in its pitch)
-      g.piles.forEach((q, part) => {
-        const base = q.base ?? 0;
-        const pitch = q.pitch ?? q.thk + s.sheet;
-        const share = Math.max(0, pitch - q.thk);
-        const every = share > 1e-6 ? Math.max(1, Math.round(s.sheet / share)) : 0;
-        const bt = share * every;
-        const bg = shapes.board(q.od, q.bore, q.depth > 0 ? q.od / 2 + Math.max(nestGap(q, s), s.pile) : Infinity);
-        const { geometry: geo, scale: k1 } = shapes.ring(q.od, q.bore, lite);
-        const hex = colorOf(q.line);
-        if (detail === 'layers') {
-          let y = base;
-          for (let k = 0; k < q.n; k++) {
-            if (every && k % every === 0) {
-              add(bg, sq, mat(1, M(bt), 1, M(q.x), M(y), M(-q.y)), p.board);
-              y += bt;
+    if (g.tubes && g.card) {
+      // the column's cardboard planes: a sheet as wide as the square under each `every` gaskets of every stack, the
+      // stacks' gaskets on them in order; holes where a bore has nothing on that plane
+      const card = g.card;
+      const every = card.every;
+      const part = new Map(g.piles.map((q, i) => [q, i]));
+      const tubes = new Map<string, Pile[]>();
+      for (const q of g.piles) {
+        const key = `${q.depth}/${q.x.toFixed(2)}/${q.y.toFixed(2)}`;
+        tubes.set(key, [...(tubes.get(key) ?? []), q]);
+      }
+      const list = [...tubes.values()].map((ps) => ps.sort((a, b) => (a.k0 ?? 0) - (b.k0 ?? 0)));
+      const countOf = (ps: Pile[]) => ps.reduce((a, q) => a + q.n, 0);
+      for (const ps of list) {
+        // the gaskets: each on its plane's sheet, after its stack's gaskets already on that plane
+        let j = 0;
+        let on = 0;
+        for (const q of ps) {
+          const body = q.body ?? q.thk;
+          const hex = colorOf(q.line);
+          if (detail === 'layers' && !lite) {
+            const geo = shapes.gasket(q.od, q.bore, body);
+            for (let k = 0; k < q.n; k++, j++) {
+              if (j % every === 0) on = 0;
+              const y = card.at[Math.floor(j / every)] + card.thk + on;
+              on += body;
+              add(geo, sq, mat(1, 1, 1, M(q.x), M(y), M(-q.y)), hex, part.get(q)!);
             }
-            add(geo, sq, mat(k1, M(q.thk), k1, M(q.x), M(y), M(-q.y)), hex, part);
-            y += q.thk;
+          } else {
+            // (many gaskets, or the X-ray of a load: the stack as one ring through its sheets)
+            const { geometry: geo, scale: k1 } = shapes.ring(q.od, q.bore, lite);
+            add(geo, sq, mat(k1, M(Math.max(q.h, q.thk)), k1, M(q.x), M(q.base ?? 0), M(-q.y)), hex, part.get(q)!);
+            j += q.n;
           }
-        } else {
-          // (many gaskets, or the X-ray of a load: a board under the stack, and the stack as one ring)
-          const bh = bt || s.sheet;
-          add(bg, sq, mat(1, M(bh), 1, M(q.x), M(base), M(-q.y)), p.board);
-          add(geo, sq, mat(k1, M(Math.max(q.h - bh, q.thk)), k1, M(q.x), M(base + bh), M(-q.y)), hex, part);
         }
+      }
+      // the sheets
+      const holder = (ps: Pile[]) => list.find((o) => o[0].depth === ps[0].depth - 1 && Math.hypot(o[0].x - ps[0].x, o[0].y - ps[0].y) + ps[0].od / 2 <= o[0].bore / 2 + 0.5);
+      const kidsOf = new Map<Pile[], Pile[][]>();
+      for (const ps of list) {
+        if (ps[0].depth === 0) continue;
+        const h = holder(ps);
+        if (h) kidsOf.set(h, [...(kidsOf.get(h) ?? []), ps]);
+      }
+      const counts = new Map(list.map((ps) => [ps, countOf(ps)]));
+      const bodyAt = (ps: Pile[], j: number) => {
+        // (the bore of the stack's gasket at index j)
+        let k = 0;
+        for (const q of ps) {
+          if (j < k + q.n) return q;
+          k += q.n;
+        }
+        return ps[ps.length - 1];
+      };
+      card.at.forEach((z, plane) => {
+        const from = plane * every;
+        const holes: { x: number; y: number; r: number }[] = [];
+        for (const ps of list) {
+          if (counts.get(ps)! <= from) continue;
+          const kidsHere = (kidsOf.get(ps) ?? []).some((k) => counts.get(k)! > from);
+          if (kidsHere) continue;
+          // (the narrowest bore of its gaskets on this plane)
+          let r = Infinity;
+          for (let j = from; j < Math.min(counts.get(ps)!, from + every); j++) r = Math.min(r, bodyAt(ps, j).bore / 2);
+          if (r > 1 && r < Infinity) holes.push({ x: ps[0].x, y: ps[0].y, r });
+        }
+        // (the X-ray of a whole load: plain sheets, one shape for all)
+        if (lite) add(shapes.box, sq, mat(M(g.side), M(card.thk), M(g.side), 0, M(z), 0), p.board);
+        else add(shapes.cardSheet(g.side, card.thk, holes), sq, mat(1, 1, 1, 0, M(z), 0), p.board);
       });
       return sq;
     }

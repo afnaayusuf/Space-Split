@@ -7,10 +7,16 @@ import { canRotate, canStack, type Group, type Line, type Pile, type Settings } 
  * corrugated square (`card`) under every kammprofile and double jacketed one.
  */
 export function pitchOf(g: Pick<Line, 'family' | 'od' | 'thk'>, s: Settings): number {
+  // (a kammprofile or double jacketed gasket has its own card under it, and no share of the sheets)
+  if (g.family === 'KAM' || g.family === 'DJ') return bodyOf(g, s);
+  return bodyOf(g, s) + s.sheet / Math.max(1, Math.round(s.sheetEvery ?? 1));
+}
+
+/** One gasket's own height in a stack, without the cardboard sheets: under a kammprofile or double jacketed one, its own corrugated card. */
+export function bodyOf(g: Pick<Line, 'family' | 'od' | 'thk'>, s: Settings): number {
   const thk = g.thk > 0 ? g.thk : 3;
   const body = g.family === 'SPW' ? Math.max(thk, g.od * (s.bow ?? 0)) : thk;
-  if (g.family === 'KAM' || g.family === 'DJ') return body + (s.card ?? s.sheet);
-  return body + s.sheet / Math.max(1, Math.round(s.sheetEvery ?? 1));
+  return g.family === 'KAM' || g.family === 'DJ' ? body + (s.card ?? s.sheet) : body;
 }
 
 /**
@@ -32,7 +38,7 @@ export function makePiles(lines: Line[], s: Settings): Pile[] {
     let extra = g.qty - base * count;
     for (let k = 0; k < count; k++) {
       const n = base + (extra-- > 0 ? 1 : 0);
-      out.push({ id: `${g.id}.${k + 1}`, line: g.id, od: g.od, bore: g.bore, thk, pitch: layer, h: +(n * layer).toFixed(2), n, kg: n * g.kg, x: 0, y: 0, depth: 0, stack, rotate: canRotate(g), ...(g.rib ? { rib: true } : {}), size: g.size ?? 0 });
+      out.push({ id: `${g.id}.${k + 1}`, line: g.id, od: g.od, bore: g.bore, thk, pitch: layer, body: bodyOf(g, s), h: +(n * layer).toFixed(2), n, kg: n * g.kg, x: 0, y: 0, depth: 0, stack, rotate: canRotate(g), ...(g.rib ? { rib: true } : {}), size: g.size ?? 0 });
     }
   }
   return out;

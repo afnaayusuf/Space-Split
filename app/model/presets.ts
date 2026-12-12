@@ -85,8 +85,9 @@ export const DEFAULTS: Settings = {
   ring: 40,
   pile: 35,
   wall: 35,
-  top: 25,
-  sheet: 1,
+  // 1 inch from the top gasket to the lid; 3 mm cardboard, a sheet to every 5 gaskets of a stack
+  top: 25.4,
+  sheet: 3,
   sheetEvery: 5,
   card: 1,
   // a gasket's height in a stack is its own thickness (and its share of cardboard), however wide
@@ -120,7 +121,7 @@ export const DEFAULTS: Settings = {
   crateSizes: CRATE_SIZES,
   sizeWall: 3,
   sizeBase: 10,
-  sizeTop: 15,
+  sizeTop: 25.4,
   sizeAlone: 800,
   uniform: true,
   stackShare: 0.8,
@@ -135,6 +136,9 @@ export const DEFAULTS: Settings = {
   tubes: true,
   searchSec: 60,
   freeSizes: true,
+  // different sizes stand on one another up to 10 % apart in OD, the bigger under (what the works' own boxes show: most
+  // of the stacks they made of two sizes were within 10 %)
+  stackPct: 10,
   lowLids: false,
   deckWall: 50,
   deckGap: 40,

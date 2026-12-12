@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { Object3D } from 'three';
 import type { Crate, Load, Plan, Settings, Vehicle } from '../model/types';
 import { targetX } from '../pack/load';
@@ -51,36 +51,16 @@ export function LoadView(p: Props) {
   const { plan } = p;
   const [no, setNo] = useState(0);
   const load: Load | null = plan.loads[Math.min(no, plan.loads.length - 1)] ?? null;
-  const [step, setStep] = useState<number | null>(null);
-  const [playing, setPlaying] = useState(false);
+  const step: number | null = null;
   const [view, setView] = useState<ViewName>('3d');
   const [xray, setXray] = useState(false);
   const [cog, setCog] = useState(true);
   const total = load?.placed.length ?? 0;
   const colors = useMemo(() => classColors(plan), [plan]);
 
-  // a new plan or another vehicle: show it all, stop playing
-  useEffect(() => {
-    setStep(null);
-    setPlaying(false);
-  }, [plan, no]);
   useEffect(() => {
     if (no >= plan.loads.length) setNo(0);
   }, [plan, no]);
-
-  // playback: one crate every 0.6 s
-  const stepRef = useRef(step);
-  stepRef.current = step;
-  useEffect(() => {
-    if (!playing) return;
-    const t = setInterval(() => {
-      const s = stepRef.current;
-      const next = s === null || s >= total ? 1 : s + 1;
-      setStep(next);
-      if (next >= total) setPlaying(false);
-    }, 600);
-    return () => clearInterval(t);
-  }, [playing, total]);
 
   // the selected crate's vehicle comes to the front
   useEffect(() => {
@@ -278,29 +258,6 @@ export function LoadView(p: Props) {
             </button>
           </div>
 
-          {total > 0 && (
-            <div className="timeline">
-              <button type="button" className="round small" aria-label="First crate" onClick={() => (setPlaying(false), setStep(1))}>
-                <Icon name="first" size={18} />
-              </button>
-              <button type="button" className="round small" aria-label="Previous crate" onClick={() => (setPlaying(false), setStep((s) => Math.max(1, (s ?? total) - 1)))}>
-                <Icon name="prev" size={18} />
-              </button>
-              <button type="button" className="round play" aria-label={playing ? 'Pause' : 'Play the loading'} onClick={() => setPlaying(!playing)}>
-                <Icon name={playing ? 'pause' : 'play'} size={20} />
-              </button>
-              <button type="button" className="round small" aria-label="Next crate" onClick={() => (setPlaying(false), setStep((s) => (s === null || s + 1 >= total ? null : s + 1)))}>
-                <Icon name="next" size={18} />
-              </button>
-              <button type="button" className="round small" aria-label="All crates" onClick={() => (setPlaying(false), setStep(null))}>
-                <Icon name="last" size={18} />
-              </button>
-              <Ticks total={total} at={shownStep} onSeek={(n) => (setPlaying(false), setStep(n >= total ? null : n))} />
-              <span className="counter">
-                <b>{shownStep}</b> / {total}
-              </span>
-            </div>
-          )}
         </LoadStage>
       </main>
     </div>
@@ -333,43 +290,5 @@ function Cog({ load, v }: { load: Load; v: Vehicle }) {
       <span className="cog-dot" />
       Centre of gravity {Math.abs(off) < 50 ? 'on target' : `${(Math.abs(off) / 1000).toFixed(1)} m ${off < 0 ? 'forward' : 'back'}`}
     </p>
-  );
-}
-
-/** The loading scale: a tick per crate, loaded ones in blue, a pointer at the current one. Click or drag to seek. */
-export function Ticks({ total, at, onSeek }: { total: number; at: number; onSeek: (n: number) => void }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const seek = (clientX: number) => {
-    const r = ref.current!.getBoundingClientRect();
-    const f = Math.min(1, Math.max(0, (clientX - r.left) / r.width));
-    onSeek(Math.max(1, Math.round(f * total)));
-  };
-  const count = Math.min(total, 90);
-  return (
-    <div
-      className="ticks"
-      ref={ref}
-      role="slider"
-      aria-label="Loading step"
-      aria-valuemin={1}
-      aria-valuemax={total}
-      aria-valuenow={at}
-      tabIndex={0}
-      onPointerDown={(e) => {
-        (e.target as HTMLElement).setPointerCapture?.(e.pointerId);
-        seek(e.clientX);
-      }}
-      onPointerMove={(e) => e.buttons === 1 && seek(e.clientX)}
-      onKeyDown={(e) => {
-        if (e.key === 'ArrowRight') onSeek(Math.min(total, at + 1));
-        if (e.key === 'ArrowLeft') onSeek(Math.max(1, at - 1));
-      }}
-    >
-      {Array.from({ length: count }, (_, i) => {
-        const n = Math.round(((i + 1) / count) * total);
-        return <i key={i} className={n <= at ? 'on' : ''} />;
-      })}
-      <span className="pointer" style={{ left: `${(at / total) * 100}%` }} />
-    </div>
   );
 }

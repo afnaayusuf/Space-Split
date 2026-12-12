@@ -3,11 +3,13 @@ import { DEFAULTS } from '../model/presets';
 import type { Plan, Settings } from '../model/types';
 import { Toggle } from './SettingsSheet';
 
-const MAX = 100;
-const STEP = 5;
+const IN = 25.4;
+/** The slider, in inches: up to 4, by quarters. */
+const MAX = 4;
+const STEP = 0.25;
 
 /** The headroom in use: standard boxes have their own, crates made to measure the general one. */
-export const headroomOf = (s: Settings) => (s.useSizes ? (s.sizeTop ?? DEFAULTS.sizeTop ?? 15) : s.top);
+export const headroomOf = (s: Settings) => (s.useSizes ? (s.sizeTop ?? DEFAULTS.sizeTop ?? IN) : s.top);
 
 /**
  * Headroom under the lid, as a slider. One figure for every crate: it sets the
@@ -22,7 +24,9 @@ export function Headroom({ settings, plan, busy, onChange }: { settings: Setting
   const commit = () => {
     if (v !== value) onChange({ ...settings, top: v, sizeTop: v });
   };
-  const tuned = settings.useSizes ? (DEFAULTS.sizeTop ?? 15) : DEFAULTS.top;
+  const tuned = settings.useSizes ? (DEFAULTS.sizeTop ?? IN) : DEFAULTS.top;
+  // (shown and set in inches; kept in mm)
+  const inch = Math.round((v / IN) * 100) / 100;
   const m3 = plan.crates.reduce((a, c) => a + (c.outer.L * c.outer.W * c.outer.H) / 1e9, 0);
 
   return (
@@ -30,8 +34,8 @@ export function Headroom({ settings, plan, busy, onChange }: { settings: Setting
       <header className="headroom-head">
         <p className="eyebrow">Headroom under the lid</p>
         <b className="headroom-value">
-          {v}
-          <i> mm</i>
+          {inch}
+          <i> in · {Math.round(v * 10) / 10} mm</i>
         </b>
       </header>
       <input
@@ -39,18 +43,18 @@ export function Headroom({ settings, plan, busy, onChange }: { settings: Setting
         min={0}
         max={MAX}
         step={STEP}
-        value={Math.min(MAX, v)}
-        onChange={(e) => setV(Number(e.target.value))}
+        value={Math.min(MAX, inch)}
+        onChange={(e) => setV(+(Number(e.target.value) * IN).toFixed(2))}
         onPointerUp={commit}
         onKeyUp={commit}
         onBlur={commit}
-        aria-label="Headroom under the lid, mm"
-        aria-valuetext={`${v} millimetres`}
+        aria-label="Headroom under the lid, inches"
+        aria-valuetext={`${inch} inches`}
       />
       <div className="headroom-scale" aria-hidden="true">
         <span>0</span>
         <span>{MAX / 2}</span>
-        <span>{MAX} mm</span>
+        <span>{MAX} in</span>
       </div>
       <p className="small muted headroom-note">
         {busy ? (
@@ -64,7 +68,7 @@ export function Headroom({ settings, plan, busy, onChange }: { settings: Setting
           <>
             {' · '}
             <button type="button" className="link" onClick={() => onChange({ ...settings, top: DEFAULTS.top, sizeTop: DEFAULTS.sizeTop })}>
-              back to the works' {tuned} mm
+              back to {Math.round((tuned / IN) * 100) / 100} in
             </button>
           </>
         )}
