@@ -37,7 +37,7 @@ The 3D view shows the container as its floor and walls (the walls between the
 camera and the load drop away from any angle) and each crate as a box painted
 in its layout's colour, with its number and size printed on every face, as
 cargo-loading programs draw them. It has views from the side, top and
-rear, an X-ray of the crate contents, the centre of gravity against its target,
+rear, an X-ray of the crate contents, the centre of gravity against its target (in the card over the view),
 the load on each axle against its limit, and the loading order played crate by
 crate. Picking a crate on the truck turns it see-through and lifts its stacks out
 to hang above it. Each crate also opens on its own with
@@ -206,10 +206,10 @@ lists' own boxes on the same trailer.
 
 **The tube engine** (`app/pack/tubes.ts`; Settings → *Tube engine*, on; off runs the previous engine,
 `app/pack/sizes.ts`, kept as it was). The works' rules: nested gaskets 40 mm clear of the bore and of each other;
-stacks side by side 35 mm apart and 35 mm from the crate walls; 300 kg a crate; 1 inch from the top gasket to the
+stacks side by side 35 mm apart and 10 mm from the crate walls; 300 kg a crate; 1 inch from the top gasket to the
 lid. A column is a stack on the crate floor with the stacks nested in its bore (and in theirs). Its cardboard comes in
-3 mm sheets (`sheet`), full squares as wide as the column's biggest gasket: a sheet under every 5 gaskets
-(`sheetEvery`) of every stack of the column, all of them on the same sheets — a plane of gaskets on each, the nested
+3 mm sheets (`sheet`), full squares as wide as the column's biggest gasket: a sheet under every gasket
+(`sheetEvery` 1: N gaskets, N sheets) of every stack of the column, all of them on the same sheets — a plane of gaskets on each, the nested
 ones lying beside the one round them; a sheet has holes only where a bore has nothing on that plane. A plane is as
 high as the most any of its stacks has on it, the column the sum of its planes and sheets (`planesOf`). A nested
 stack has no more gaskets than the stack whose bore holds it, so it never rises above it. A stack is one size, or a

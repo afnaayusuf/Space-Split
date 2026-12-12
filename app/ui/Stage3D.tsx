@@ -32,7 +32,6 @@ interface LoadProps {
   colorOf: (line: string) => string;
   step: number | null;
   xray: boolean;
-  cog: boolean;
   view: ViewName;
   selected: string | null;
   dark: boolean;
@@ -58,7 +57,6 @@ export function LoadStage(p: LoadProps) {
   }, [stage, p.load, p.vehicle, p.crates, p.settings, p.colorOf, p.dark, p.truck]);
   useEffect(() => stage?.setStep(p.step ?? Infinity, true), [stage, p.step]);
   useEffect(() => stage?.setXray(p.xray), [stage, p.xray, p.load]);
-  useEffect(() => stage?.setCog(p.cog), [stage, p.cog, p.load]);
   useEffect(() => stage?.select(p.selected), [stage, p.selected, p.load]);
   useEffect(() => {
     if (!firstView.current) stage?.setView(p.view);
@@ -101,7 +99,7 @@ export function CrateStage(p: CrateProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [stage, p.crate, p.settings, p.colorOf, p.dark]);
   useEffect(() => stage?.setExplode(p.explode, p.crate), [stage, p.explode, p.crate]);
-  useEffect(() => stage?.focusSquare(p.focus, p.colorOf), [stage, p.focus, p.crate, p.settings, p.colorOf, p.dark]);
+  useEffect(() => stage?.focusSquare(p.focus), [stage, p.focus, p.crate, p.settings, p.colorOf, p.dark]);
   useEffect(() => {
     if (shown.current) stage?.setView(p.view);
   }, [stage, p.view]);

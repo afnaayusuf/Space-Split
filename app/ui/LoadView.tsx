@@ -54,7 +54,6 @@ export function LoadView(p: Props) {
   const step: number | null = null;
   const [view, setView] = useState<ViewName>('3d');
   const [xray, setXray] = useState(false);
-  const [cog, setCog] = useState(true);
   const total = load?.placed.length ?? 0;
   const colors = useMemo(() => classColors(plan), [plan]);
 
@@ -201,7 +200,6 @@ export function LoadView(p: Props) {
           colorOf={p.colorOf}
           step={step}
           xray={xray}
-          cog={cog}
           view={view}
           selected={p.selected}
           dark={p.dark}
@@ -252,9 +250,6 @@ export function LoadView(p: Props) {
             <span className="tool-gap" />
             <button type="button" className={`round${xray ? ' is-on' : ''}`} aria-pressed={xray} title="See inside the crates" aria-label="See inside the crates" onClick={() => setXray(!xray)}>
               <Icon name="xray" />
-            </button>
-            <button type="button" className={`round${cog ? ' is-on' : ''}`} aria-pressed={cog} title="Centre of gravity" aria-label="Centre of gravity" onClick={() => setCog(!cog)}>
-              <Icon name="cog" />
             </button>
           </div>
 

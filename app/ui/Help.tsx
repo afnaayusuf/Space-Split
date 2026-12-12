@@ -61,7 +61,7 @@ const TOPICS: { id: string; title: string; body: ReactNode }[] = [
         </p>
         <p>
           <b>The tube engine</b> (on by default; off: the previous engine, kept as it was). A column is a stack on the crate floor with the stacks nested in its bore.
-          Its cardboard comes in 3 mm sheets as wide as the column's biggest gasket, full squares: one under every <i>Gaskets to a cardboard</i> (5) gaskets of each
+          Its cardboard comes in 3 mm sheets as wide as the column's biggest gasket, full squares: one under every gasket (<i>Gaskets to a cardboard</i>, 1) of each
           stack, every stack of the column on the same sheets, the nested gaskets lying on them beside the one round them; a sheet has a hole only where a bore has
           nothing on it. A nested stack has <b>no more gaskets than the stack round it</b>: it never rises above it. A gasket of another size may go on a stack if it
           is at most <i>Another size on a stack</i> (10 %) smaller in OD than the gasket under it and its ring rests on that ring (a tenth of its width at least):
@@ -149,7 +149,7 @@ const TOPICS: { id: string; title: string; body: ReactNode }[] = [
         </p>
         <p>
           <b>Centre of gravity.</b> The ideal point lies between the kingpin (or front axle) and the rear axles, in proportion to what each may carry (the green line on the deck).
-          The rows are ordered to bring the centre of gravity (the blue pin) onto it; a short load may start back from the front wall, which then needs blocking. Each row is mirrored
+          The rows are ordered to bring the centre of gravity onto it; a short load may start back from the front wall, which then needs blocking. Each row is mirrored
           if that keeps the load even side to side. The bars on the right show the load on each bearing point against its limit.
         </p>
         <p>
@@ -160,7 +160,7 @@ const TOPICS: { id: string; title: string; body: ReactNode }[] = [
         </p>
         <p>
           <b>Each crate's centre of gravity.</b> After a crate is filled, its piles are moved about its grid, heaviest first, to bring its centre of gravity to the middle; the
-          truck's centre of gravity is then worked out from each crate's own, where it stands. Both show as a blue pin.
+          truck's centre of gravity is then worked out from each crate's own, where it stands.
         </p>
       </>
     ),
@@ -179,7 +179,7 @@ const TOPICS: { id: string; title: string; body: ReactNode }[] = [
             The Crates screen shows one crate open, every layer drawn. The pull-apart button floats the squares apart, each tagged with its packing order and how many gaskets
             it carries (no tags on a crate of more than 40 squares, where they would hide one another); the Packing order list says where each square went.
           </li>
-          <li>The round buttons give the 3D, side, top and rear views; the scan button shows inside the crates; the target button shows the centre of gravity.</li>
+          <li>The round buttons give the 3D, side, top and rear views; the scan button shows inside the crates.</li>
           <li>The card over the view says how much of the container's space and payload the load takes, and how far the centre of gravity is from the ideal point.</li>
           <li>
             The container is drawn as its floor and walls; the walls between you and the load drop away whichever way you turn. Each crate is painted in its

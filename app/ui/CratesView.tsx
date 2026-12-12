@@ -46,12 +46,15 @@ export function CratesView(p: Props) {
   const column = useMemo(() => (sel && focus !== null ? columnOf(sel, focus) : []), [sel, focus]);
   // the column's gaskets, one row to a size: the same gasket from every stack and line of the column together
   const opened = useMemo(() => {
-    const rows = new Map<string, { id: string; od: number; bore: number; lines: string[]; n: number; places: Set<string>; nested: boolean }>();
+    const rows = new Map<string, { id: string; od: number; bore: number; lines: string[]; n: number; places: Set<string>; nested: boolean; on: number }>();
     for (const j of column) {
       const pg = sel!.groups[j];
       for (const q of pg.group.piles) {
         const key = `${q.od.toFixed(1)}x${q.bore.toFixed(1)}`;
-        const r = rows.get(key) ?? { id: key, od: q.od, bore: q.bore, lines: [], n: 0, places: new Set<string>(), nested: q.depth > 0 };
+        // (a smaller size on a bigger one in a stack: the OD of the gasket it stands on)
+        const under = pg.group.piles.find((u) => u.depth === q.depth && Math.abs(u.x - q.x) < 1e-6 && Math.abs(u.y - q.y) < 1e-6 && (u.k0 ?? 0) + u.n === (q.k0 ?? -1) && Math.abs(u.od - q.od) > 0.5);
+        const r = rows.get(key) ?? { id: key, od: q.od, bore: q.bore, lines: [], n: 0, places: new Set<string>(), nested: q.depth > 0, on: 0 };
+        if (under) r.on = under.od;
         r.n += q.n;
         if (!r.lines.includes(q.line)) r.lines.push(q.line);
         r.places.add(`${Math.round((pg.x + pg.group.side / 2 + q.x) / 10)},${Math.round((pg.y + pg.group.side / 2 + q.y) / 10)}`);
@@ -68,7 +71,17 @@ export function CratesView(p: Props) {
       sel
         ? columnsOf(sel).map((col, n) => {
             const piles = col.flatMap((j) => sel.groups[j].group.piles);
-            return { i: col[0], no: n + 1, col, side: Math.max(...col.map((j) => sel.groups[j].group.side)), pieces: piles.reduce((a, q) => a + q.n, 0), sizes: new Set(piles.map((q) => `${q.od.toFixed(1)}x${q.bore.toFixed(1)}`)).size };
+            const sizeOf = (q: (typeof piles)[number]) => `${q.od.toFixed(1)}x${q.bore.toFixed(1)}`;
+            return {
+              i: col[0],
+              no: n + 1,
+              col,
+              side: Math.max(...col.map((j) => sel.groups[j].group.side)),
+              pieces: piles.reduce((a, q) => a + q.n, 0),
+              sizes: new Set(piles.map(sizeOf)).size,
+              stacked: new Set(piles.filter((q) => q.depth === 0).map(sizeOf)).size,
+              nested: new Set(piles.filter((q) => q.depth > 0).map(sizeOf)).size,
+            };
           })
         : [],
     [sel],
@@ -207,7 +220,7 @@ export function CratesView(p: Props) {
                           </b>
                           <span className="muted small clip">
                             {sls.length ? `SL ${sls.join(', ')} · ` : ''}
-                            {q.nested ? 'nested in the bore' : 'the stack itself'}
+                            {q.nested ? 'nested, no higher than the stack round it' : q.on ? `on the ${n0(q.on)} mm, ${(((q.on - q.od) / q.on) * 100).toFixed(1)} % smaller` : 'the stack itself'}
                             {q.places.size > 1 ? ` · ${q.places.size} stacks` : ''}
                           </span>
                         </span>
@@ -230,7 +243,9 @@ export function CratesView(p: Props) {
                     <span className="order-no">{o.no}</span>
                     <span className="grow">
                       <b>{n0(o.side)} mm stack</b>
-                      <span className="muted small">{o.sizes > 1 ? `${plural(o.sizes, 'size')}: ${o.sizes - 1} nested inside` : 'one size'}</span>
+                      <span className="muted small">
+                        {o.sizes > 1 ? [o.stacked > 1 ? `${o.stacked} sizes stacked` : 'one size', o.nested ? `${plural(o.nested, 'size')} nested inside` : ''].filter(Boolean).join(' · ') : 'one size'}
+                      </span>
                     </span>
                     <b>{n0(o.pieces)}</b>
                   </li>

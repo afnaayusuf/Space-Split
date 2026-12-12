@@ -49,7 +49,7 @@ const GAPS_BEFORE: Record<string, unknown> = { ring: 15, pile: 10, wall: 10 };
 const GAPS_V3: Record<string, unknown> = { pile: 50 };
 
 /** Saved settings carry this, so each upgrade of the defaults runs once and never resets a value chosen later. */
-const SETTINGS_VERSION = 13;
+const SETTINGS_VERSION = 14;
 
 /**
  * Before version 11: 50 mm nested and to the walls, 10 mm between stacks, a spiral wound gasket at least 1 % of its OD
@@ -59,6 +59,9 @@ const BEFORE_V11: Record<string, unknown> = { ring: 50, ringSmall: 50, pile: 10,
 
 /** Before version 13: 1 mm cardboard, 25 mm under a made-to-measure lid and 15 mm under a standard box's. Since: 3 mm, 1 inch under every lid. */
 const BEFORE_V13: Record<string, unknown> = { sheet: 1, top: 25, sizeTop: 15 };
+
+/** Before version 14: a sheet to every 5 gaskets, 35 mm to the crate walls. Since: a sheet under every gasket, 10 mm. */
+const BEFORE_V14: Record<string, unknown> = { sheetEvery: 5, wall: 35 };
 
 /** Settings as saved, with anything missing (a newer version's fields) from the defaults and anything dropped left out. */
 export function loadSettings(): Settings {
@@ -95,6 +98,8 @@ export function loadSettings(): Settings {
   if (!(Number(s.version) >= 12) && s.tiers === 3) out.tiers = defaults.tiers;
   // 3 mm cardboard and an inch of headroom: values still at the old defaults move on
   if (!(Number(s.version) >= 13)) for (const [k, was] of Object.entries(BEFORE_V13)) if (s[k] === was) out[k] = defaults[k];
+  // a cardboard under every gasket, 10 mm to the walls: values still at the old defaults move on
+  if (!(Number(s.version) >= 14)) for (const [k, was] of Object.entries(BEFORE_V14)) if (s[k] === was) out[k] = defaults[k];
   return out as unknown as Settings;
 }
 

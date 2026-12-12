@@ -323,7 +323,8 @@ export function packTubes(piles: Pile[], s: Settings, deckW: number, list: StdSi
     // (the discs with half their clear space round them cannot overlap, and lie in the bore less half the least)
     const least = Math.min(...discs.map((d) => d.g));
     if (discs.reduce((a, d) => a + (d.r + d.g / 2) ** 2, 0) > (B - least / 2) ** 2 + 1e-6) return null;
-    const key = `${h.z.bore}|${discs.map((d) => `${d.r},${d.g}`).join(';')}`;
+    // (by the narrowest bore its stacks pass, not its bottom size's)
+    const key = `${B}|${discs.map((d) => `${d.r},${d.g}`).join(';')}`;
     if (!plans.has(key)) plans.set(key, inBore(B, discs, h.plan));
     return plans.get(key)!;
   };
@@ -350,8 +351,55 @@ export function packTubes(piles: Pile[], s: Settings, deckW: number, list: StdSi
     while (n > 0 && n * body + Math.ceil(n / every - 1e-9) * sheet > T + E) n--;
     return n;
   };
-  /** A column's height: its planes, each as high as the most any of its stacks has on it, and the sheets. */
-  const colH = (root: Tube): number => (root.kids.length ? planesOf(bodies(root, []), sheet, every).height : root.h);
+  /**
+   * A column's height: its planes, each as high as the most any of its stacks has on it, and the sheets — as
+   * `planesOf` reckons it, from the stacks' runs of one gasket (asked again and again while stacks are filled).
+   */
+  const colH = (root: Tube): number => {
+    if (!root.kids.length) return root.h;
+    // each stack's runs: from gasket s to e (not e), each gasket `b` high
+    const stacks: { s: number; e: number; b: number }[][] = [];
+    const walk = (t: Tube) => {
+      const runs: { s: number; e: number; b: number }[] = [];
+      let j = 0;
+      for (const x of t.segs) {
+        runs.push({ s: j, e: j + x.n, b: x.l.body });
+        j += x.n;
+      }
+      stacks.push(runs);
+      t.kids.forEach(walk);
+    };
+    walk(root);
+    const P = Math.max(...stacks.map((r) => Math.ceil((r.length ? r[r.length - 1].e : 0) / every - 1e-9)));
+    if (every === 1) {
+      // a plane to a gasket: between two run ends every plane is as high as the highest gasket there
+      const cuts = [...new Set(stacks.flatMap((r) => r.flatMap((x) => [x.s, x.e])))].sort((a, b) => a - b);
+      let h = 0;
+      for (let i = 0; i + 1 < cuts.length; i++) {
+        const a = cuts[i];
+        let most = 0;
+        for (const r of stacks) for (const x of r) if (x.s <= a && a < x.e && x.b > most) most = x.b;
+        if (most > 0) h += (cuts[i + 1] - a) * (sheet + most);
+      }
+      return h;
+    }
+    let h = 0;
+    for (let p = 0; p < P; p++) {
+      const lo = p * every;
+      const hi = lo + every;
+      let most = 0;
+      for (const r of stacks) {
+        let sum = 0;
+        for (const x of r) {
+          const n = Math.min(hi, x.e) - Math.max(lo, x.s);
+          if (n > 0) sum += n * x.b;
+        }
+        if (sum > most) most = sum;
+      }
+      h += sheet + most;
+    }
+    return h;
+  };
   /**
    * How many gaskets what stands in a tube's bore may have: as many as the tube has, up to the plane under its first
    * gasket that takes nothing in its bore (ribs across it, or a size too small to nest in).
@@ -476,8 +524,10 @@ export function packTubes(piles: Pile[], s: Settings, deckW: number, list: StdSi
     if (!under || under === z || !onTo(z, under) || t.segs.some((x) => !x.l.proto.stack)) return 0;
     const was = { segs: t.segs.map((x) => ({ ...x })), n: t.n, kg: t.kg };
     const put = pile(t, root, z, T, room, left, zl, 0, t.n + most);
-    // (what stands in its bore still under all it reaches, and in every size of it it passes: else as it was)
-    if (put > 0 && t.kids.some((k) => k.n > reach(t) || !goesInT(k.z, t))) {
+    // (what stands in its bore still under all it reaches, in every size of it it passes, and laid out afresh in its
+    // narrowest bore: else as it was)
+    const plan = put > 0 && t.kids.length ? inBore(boreOf(t) / 2, t.discs) : t.plan;
+    if (put > 0 && (!plan || t.kids.some((k) => k.n > reach(t) || !goesInT(k.z, t)))) {
       for (let i = 0; i < t.segs.length; i++) {
         const add = t.segs[i].n - (was.segs[i]?.n ?? 0);
         left[t.segs[i].l.i] += add;
@@ -489,15 +539,17 @@ export function packTubes(piles: Pile[], s: Settings, deckW: number, list: StdSi
       t.h = ownH(t.segs);
       return 0;
     }
+    if (plan) t.plan = plan;
     return put;
   };
   /** How many of size z a column would take on top (tried, then undone). */
   const roomFor = (r: Tube, z: TSize, T: number, room: number, left: Int32Array, zl: Int32Array): number => {
-    const was = { segs: r.segs.map((x) => ({ ...x })), n: r.n, kg: r.kg };
+    const was = { segs: r.segs.map((x) => ({ ...x })), n: r.n, kg: r.kg, plan: r.plan };
     const k = topUp(r, r, z, T, room, left.slice(), zl.slice());
     r.segs = was.segs;
     r.n = was.n;
     r.kg = was.kg;
+    r.plan = was.plan;
     r.h = ownH(r.segs);
     return k;
   };
@@ -544,11 +596,14 @@ export function packTubes(piles: Pile[], s: Settings, deckW: number, list: StdSi
     const open: Tube[] = []; // the tubes with a bore, tightest first
     const rootOf = new Map<Tube, Tube>();
     let kg = 0;
+    const openBore: number[] = [];
     const opens = (t: Tube) => {
       if (!t.z.host || reach(t) <= 0) return;
+      const b = boreOf(t);
       let i = open.length;
-      while (i > 0 && boreOf(open[i - 1]) > boreOf(t)) i--;
+      while (i > 0 && openBore[i - 1] > b) i--;
       open.splice(i, 0, t);
+      openBore.splice(i, 0, b);
     };
     const make = (z: TSize, high = T) => makeTube(z, high, cap.kg - kg, left, zl, kg <= E ? cap.first : 0);
     const onFloor = (z: TSize) => {
@@ -974,11 +1029,14 @@ export function packTubes(piles: Pile[], s: Settings, deckW: number, list: StdSi
     const rootOf = new Map<Tube, Tube>();
     const colKg = new Map<Tube, number>();
     const open: Tube[] = [];
+    const openBore: number[] = [];
     const opens = (t: Tube) => {
       if (!t.z.host || reach(t) <= 0) return;
+      const b = boreOf(t);
       let i = open.length;
-      while (i > 0 && boreOf(open[i - 1]) > boreOf(t)) i--;
+      while (i > 0 && openBore[i - 1] > b) i--;
       open.splice(i, 0, t);
+      openBore.splice(i, 0, b);
     };
     const kept = (h: TSize, z: TSize) => {
       const want = keep?.get(h);
@@ -1011,7 +1069,11 @@ export function packTubes(piles: Pile[], s: Settings, deckW: number, list: StdSi
             if (r.kg === was.get(r)) continue;
             colKg.set(r, colKg.get(r)! + r.kg - was.get(r)!);
             // (a host size on top: its bore is the column's while what is in it reaches)
-            open.splice(open.indexOf(r), open.includes(r) ? 1 : 0);
+            const at = open.indexOf(r);
+            if (at >= 0) {
+              open.splice(at, 1);
+              openBore.splice(at, 1);
+            }
             opens(r);
           }
       }
@@ -1063,13 +1125,17 @@ export function packTubes(piles: Pile[], s: Settings, deckW: number, list: StdSi
       let kg = 0;
       let env = 0;
       const least = Math.min(...list.map((c) => c.side));
+      // (the widest square the floor still holds, kept as squares go on: a wider one finds no spot, so is not looked for)
+      let wide = floor.widest;
       for (const c of list) {
-        if (floor.largest < (least + gap) ** 2 - E) break;
+        if (wide < least + gap - E) break;
+        if (c.side + gap > wide + E) continue;
         if (c.tall > T + E || (took.length && kg + c.kg > cap.kg + E)) continue;
         if (c.side + 2 * wall > Math.min(inner.L, inner.W) + E) continue;
         const spot = floor.find(c.side + gap, c.side + gap, false, 'corner');
         if (!spot) continue;
         floor.place(spot);
+        wide = floor.widest;
         took.push(c);
         cols.push({ root: c.t, x: wall + spot.x, y: wall + spot.y });
         kg += c.kg;

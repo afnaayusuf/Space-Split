@@ -28,6 +28,11 @@ export class MaxRects {
     return this.free.reduce((a, f) => Math.max(a, f.w * f.h), 0);
   }
 
+  /** The widest square any free rectangle holds: nothing wider finds a spot, anything as wide or narrower does. */
+  get widest(): number {
+    return this.free.reduce((a, f) => Math.max(a, Math.min(f.w, f.h)), 0);
+  }
+
   /**
    * Best spot for a w×h item: 'corner' keeps items toward x = 0 then y = 0,
    * 'fit' takes the free rectangle it fills most closely (best short side).

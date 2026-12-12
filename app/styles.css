@@ -2214,6 +2214,13 @@ kbd {
 .contents b {
   font-weight: 500;
 }
+.contents li > b {
+  flex: none;
+  white-space: nowrap;
+}
+.contents .grow {
+  overflow: hidden;
+}
 .contents-long {
   border-top: 0;
   padding-top: 0;

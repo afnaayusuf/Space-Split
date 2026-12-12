@@ -396,7 +396,6 @@ export default function App() {
               colorOf={colorOf}
               step={null}
               xray={false}
-              cog={false}
               view="3d"
               selected={null}
               dark={dark}

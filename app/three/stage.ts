@@ -4,7 +4,7 @@ import type { Crate, Load, Settings } from '../model/types';
 import { Contents, LoadXray, ShapeCache, type SquareProxy } from './contents';
 import { columnOf, columnsOf } from '../pack/column';
 import { dressTruck } from './custom';
-import { buildVehicle, contactShadow, CRATE_COLORS, DARK, LIGHT, M, placeAt, sizeTag, squareTag, type Palette } from './models';
+import { buildVehicle, contactShadow, CRATE_COLORS, DARK, LIGHT, M, placeAt, squareTag, type Palette } from './models';
 import { buildContainer, buildCratePlanes, buildLabelledCrate, CONTAINER_DARK, CONTAINER_LIGHT, type LabelledCrate } from './realism';
 
 export type ViewName = '3d' | 'side' | 'top' | 'rear';
@@ -79,7 +79,6 @@ export class Stage {
   private root = new THREE.Group();
   private shapes = new ShapeCache();
   private shown: Shown[] = [];
-  private cogMarks = new THREE.Group();
   private shadow: THREE.Mesh | null = null;
   /** The sun: its shadow is fitted to what is shown. */
   private key = new THREE.DirectionalLight('#ffffff', 0.9);
@@ -119,7 +118,6 @@ export class Stage {
   private disposed = false;
   private settings: Settings | null = null;
   private colorOf: (line: string) => string = () => '#9aa';
-  private cogOn = true;
   private onDown = (e: PointerEvent) => (this.down = { x: e.clientX, y: e.clientY });
   private onUp = (e: PointerEvent) => {
     if (Math.hypot(e.clientX - this.down.x, e.clientY - this.down.y) > 5) return;
@@ -232,7 +230,6 @@ export class Stage {
     this.live.clear();
     this.xrayMesh = null;
     this.holder = null;
-    this.cogMarks = new THREE.Group();
     this.shadow = null;
     this.floorShade = null;
     this.shownGen++;
@@ -309,9 +306,6 @@ export class Stage {
         this.invalidate();
       });
     }
-    this.buildCog(load, vehicle, deck);
-    holder.add(this.cogMarks);
-    this.cogMarks.visible = this.cogOn;
     const front = box ? 0.6 : vehicle.kind === 'rigid' ? 3.5 : 6.5;
     this.ground(L + front + 3, M(vehicle.W) + 3, -front / 2 + 0.6);
 
@@ -383,9 +377,9 @@ export class Stage {
   /**
    * Opens up the column a square of the open crate stands in (the square and every square above or below it):
    * each of its squares rises above the one below, its cardboard set aside and its gaskets one level per size,
-   * the widest at the bottom, each size labelled. The rest of the crate stays as packed. Null closes it again.
+   * the widest at the bottom (named in the crate's pane). The rest of the crate stays as packed. Null closes it again.
    */
-  focusSquare(i: number | null, colorOf: (line: string) => string) {
+  focusSquare(i: number | null) {
     if (!this.open || !this.openGroup) return;
     for (const t of this.focusTags) {
       this.openGroup.remove(t);
@@ -408,7 +402,7 @@ export class Stage {
     const sheet = this.settings?.sheet ?? 1;
     const col = columnOf(c, i); // bottom up
     // every stack of the column: its gasket, the place it stands in (plan), and how tall it is drawn (m)
-    const parts: { j: number; k: number; od: number; bore: number; n: number; line: string; place: string; height: number; bottom: number; edge: number }[] = [];
+    const parts: { j: number; k: number; od: number; bore: number; n: number; line: string; place: string; height: number; bottom: number }[] = [];
     for (const j of col) {
       const pg = c.groups[j];
       const g = pg.group;
@@ -425,7 +419,6 @@ export class Stage {
           // (the tube engine: each stack its own height, from its base)
           height: g.tubes ? M(q.h) : M(tops[(q.from ?? 0) + q.n - 1] + q.thk - tops[q.from ?? 0]),
           bottom: g.tubes ? M(q.base ?? 0) : M(tops[q.from ?? 0]),
-          edge: this.open!.squares[j].position.x + M(q.x) + M(q.od / 2),
         }),
       );
     }
@@ -439,9 +432,7 @@ export class Stage {
     const widest = Math.max(...col.map((j) => c.groups[j].group.side));
     const gapLevel = Math.max(0.04, M(widest) * 0.06);
     const lifts = new Map<number, number[]>(col.map((j) => [j, new Array<number>(c.groups[j].group.piles.length).fill(0)]));
-    const ks = Math.min(0.8, Math.max(0.13, M(widest) * 0.55)); // labels in step with the stack, small beside small stacks
     const first = this.open.squares[col[0]].position;
-    const floor = first.y - M(c.groups[col[0]].z);
     let at = Math.min(...col.map((j) => M(c.groups[j].z)));
     let top = at;
     for (const level of [...bySize.values()].sort((a, b) => b[0].od - a[0].od || b[0].bore - a[0].bore)) {
@@ -451,13 +442,8 @@ export class Stage {
         lifts.get(q.j)![q.k] = at + h - M(c.groups[q.j].z) - q.bottom;
         places.set(q.place, h + q.height + M(sheet));
       }
+      // (each size's name and count are in the crate's pane, one list for the stack: no labels in the view)
       const height = Math.max(...places.values()) - M(sheet);
-      const pcs = level.reduce((a, q) => a + q.n, 0);
-      const tag = sizeTag(`${Math.round(level[0].od)} × ${Math.round(level[0].bore)} mm`, `${pcs} pcs${places.size > 1 ? ` · ${places.size} stacks` : ''}`, colorOf(level[0].line));
-      tag.scale.set(ks, ks / 4, 1);
-      tag.position.set(Math.max(...level.map((q) => q.edge)) + 0.06, floor + at + height / 2, first.z);
-      this.openGroup.add(tag);
-      this.focusTags.push(tag);
       top = at + height;
       at += height + gapLevel;
     }
@@ -489,38 +475,6 @@ export class Stage {
       }
     });
     this.open.sync();
-  }
-
-  private buildCog(load: Load | null, v: Load['vehicle'], deck: number) {
-    if (!load || !load.placed.length) return;
-    const x = M(load.cog.x);
-    const z = M(v.W / 2 - load.cog.y);
-    const y = deck + M(load.cog.z);
-    // drawn last and through everything, so the pin shows inside a full load
-    const blue = new THREE.MeshBasicMaterial({ color: this.palette.accent, transparent: true, opacity: 0.95, depthTest: false, depthWrite: false });
-    const dot = new THREE.Mesh(new THREE.SphereGeometry(0.13, 20, 12), blue);
-    dot.position.set(x, y, z);
-    dot.renderOrder = 10;
-    const halo = new THREE.Mesh(new THREE.SphereGeometry(0.24, 20, 12), new THREE.MeshBasicMaterial({ color: this.palette.accent, transparent: true, opacity: 0.22, depthTest: false, depthWrite: false }));
-    halo.position.copy(dot.position);
-    halo.renderOrder = 9;
-    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, y - deck + 0.6, 6), blue);
-    stem.position.set(x, (y + deck - 0.6) / 2 + 0.3, z);
-    stem.renderOrder = 10;
-    const ring = new THREE.Mesh(new THREE.RingGeometry(0.16, 0.2, 32), new THREE.MeshBasicMaterial({ color: this.palette.accent, side: THREE.DoubleSide }));
-    ring.rotation.x = -Math.PI / 2;
-    ring.position.set(x, deck + 0.01, z);
-    // the ideal point: a line across the deck
-    const t = M(load.target);
-    const line = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.005, M(v.W)), new THREE.MeshBasicMaterial({ color: this.palette.mint }));
-    line.position.set(t, deck + 0.006, 0);
-    this.cogMarks.add(halo, dot, stem, ring, line);
-  }
-
-  setCog(on: boolean) {
-    this.cogOn = on;
-    this.cogMarks.visible = on;
-    this.invalidate();
   }
 
   // ---------------------------------------------------------------- state
