@@ -64,9 +64,11 @@ const TOPICS: { id: string; title: string; body: ReactNode }[] = [
           with its bore cut out, so a stack nested in the bore stands on the crate floor, not on the cardboard round it, and every stack is as high as its own gaskets'
           thickness plus their cardboard. A stack is one gasket size, its lines one on another (never another size on top; a size's ribbed lines go on its plain ones,
           and what is nested in it stays under the ribs). The crates can be no fewer than the order's weight over 300 kg, rounded up, nor than its big gaskets that
-          share no floor and nest in nothing: that bound is the target. The whole order is nested first (every gasket into the tightest bore anywhere) at a few stack
-          heights, and the columns crated by a search; crate by crate is tried too; the better plan is then improved — a few crates at a time emptied and packed
-          again — until it reaches the bound or the search time is up (<i>Search for fewer crates, at most</i>, 60 s). Last, stacks of one size side by side in a
+          share no floor and nest in nothing: that bound is the target. Nesting comes first, always: the whole order is nested (every gasket into the tightest bore
+          anywhere that takes it) at a few stack heights, and also with each size that has a bore spread over twice as many stacks, so more bores take what would
+          stand on its own (stacks left with nothing in them go back together). Only then are crates made round the nested columns; the search moves whole columns
+          between crates and never takes a gasket out of a bore to fill a floor. Of the nestings, the one in the fewest crates, then the most nested. The crates are
+          improved a few at a time until the bound or the search time (<i>Search for fewer crates, at most</i>, 60 s). Last, stacks of one size side by side in a
           crate go one on another where the lid allows, and a stack still standing on its own goes into a free bore that takes it.
         </p>
         <p>

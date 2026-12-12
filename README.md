@@ -214,19 +214,20 @@ allows however few gaskets are round them.
 The problem, as an equation: min crates, every gasket in one tube under its crate's lid, every tube on a floor or
 in a bore that takes it, each crate a box from the list (made to measure only round a gasket no box takes) within
 300 kg. The bound: LB = max(⌈order kg / 300⌉, Σ over big sizes ⌈height / highest lid⌉) — a big size being one two
-of which fit side by side in no box and which nests in nothing. The search: (1) the whole order nested first at six
-stack heights from the list (bores tightest first, and roomiest first for a few dozen sizes), each size shared out
-evenly over the fewest tubes the lid and the weight limit allow, and the columns crated by a beam search (at each
-crate the box taking all that is left, else the one taking the most, the heaviest, and the smallest taking nearly as
-much); (2) crate by crate, each crate filled from the biggest boxes (the lead on the floor, each size into the bores
-that take it — tightest first, roomiest first, the heaviest sizes first, or keeping a size for a bigger one still to
-come — then onto the floor) and shrunk to the smallest box holding the same; the better of the two; (3) large
-neighbourhood search: two to four crates, the emptiest with others, emptied and packed again by both, kept if fewer
-crates (or as many with the weight gathered into fewer), until the bound or 60 s (`searchSec`); (4) stacks of one
-size side by side in a crate merged where the lid allows, and a stack standing on its own moved into a free bore.
-On the history (82 orders): 125 crates, as the previous engine under the same rules, in 53 m³ instead of 70 m³;
-78 orders at the bound and the other four at a minimum shown by hand (a ring that fits neither inside nor beside
-the big ones, or ribbed big ones). Book1: 397 crates (bound 386; the previous engine 412).
+of which fit side by side in no box and which nests in nothing. The search, nesting always first: (1) the whole
+order nested at six stack heights from the list (bores tightest first, and roomiest first for a few dozen sizes),
+each size shared out evenly over the fewest tubes the lid and the weight limit allow — and again with each size that
+has a bore spread over twice as many tubes, so twice the bores take what would stand alone (tubes left with nothing in
+them joined again); (2) only then the crates, made round those columns by a beam search (at each crate the box taking
+all that is left, else the one taking the most, the heaviest, and the smallest taking nearly as much); of the
+nestings, the one in the fewest crates, then the most gaskets nested, then the least volume; (3) large neighbourhood
+search: two to four crates, the emptiest with others, their whole columns crated again, kept if fewer crates (or as
+many with the weight gathered into fewer), until the bound or 60 s (`searchSec`) — no gasket is ever taken out of a
+bore to fill a floor; (4) stacks of one size side by side in a crate merged where the lid allows, and a stack
+standing on its own moved into a free bore. Crate by crate (filling each crate's floor) is used only when a gasket is
+too thick for every stack height. Against the search that also packed crate by crate: on the history the same 121
+crates, 15,579 gaskets nested instead of 8,516 (36 % of them), no order nesting less; Book1 396 crates (397), 23 %
+nested (18.7 %).
 
 **Crate sizes, and the cargo floor.** With *Any crate size within the list's range* (`freeSizes`, on) the tube
 engine may make a crate any size in whole inches between the list's least and greatest side (4–97 in; the short
@@ -239,10 +240,9 @@ its share of cardboard) — within the weight limit. Plans are compared by the f
 the list. The cargo floor is one 40 ft HC container (`vehicles`: the catalogue's other vehicles stay in `VEHICLES`
 for the tests); crates stand on one another only on a crate of the same footprint (`crateStackSame`), the heavier
 underneath, no stack over 2 m from the floor (`crateStackH`: the works' two 1 m boxes), with no count limit.
-History (82 orders): 121 crates in 41 m³ by free sizes (the list only: 125 crates in 67 m³); every order at the
-bound. Book1: 397 crates, 531 m³ in 21
-containers by free sizes; by the list only, 397 crates, 666 m³ in 17 containers (listed sizes repeat, so more
-crates find one of their own footprint to stand on).
+History (82 orders): 121 crates in 47 m³ by free sizes (the list only: 125 crates in 67 m³). Book1: 396 crates,
+393 m³ in 23 containers by free sizes (filling the containers' floor is not a goal: nesting comes first, then the
+fewest crates).
 
 **Nesting first, then the fewest crates** (the previous engine; Settings → *Nest the whole order first*, on). With standard sizes the
 whole order is nested before anything is crated: on one floor as long as it need be, every gasket, the widest

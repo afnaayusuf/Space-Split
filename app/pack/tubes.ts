@@ -586,23 +586,15 @@ export function packTubes(piles: Pile[], s: Settings, deckW: number, list: StdSi
 
   const crateKg = (c: Crt) => c.cols.reduce((a, x) => a + kgOf(x.root), 0);
   const capFor = (c: Crt) => (c.box ? capB(c.box) : { kg: s.crateMaxKg, first: Infinity });
-  const content = (cs: Crt[]) => {
-    const out = new Int32Array(lines.length);
-    const walk = (t: Tube) => {
-      for (const { l, n } of t.segs) out[l.i] += n;
-      t.kids.forEach(walk);
-    };
-    for (const c of cs) for (const col of c.cols) walk(col.root);
-    return out;
-  };
   /** How full a crate is: by weight or by its stacks' space, whichever is more. */
   const load = (c: Crt) => Math.max(crateKg(c) / Math.max(capFor(c).kg, 1e-9), c.env / (c.inner.L * c.inner.W * c.inner.H));
   const volCrt = (c: Crt) => (c.box ? volOf(c.box) : c.inner.L * c.inner.W * c.inner.H);
 
   /**
-   * Large neighbourhood search: a few crates (the emptiest, with others) emptied and their gaskets crated again by a
-   * wider search; kept if fewer crates, or as many with the weight and space gathered into fewer (Σ load²), or the
-   * same in less volume. Until the bound, or nothing better for a while, or the time.
+   * Large neighbourhood search: a few crates (the emptiest, with others) emptied and their columns — each with all that
+   * is nested in it, untouched — crated again by a wider search; kept if fewer crates, or as many with the weight and
+   * space gathered into fewer (Σ load²), or the same in less volume. Until the bound, or nothing better for a while, or
+   * the time.
    */
   const improve = (start: Crt[], lb: number, deadline: number): Crt[] => {
     let cur = start;
@@ -617,8 +609,12 @@ export function packTubes(piles: Pile[], s: Settings, deckW: number, list: StdSi
       for (let j = 1; pick.size < k && j < byLoad.length; j++) if (it % 2 === 0 || rand() < 0.5) pick.add(byLoad[j].i);
       while (pick.size < k) pick.add(Math.floor(rand() * cur.length));
       const gone = [...pick].map((i) => cur[i]);
-      const pool = content(gone);
-      const sub = resolve(pool, 3, true, deadline);
+      // (their columns, as nested, crated afresh: a nest is never undone)
+      const sub = crateCols(
+        gone.flatMap((c) => c.cols.map((x) => x.root)),
+        3,
+        deadline,
+      );
       const sq = (cs: Crt[]) => cs.reduce((a, c) => a + load(c) ** 2, 0);
       const v = (cs: Crt[]) => cs.reduce((a, c) => a + volCrt(c), 0);
       // (as many crates: never fewer nested; more nested, or as nested with the weight gathered, or less volume)
@@ -737,7 +733,7 @@ export function packTubes(piles: Pile[], s: Settings, deckW: number, list: StdSi
    * stands as a column of its own; no column over the crate's weight limit. `keep`: a size's bores kept for one size,
    * until it has gone in (the tree over the bores). Null if a gasket is too thick for T.
    */
-  const nestAll = (pool: Int32Array, T: number, roomy: boolean, keep?: Map<TSize, TSize>): Tube[] | null => {
+  const nestAll = (pool: Int32Array, T: number, roomy: boolean, keep?: Map<TSize, TSize>, spread = 1): Tube[] | null => {
     const left = pool.slice();
     const zl = zOf(left);
     const roots: Tube[] = [];
@@ -784,7 +780,9 @@ export function packTubes(piles: Pile[], s: Settings, deckW: number, list: StdSi
       const rest = z.lines.filter((l) => left[l.i] > 0);
       const restH = rest.reduce((a, l) => a + left[l.i] * l.pitch, 0);
       const restKg = rest.reduce((a, l) => a + left[l.i] * l.kg, 0);
-      const k = z.stack ? Math.max(1, Math.ceil(restH / T - 1e-9), Math.ceil(restKg / s.crateMaxKg - 1e-9)) : 1;
+      // (`spread`, a road: a size with a bore over twice as many stacks, so twice the bores take what is nested)
+      const least = z.stack ? Math.max(1, Math.ceil(restH / T - 1e-9), Math.ceil(restKg / s.crateMaxKg - 1e-9)) : 1;
+      const k = z.stack && z.host ? Math.min(least * spread, rest.reduce((a, l) => a + left[l.i], 0)) : least;
       const high = Math.min(T, restH / k + Math.max(0, ...rest.map((l) => l.pitch)) - 1e-6);
       const heavy = Math.min(s.crateMaxKg, restKg / k + Math.max(0, ...rest.map((l) => l.kg)) - 1e-6);
       while (zl[z.i] > 0) {
@@ -906,28 +904,87 @@ export function packTubes(piles: Pile[], s: Settings, deckW: number, list: StdSi
   const lids = [...new Set(boxes.map((b) => Math.round(inOf(b).H - top)))].filter((h) => h > 0).sort((a, b) => a - b);
   const tryH = lids.length ? [...new Set([0.15, 0.35, 0.55, 0.75, 0.9, 1].map((q) => lids[Math.min(lids.length - 1, Math.floor(q * (lids.length - 1)))]))] : [];
   const sumVol = (cs: Crt[]) => cs.reduce((a, c) => a + volCrt(c), 0);
-  // the fewest crates; then the most nested (the fewest stacks of their own); then the least volume
-  const fewer = (a: Crt[], b: Crt[] | null) =>
-    !b || a.length < b.length || (a.length === b.length && (ownOf(a) < ownOf(b) || (ownOf(a) === ownOf(b) && sumVol(a) < sumVol(b) - 1e-6)));
+  /** The gaskets nested in a plan: in a bore, not standing on a floor of their own. */
+  const nestedOf = (cs: Crt[]) => {
+    let n = 0;
+    const walk = (t: Tube, d: number) => {
+      if (d > 0) for (const x of t.segs) n += x.n;
+      t.kids.forEach((k) => walk(k, d + 1));
+    };
+    for (const c of cs) for (const col of c.cols) walk(col.root, 0);
+    return n;
+  };
+  // (every plan here is the whole order nested first: no gasket a bore takes stands on a floor.) Of those, at their
+  // stack heights: the fewest crates; then the most gaskets nested; then the fewest stacks of their own; then the least
+  // volume
+  const fewer = (a: Crt[], b: Crt[] | null) => {
+    if (!b) return true;
+    if (a.length !== b.length) return a.length < b.length;
+    const na = nestedOf(a);
+    const nb = nestedOf(b);
+    if (na !== nb) return na > nb;
+    return ownOf(a) < ownOf(b) || (ownOf(a) === ownOf(b) && sumVol(a) < sumVol(b) - 1e-6);
+  };
+  /**
+   * Stacks of one size on floors of their own with nothing in their bores, one on another again up to T and the weight
+   * limit (the widest first): a size spread over more stacks for its bores keeps only the ones that hold something.
+   */
+  const joined = (roots: Tube[], T: number): Tube[] => {
+    const out: Tube[] = [];
+    const bare = new Map<TSize, Tube[]>();
+    for (const r of roots) {
+      if (r.kids.length || !r.z.stack) out.push(r);
+      else bare.set(r.z, [...(bare.get(r.z) ?? []), r]);
+    }
+    for (const list of bare.values()) {
+      const segs = list.flatMap((t) => t.segs).sort((a, b) => (a.l.proto.rib ? 1 : 0) - (b.l.proto.rib ? 1 : 0) || a.l.i - b.l.i);
+      const H = segs.reduce((a, x) => a + x.n * x.l.pitch, 0);
+      const kg = segs.reduce((a, x) => a + x.n * x.l.kg, 0);
+      const k = Math.max(1, Math.ceil(H / T - 1e-9), Math.ceil(kg / s.crateMaxKg - 1e-9));
+      if (k >= list.length) {
+        out.push(...list);
+        continue;
+      }
+      // (as few as the height and the weight allow, shared out evenly, the lines one after another)
+      const z = list[0].z;
+      const left = new Int32Array(lines.length);
+      const zl = new Int32Array(sizes.length);
+      for (const x of segs) {
+        left[x.l.i] += x.n;
+        zl[z.i] += x.n;
+      }
+      const high = Math.min(T, H / k + Math.max(...segs.map((x) => x.l.pitch)) - 1e-6);
+      const heavy = Math.min(s.crateMaxKg, kg / k + Math.max(...segs.map((x) => x.l.kg)) - 1e-6);
+      const made: Tube[] = [];
+      while (zl[z.i] > 0) {
+        const t = makeTube(z, high, heavy, left, zl, Infinity) ?? makeTube(z, T, s.crateMaxKg, left, zl, Infinity);
+        if (!t) break;
+        made.push(t);
+      }
+      out.push(...(zl[z.i] > 0 || made.length >= list.length ? list : made));
+    }
+    return out;
+  };
   /** The pool nested first at each height (bores tightest first, and roomiest first for an order of a few dozen sizes), crated: the best. */
   const viaNest = (pool: Int32Array, width: number, deadline: number, keep?: Map<TSize, TSize>): Crt[] | null => {
     let best: Crt[] | null = null;
     const few = zOf(pool).filter((n) => n > 0).length <= 60;
     for (const T of tryH)
-      for (const roomy of few ? [false, true] : [false]) {
-        const roots = nestAll(pool, T, roomy, keep);
-        if (!roots) continue;
-        const cs = crateCols(roots, width, deadline);
-        if (fewer(cs, best)) best = cs;
-      }
+      for (const roomy of few ? [false, true] : [false])
+        for (const spread of [1, 2]) {
+          const nested = nestAll(pool, T, roomy, keep, spread);
+          if (!nested) continue;
+          const roots = joined(nested, T);
+          const cs = crateCols(roots, width, deadline);
+          if (fewer(cs, best)) best = cs;
+        }
     return best;
   };
-  /** The crates for a pool, the better of nesting first and crate by crate. */
-  const resolve = (pool: Int32Array, width: number, wide: boolean, deadline: number): Crt[] => {
-    const a = viaNest(pool, width, deadline);
-    const b = solve(pool, width, wide, deadline);
-    return a && !fewer(b, a) ? a : b;
-  };
+  /**
+   * The crates for a pool: the whole of it nested first, and the crates made round its columns. Crate by crate (which
+   * may leave a gasket on a floor that a bore elsewhere would take) only if a gasket is too thick for every height.
+   */
+  const resolve = (pool: Int32Array, width: number, wide: boolean, deadline: number): Crt[] => viaNest(pool, width, deadline) ?? solve(pool, width, wide, deadline);
 
   // the search: how wide and for how long, by the size of the order
   const big1 = lines.length > 400;

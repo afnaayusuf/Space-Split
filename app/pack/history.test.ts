@@ -58,6 +58,9 @@ describe("the works' packing history", () => {
         const room = c.inner.H - (DEFAULTS.sizeTop ?? DEFAULTS.top);
         const bySize = new Map<string, { places: Set<string>; h: number }>();
         for (const g of c.groups) {
+          // (the tube engine spreads a size with a bore over more stacks when their bores take more: only the stacks
+          // with nothing nested in them are counted)
+          if (g.group.tubes && g.group.piles.some((p) => p.depth > 0)) continue;
           const k = `${g.group.side.toFixed(1)}x${g.group.piles[0].bore.toFixed(1)}`;
           const e = bySize.get(k) ?? { places: new Set<string>(), h: 0 };
           e.places.add(`${Math.round(g.x)},${Math.round(g.y)}`);
@@ -103,5 +106,7 @@ describe("the works' packing history", () => {
 // gaskets of different sizes on each other, only stacked on their own size or inside: from 32.8 / 30.7 / 38.7 / 41.9.
 // The packing lists were packed closer than that, different sizes on each other. Fewest crates first, since, and the
 // whole order nested before it is crated, pack fewer boxes than the works did, so fewer of theirs find a partner; and
-// fewer again with a size's lines nested one on another in one bore, and big bores kept for heavy sizes: 27.9 test.)
-const FLOOR = { madeTrain: 23.4, madeTest: 27.3, sizesTrain: 25.6, sizesTest: 27.5 };
+// fewer again with a size's lines nested one on another in one bore, and big bores kept for heavy sizes: 27.9 test.
+// Nesting first, always, since — host sizes spread over more stacks so more is nested — taller crates than the works'
+// packed: 23.9 train, 27.0 test.)
+const FLOOR = { madeTrain: 23.4, madeTest: 27.3, sizesTrain: 23.5, sizesTest: 26.5 };
