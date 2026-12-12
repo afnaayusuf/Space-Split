@@ -258,7 +258,7 @@ export function CratesView(p: Props) {
                           </b>
                           <span className="muted small clip">
                             {sls.length ? `SL ${sls.join(', ')} · ` : ''}
-                            {q.nested ? 'nested, no higher than the stack round it' : q.on ? `on the ${n0(q.on)} × ${n0(q.onBore)}, its ring ${n0((q.od - q.onBore) / 2)} mm over that bore all round` : 'the stack itself'}
+                            {q.nested ? 'nested inside' : q.on ? `on ${n0(q.on)} × ${n0(q.onBore)} · ${n0((q.od - q.onBore) / 2)} mm over its bore` : 'at the bottom'}
                             {q.places.size > 1 ? ` · ${q.places.size} stacks` : ''}
                           </span>
                         </span>

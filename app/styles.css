@@ -2218,6 +2218,13 @@ kbd {
   flex: none;
   white-space: nowrap;
 }
+/* (a long line shortens, never pushes the count past the panel) */
+.contents {
+  grid-template-columns: minmax(0, 1fr);
+}
+.contents li {
+  min-width: 0;
+}
 .contents .grow {
   overflow: hidden;
 }
