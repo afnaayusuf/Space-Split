@@ -102,6 +102,7 @@ export interface Settings {
   tubes?: boolean; // the tube engine (on): every stack on its own cardboard cut round its bore, crates searched for the fewest; off: the previous engine
   searchSec?: number; // the tube engine: the most seconds its search for fewer crates may take
   freeSizes?: boolean; // the tube engine: crates any whole-inch size between the list's least and greatest (on), or only the listed sizes
+  crateSlack?: number; // the tube engine, free sizes: a crate is square, at most this many inches wider than its biggest gasket
   stackPct?: number; // the tube engine: a gasket of another size may stand on a stack if at most this % smaller in OD than the gasket under it (0: never)
   fewest?: boolean; // crates from the standard sizes: fewest crates first, then the least volume (off: volume and count weighed together)
   lowLids?: boolean; // a standard crate whose stacks are low keeps its floor and takes the lowest height on the list over them (custom)
@@ -182,7 +183,7 @@ export interface Group {
    * The tube engine's cardboard: a sheet `thk` thick, as wide as the column's square, under every `every` gaskets of
    * each stack — every stack's k-th plane on the same sheet; `at`, where each sheet lies (mm from the square's floor).
    */
-  card?: { at: number[]; thk: number; every: number };
+  card?: { at: number[]; thk: number; every: number; from?: number[] };
 }
 
 export interface PlacedGroup {

@@ -175,6 +175,9 @@ export function SettingsSheet({ settings, onChange, onClose, truckName, onTruckF
                 {s.tubes !== false && (
                   <Num label="Another size on a stack, at most this much smaller in OD (0: never)" unit="%" min={0} step={1} value={s.stackPct ?? 10} onChange={(stackPct) => set({ stackPct: Math.max(0, stackPct) })} />
                 )}
+                {s.tubes !== false && s.freeSizes !== false && (
+                  <Num label="Crate wider than its biggest gasket, at most (square crates)" unit="in" min={0} step={1} value={s.crateSlack ?? 14} onChange={(crateSlack) => set({ crateSlack: Math.max(0, crateSlack) })} />
+                )}
                 {s.tubes !== false && <Num label="Search for fewer crates, at most" unit="s" min={1} step={5} value={s.searchSec ?? 60} onChange={(searchSec) => set({ searchSec: Math.max(1, searchSec) })} />}
                 {s.tubes !== false && (
                   <Toggle label="Any crate size within the list's range, in whole inches (off: only the sizes on the list)" on={s.freeSizes !== false} onChange={(freeSizes) => set({ freeSizes })} />

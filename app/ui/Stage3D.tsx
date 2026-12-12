@@ -82,6 +82,8 @@ interface CrateProps {
   focus: number | null;
   /** A tap on a square (its index), or on nothing (null). */
   onFocus: (square: number | null) => void;
+  /** A card beside the stack shown on its own: kept next to it as the view turns. */
+  callout?: ReactNode;
   children?: ReactNode;
 }
 
@@ -103,9 +105,18 @@ export function CrateStage(p: CrateProps) {
   useEffect(() => {
     if (shown.current) stage?.setView(p.view);
   }, [stage, p.view]);
+  const callout = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    stage?.setCallout(p.callout ? callout.current : null);
+  }, [stage, p.callout, p.focus]);
   return (
     <div className="stage" ref={host}>
       {failed && <NoWebGL />}
+      {p.callout && (
+        <div className="callout" ref={callout} role="note">
+          {p.callout}
+        </div>
+      )}
       {p.children}
     </div>
   );

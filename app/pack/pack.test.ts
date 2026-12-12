@@ -66,8 +66,10 @@ function check(plan: Plan, lines: Line[], s: Settings) {
         expect(p.k0, `${p.id} follows the line under it`).toBe(j);
         // each gasket inside its plane: on the sheet (after the stack's gaskets already on it), under the next
         for (let q = 0; q < p.n; q++, j++) {
-          if (j % card.every === 0) on = 0;
-          const plane = Math.floor(j / card.every);
+          const from = card.from ?? card.at.map((_, k) => k * card.every);
+          let plane = 0;
+          while (plane + 1 < from.length && from[plane + 1] <= j) plane++;
+          if (from[plane] === j) on = 0;
           const z0 = card.at[plane] + card.thk + on;
           on += p.body!;
           if (q === 0) expect(p.base!, `${p.id} starts where its plane puts it`).toBeCloseTo(z0, 6);
@@ -428,7 +430,7 @@ describe('planner', () => {
   });
 
   it('keeps a gasket in as few stacks as the box is high for, shared out evenly: no odd one left over', () => {
-    // 23 rings of 16" (5.5 mm each in a stack: 126 mm in all)
+    // 23 rings of 16" (4.5 mm each, a 3 mm sheet under every three: 127.5 mm in all)
     const lines = [{ ...line('ring', 527, 413, 4.5, 23, 1.9), family: 'SPW' as const, size: 16 }];
     const stacks = (p: Plan) => {
       const byPlace = new Map<string, number>();
@@ -440,7 +442,8 @@ describe('planner', () => {
     const one = makePlan(lines, high);
     check(one, lines, high);
     expect(stacks(one)).toEqual([23]);
-    // a box 4" high (77 mm for stacks: 14 rings) takes two stacks: 12 and 11, not 14 and 9
+    // a box 4" high (66 mm for stacks under an inch of headroom: 12 rings on their sheets) takes two stacks: 12 and 11,
+    // not 12 and an odd one of 11 left to another box, nor 12, 8 and 3
     const low = { ...DEFAULTS, crateSizes: [{ L: 48, W: 48, H: 4 }] };
     const two = makePlan(lines, low);
     check(two, lines, low);

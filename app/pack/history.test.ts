@@ -121,5 +121,7 @@ describe("the works' packing history", () => {
 // whole order nested before it is crated, pack fewer boxes than the works did, so fewer of theirs find a partner; and
 // fewer again with a size's lines nested one on another in one bore, and big bores kept for heavy sizes: 27.9 test.
 // Nesting first, always, since — host sizes spread over more stacks so more is nested — taller crates than the works'
-// packed: 23.9 train, 27.0 test.)
-const FLOOR = { madeTrain: 23.4, madeTest: 27.3, sizesTrain: 23.5, sizesTest: 26.5 };
+// packed: 23.9 train, 27.0 test. With the works' newer rules — 10 mm to the walls, 3 mm cardboard under every three
+// gaskets and between sizes, an inch under the lid — crates made to measure (the previous engine): 26.5 train, 26.0
+// test; standard sizes, square and no wider than their biggest gasket allows, similar sizes stacked: 24.6 / 29.4.)
+const FLOOR = { madeTrain: 23.4, madeTest: 25.9, sizesTrain: 23.5, sizesTest: 26.5 };

@@ -112,6 +112,9 @@ export class Stage {
   /** The square shown on its own in the crate view, and the labels of its sizes. */
   private focused: number | null = null;
   private focusTags: THREE.Sprite[] = [];
+  /** A card kept beside the stack shown on its own, and the point it stands by (in the open crate's frame). */
+  private callout: HTMLElement | null = null;
+  private calloutAt: THREE.Vector3 | null = null;
   private explode = 0;
   private ro: ResizeObserver;
   private down = { x: 0, y: 0 };
@@ -390,6 +393,7 @@ export class Stage {
     const c = this.open.crate;
     if (i === null || !c.groups[i]) {
       this.focused = null;
+      this.calloutAt = null;
       this.open.setFocus(null);
       this.layoutSquares();
       this.frameCrate(c);
@@ -448,6 +452,9 @@ export class Stage {
       at += height + gapLevel;
     }
     this.tags.forEach((t) => (t.visible = false));
+    // (the card stands beside the stack's top, on its right)
+    const sq0 = this.open.squares[col[0]].position;
+    this.calloutAt = new THREE.Vector3(sq0.x + M(widest) / 2, first.y + top * 0.75, sq0.z);
     this.open.setFocus(lifts);
     // the camera: the whole crate, and the opened column above it
     const H = M(c.outer.H);
@@ -475,6 +482,29 @@ export class Stage {
       }
     });
     this.open.sync();
+  }
+
+  /** The card to keep beside the stack shown on its own (null: none). */
+  setCallout(el: HTMLElement | null) {
+    this.callout = el;
+    this.invalidate();
+  }
+
+  /** Puts the card by the stack: where its point falls on the screen, kept inside the view. */
+  private placeCallout() {
+    const el = this.callout;
+    if (!el) return;
+    if (!this.calloutAt || !this.openGroup || this.focused === null) {
+      el.style.visibility = 'hidden';
+      return;
+    }
+    const p = this.openGroup.localToWorld(this.calloutAt.clone()).project(this.camera);
+    const w = this.host.clientWidth;
+    const h = this.host.clientHeight;
+    const x = Math.min(w - el.offsetWidth - 12, Math.max(12, ((p.x + 1) / 2) * w + 16));
+    const y = Math.min(h - el.offsetHeight - 12, Math.max(12, ((1 - p.y) / 2) * h - el.offsetHeight / 2));
+    el.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
+    el.style.visibility = 'visible';
   }
 
   // ---------------------------------------------------------------- state
@@ -723,6 +753,7 @@ export class Stage {
     }
     // with damping the camera glides on after the mouse lets go: keep drawing until it stops
     if (this.controls.update()) moving = true;
+    this.placeCallout();
     this.renderer.render(this.scene, this.camera);
     this.frames++;
     if (moving || this.fly || this.drop || this.tweens.length) this.invalidate();

@@ -208,13 +208,16 @@ lists' own boxes on the same trailer.
 `app/pack/sizes.ts`, kept as it was). The works' rules: nested gaskets 40 mm clear of the bore and of each other;
 stacks side by side 35 mm apart and 10 mm from the crate walls; 300 kg a crate; 1 inch from the top gasket to the
 lid. A column is a stack on the crate floor with the stacks nested in its bore (and in theirs). Its cardboard comes in
-3 mm sheets (`sheet`), full squares as wide as the column's biggest gasket: a sheet under every gasket
-(`sheetEvery` 1: N gaskets, N sheets) of every stack of the column, all of them on the same sheets — a plane of gaskets on each, the nested
+3 mm sheets (`sheet`), full squares as wide as the column's biggest gasket: a sheet under every 3 gaskets of a
+size (`sheetEvery`) and one between two sizes stacked on each other (`sheetStarts`), every stack of the column, all of them on the same sheets — a plane of gaskets on each, the nested
 ones lying beside the one round them; a sheet has holes only where a bore has nothing on that plane. A plane is as
 high as the most any of its stacks has on it, the column the sum of its planes and sheets (`planesOf`). A nested
 stack has no more gaskets than the stack whose bore holds it, so it never rises above it. A stack is one size, or a
 smaller size on a bigger one when it is at most `stackPct` (10 %) smaller in OD and its ring rests on the ring under
-it for a tenth of its width at least — the bigger always under, and only where it saves stacks of its own; a size's
+it for a tenth of its width at least — the bigger always under; after nesting, stacks that vary that little go on one
+another wherever the lid and 300 kg allow (`stackAlike`), so they take height, not floor. A free crate size is square
+and at most `crateSlack` (14 in) wider than its biggest gasket — the works' boxes: 146 of 151 square, typically 5 in
+and for nine in ten within 14 in wider than the biggest gasket in them — so crates stay shippable; a size's
 ribbed lines go on its plain ones, and what is nested stays under the plane of the first ribbed gasket.
 
 **Why 10 %.** In the works' own boxes (the packing history), 42 hold one column only — no two of their gaskets fit

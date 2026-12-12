@@ -2756,6 +2756,94 @@ kbd {
   font-weight: 500;
 }
 
+/* the card beside a stack shown on its own: one size, whatever the stack's */
+.callout {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 3;
+  width: 280px;
+  padding: 12px 14px 10px;
+  border-radius: var(--radius);
+  background: var(--glass);
+  box-shadow: var(--shadow-2);
+  visibility: hidden;
+  pointer-events: none;
+  will-change: transform;
+}
+.callout::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: -6px;
+  width: 12px;
+  height: 12px;
+  margin-top: -6px;
+  background: var(--glass);
+  transform: rotate(45deg);
+  box-shadow: -2px 2px 3px rgba(0, 0, 0, 0.06);
+}
+.callout-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--line);
+}
+.callout-head b {
+  font-weight: 500;
+}
+.callout-head span {
+  color: var(--ink-2);
+  font-size: 12.5px;
+}
+.callout-list {
+  display: grid;
+  gap: 8px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.callout-list li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.callout-list .grow {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.3;
+}
+.callout-list .grow b {
+  font-size: 13.5px;
+  font-weight: 500;
+}
+.callout-list .grow span {
+  overflow: hidden;
+  color: var(--ink-2);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.callout-list .count {
+  min-width: 32px;
+  padding: 2px 8px;
+  border-radius: 8px;
+  background: var(--accent-soft);
+  color: var(--accent-on-soft);
+  font-size: 12.5px;
+  font-weight: 500;
+  text-align: center;
+}
+@media (max-width: 640px) {
+  .callout {
+    width: 230px;
+  }
+}
+
 /* headroom slider in the crates screen */
 .headroom-value {
   font-weight: 400;

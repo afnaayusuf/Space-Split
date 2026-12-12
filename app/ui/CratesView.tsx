@@ -128,7 +128,42 @@ export function CratesView(p: Props) {
 
       <main className="stagebox">
         {sel ? (
-          <CrateStage crate={sel} settings={p.settings} colorOf={p.colorOf} dark={p.dark} view={view} explode={apart && focus === null ? 1 : 0} focus={focus} onFocus={(i) => setFocus(i === focus ? null : i)}>
+          <CrateStage
+            crate={sel}
+            settings={p.settings}
+            colorOf={p.colorOf}
+            dark={p.dark}
+            view={view}
+            explode={apart && focus === null ? 1 : 0}
+            focus={focus}
+            onFocus={(i) => setFocus(i === focus ? null : i)}
+            callout={
+              opened.length ? (
+                <>
+                  <header className="callout-head">
+                    <b>{n0(opened[0].od)} mm stack</b>
+                    <span>
+                      {plural(sizeCount, 'size')} · {n0(allRows.reduce((a, q) => a + q.n, 0))} pcs
+                    </span>
+                  </header>
+                  <ul className="callout-list">
+                    {opened.map((q) => (
+                      <li key={q.id}>
+                        <span className="dot" style={{ background: p.colorOf(q.lines[0]) }} />
+                        <span className="grow">
+                          <b>
+                            {n0(q.od)} × {n0(q.bore)} mm
+                          </b>
+                          <span>{q.nested ? 'nested inside' : q.on ? `on ${n0(q.on)} mm · ${(((q.on - q.od) / q.on) * 100).toFixed(1)} % smaller` : 'at the bottom'}</span>
+                        </span>
+                        <b className="count">{n0(q.n)}</b>
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              ) : undefined
+            }
+          >
             {flat && <CratePlan crate={sel} settings={p.settings} lines={p.lines} colorOf={p.colorOf} />}
             <div className="stage-top">
               {opened.length > 0 && (

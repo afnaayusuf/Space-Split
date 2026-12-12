@@ -200,6 +200,8 @@ function walk(
       // stacks' gaskets on them in order; holes where a bore has nothing on that plane
       const card = g.card;
       const every = card.every;
+      // (where each plane starts, counted in gaskets; older plans: every `every`)
+      const from = card.from ?? card.at.map((_, k) => k * every);
       const part = new Map(g.piles.map((q, i) => [q, i]));
       const tubes = new Map<string, Pile[]>();
       for (const q of g.piles) {
@@ -212,14 +214,16 @@ function walk(
         // the gaskets: each on its plane's sheet, after its stack's gaskets already on that plane
         let j = 0;
         let on = 0;
+        let plane = 0;
         for (const q of ps) {
           const body = q.body ?? q.thk;
           const hex = colorOf(q.line);
           if (detail === 'layers' && !lite) {
             const geo = shapes.gasket(q.od, q.bore, body);
             for (let k = 0; k < q.n; k++, j++) {
-              if (j % every === 0) on = 0;
-              const y = card.at[Math.floor(j / every)] + card.thk + on;
+              while (plane + 1 < from.length && from[plane + 1] <= j) plane++;
+              if (from[plane] === j) on = 0;
+              const y = card.at[plane] + card.thk + on;
               on += body;
               add(geo, sq, mat(1, 1, 1, M(q.x), M(y), M(-q.y)), hex, part.get(q)!);
             }
@@ -250,15 +254,16 @@ function walk(
         return ps[ps.length - 1];
       };
       card.at.forEach((z, plane) => {
-        const from = plane * every;
+        const lo = from[plane];
+        const hi = plane + 1 < from.length ? from[plane + 1] : Infinity;
         const holes: { x: number; y: number; r: number }[] = [];
         for (const ps of list) {
-          if (counts.get(ps)! <= from) continue;
-          const kidsHere = (kidsOf.get(ps) ?? []).some((k) => counts.get(k)! > from);
+          if (counts.get(ps)! <= lo) continue;
+          const kidsHere = (kidsOf.get(ps) ?? []).some((k) => counts.get(k)! > lo);
           if (kidsHere) continue;
           // (the narrowest bore of its gaskets on this plane)
           let r = Infinity;
-          for (let j = from; j < Math.min(counts.get(ps)!, from + every); j++) r = Math.min(r, bodyAt(ps, j).bore / 2);
+          for (let j = lo; j < Math.min(counts.get(ps)!, hi); j++) r = Math.min(r, bodyAt(ps, j).bore / 2);
           if (r > 1 && r < Infinity) holes.push({ x: ps[0].x, y: ps[0].y, r });
         }
         // (the X-ray of a whole load: plain sheets, one shape for all)
