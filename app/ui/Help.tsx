@@ -64,10 +64,12 @@ const TOPICS: { id: string; title: string; body: ReactNode }[] = [
           Its cardboard comes in 3 mm sheets as wide as the column's biggest gasket, full squares: one under every 3 gaskets of a size (<i>Gaskets to a cardboard</i>)
           and one between two sizes stacked on each other, every stack of the column on the same sheets, the nested gaskets lying on them beside the one round
           them; a sheet has a hole only where a bore has nothing on it. A nested stack has <b>no more gaskets than the stack round it</b>: it never rises above it. A gasket of another size may go on a stack if it
-          is at most <i>Another size on a stack</i> (10 %) smaller in OD than the gasket under it and its ring rests on that ring (a tenth of its width at least):
+          is at most <i>Another size on a stack</i> (15 %) smaller in OD than the gasket under it and its ring rests on that ring (a tenth of its width at least):
           the bigger always under. Stacks that vary that little are stacked on one another wherever the lid and the weight limit allow, so they take height,
           not floor. Crates are square, as the works' boxes are, and at most <i>Crate wider than its biggest gasket, at most</i> (14 in) wider than the biggest
-          gasket in them: shippable, not long flat ones. A size's ribbed lines go on its plain ones, and what is nested stays under the ribs.
+          gasket in them: shippable, not long flat ones. Last, the crates are looked over as a packer would: the lightest is emptied into the others where
+          its stacks go (on a stack of a size they may stand on, or on free floor, a crate growing to at most twice that room to save a whole crate); crates of
+          nearly one side are brought to one side, so they stand on one another in the container; and the floor that frees is filled again. A size's ribbed lines go on its plain ones, and what is nested stays under the ribs.
           There is 1 inch between the top gasket and the lid. The crates can be no fewer than the order's weight over 300 kg, rounded up, nor than its big gaskets that
           share no floor and nest in nothing: that bound is the target. Nesting comes first, always: the whole order is nested (every gasket into the tightest bore
           anywhere that takes it) at a few stack heights, and also with each size that has a bore spread over twice as many stacks, so more bores take what would

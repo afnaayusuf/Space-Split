@@ -214,10 +214,16 @@ ones lying beside the one round them; a sheet has holes only where a bore has no
 high as the most any of its stacks has on it, the column the sum of its planes and sheets (`planesOf`). A nested
 stack has no more gaskets than the stack whose bore holds it, so it never rises above it. A stack is one size, or a
 smaller size on a bigger one when it is at most `stackPct` (10 %) smaller in OD and its ring rests on the ring under
-it for a tenth of its width at least — the bigger always under; after nesting, stacks that vary that little go on one
+it for a tenth of its width at least (`stackPct` 15: 89 % of the steps the works stacked were within 15.6 %) — the
+bigger always under; after nesting, stacks that vary that little go on one
 another wherever the lid and 300 kg allow (`stackAlike`), so they take height, not floor. A free crate size is square
 and at most `crateSlack` (14 in) wider than its biggest gasket — the works' boxes: 146 of 151 square, typically 5 in
-and for nine in ten within 14 in wider than the biggest gasket in them — so crates stay shippable; a size's
+and for nine in ten within 14 in wider than the biggest gasket in them — so crates stay shippable. Last
+(`consolidate`): the lightest crate is emptied into the others where its columns go, on a column or on free floor,
+a crate growing to at most twice `crateSlack` round its biggest gasket to save a whole crate; crates within 15 % of one
+side are brought to one side so they stack in the container; the floor that frees is filled again, and a crate with a
+side of its own shrinks to the least. On the works' history: 134 crates where the weight allows no fewer than 108
+(162 before), 1.35 crate sizes an order (1.99), 19 crates standing on others in the container (6); a size's
 ribbed lines go on its plain ones, and what is nested stays under the plane of the first ribbed gasket.
 
 **Why 10 %.** In the works' own boxes (the packing history), 42 hold one column only — no two of their gaskets fit

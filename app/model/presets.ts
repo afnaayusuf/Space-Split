@@ -137,9 +137,9 @@ export const DEFAULTS: Settings = {
   tubes: true,
   searchSec: 60,
   freeSizes: true,
-  // different sizes stand on one another up to 10 % apart in OD, the bigger under (what the works' own boxes show: most
-  // of the stacks they made of two sizes were within 10 %)
-  stackPct: 10,
+  // different sizes stand on one another up to 15 % apart in OD, the bigger under (the works' own boxes: 89 % of the
+  // steps between two sizes they stacked were within 15.6 %), each ring resting on the one under it
+  stackPct: 15,
   // crates square, at most 14 in wider than their biggest gasket: the works' own boxes (nine in ten within 14 in)
   crateSlack: 14,
   lowLids: false,

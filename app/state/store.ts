@@ -49,7 +49,7 @@ const GAPS_BEFORE: Record<string, unknown> = { ring: 15, pile: 10, wall: 10 };
 const GAPS_V3: Record<string, unknown> = { pile: 50 };
 
 /** Saved settings carry this, so each upgrade of the defaults runs once and never resets a value chosen later. */
-const SETTINGS_VERSION = 15;
+const SETTINGS_VERSION = 16;
 
 /**
  * Before version 11: 50 mm nested and to the walls, 10 mm between stacks, a spiral wound gasket at least 1 % of its OD
@@ -102,6 +102,8 @@ export function loadSettings(): Settings {
   if (!(Number(s.version) >= 14)) for (const [k, was] of Object.entries(BEFORE_V14)) if (s[k] === was) out[k] = defaults[k];
   // a sheet to every 3 gaskets (not under each): a value at either earlier default moves on
   if (!(Number(s.version) >= 15) && (s.sheetEvery === 1 || s.sheetEvery === 5)) out.sheetEvery = defaults.sheetEvery;
+  // sizes up to 15 % apart stack (not 10): a value at the old default moves on
+  if (!(Number(s.version) >= 16) && s.stackPct === 10) out.stackPct = defaults.stackPct;
   return out as unknown as Settings;
 }
 

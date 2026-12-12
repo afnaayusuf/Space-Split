@@ -226,9 +226,9 @@ export function packTubes(piles: Pile[], s: Settings, deckW: number, list: StdSi
    * OD `od`, never under what that gasket needs nor over the deck.
    */
   const slackIn = Math.max(0, s.crateSlack ?? 14);
-  const sideFor = (od: number) => {
+  const sideFor = (od: number, slack = slackIn) => {
     const need = Math.max(range?.minS ?? 0, Math.ceil((od + 2 * wall + 2 * sideWood) / IN - 1e-9));
-    return Math.min(range?.maxW ?? need, Math.max(need, Math.floor(od / IN + slackIn + 1e-9)));
+    return Math.min(range?.maxW ?? need, Math.max(need, Math.floor(od / IN + slack + 1e-9)));
   };
   /**
    * The most a column of gasket `od` may weigh: the crate limit, and no more than the biggest crate that gasket allows
@@ -724,35 +724,48 @@ export function packTubes(piles: Pile[], s: Settings, deckW: number, list: StdSi
    * floor the least of the widths that take them: at each width the columns laid out widest first, as close to one
    * end as they go, and the length they need. Null if none in the range takes them.
    */
-  const tight = (cols: Col[]): { box: StdSize; cols: Col[] } | null => {
-    if (!range || !cols.length) return null;
-    const tall = Math.max(...cols.map((c) => colH(c.root)));
-    const kg = cols.reduce((a, c) => a + kgOf(c.root), 0);
-    const H = Math.max(range.minH, Math.ceil((tall + top + baseWood) / IN - 1e-9));
-    if (H > range.maxH) return null;
-    const alone = cols.length === 1 && cols[0].root.segs.length === 1 && cols[0].root.segs[0].n === 1 && !cols[0].root.kids.length;
-    const sq = [...cols].sort((a, x) => x.root.z.od - a.root.z.od);
-    const least = Math.max(range.minS, Math.ceil((sq[0].root.z.od + 2 * wall + 2 * sideWood) / IN - 1e-9));
-    // square: the least side that takes them all, no wider than the biggest gasket allows
-    for (let W = least; W <= sideFor(sq[0].root.z.od); W++) {
-      const floor = new MaxRects({ x: 0, y: 0, w: floorOf(W), h: floorOf(W) });
+  /** The columns laid on the floor of a square crate `side` inches across, the widest first, as close to one corner as they go; null if not all go. */
+  const layOn = (cols: Col[], side: number): Col[] | null => {
+    // (into the corner first; failing that, each into the free space it fills most closely)
+    for (const how of ['corner', 'fit'] as const) {
+      const floor = new MaxRects({ x: 0, y: 0, w: floorOf(side), h: floorOf(side) });
       const at: Col[] = [];
-      let ok = true;
-      for (const c of sq) {
+      for (const c of [...cols].sort((a, x) => x.root.z.od - a.root.z.od)) {
         const d = c.root.z.od + gap;
-        const spot = floor.find(d, d, false, 'corner');
-        if (!spot) {
-          ok = false;
-          break;
-        }
+        const spot = floor.find(d, d, false, how);
+        if (!spot) break;
         floor.place(spot);
         at.push({ root: c.root, x: wall + spot.x, y: wall + spot.y });
       }
-      if (!ok) continue;
-      const box = { L: W, W, H };
-      const cap = capB(box);
-      if (kg > (alone ? cap.first : cap.kg) + E) return null;
-      return { box, cols: at };
+      if (at.length === cols.length) return at;
+    }
+    return null;
+  };
+  /** A square box `side` inches across for the columns: as high as the tallest asks, within the weight and density limits; null if none. */
+  const boxFor = (cols: Col[], side: number): StdSize | null => {
+    if (!range) return null;
+    const tall = Math.max(...cols.map((c) => colH(c.root)));
+    const H = Math.max(range.minH, Math.ceil((tall + top + baseWood) / IN - 1e-9));
+    if (H > range.maxH) return null;
+    const kg = cols.reduce((a, c) => a + kgOf(c.root), 0);
+    const alone = cols.length === 1 && cols[0].root.segs.length === 1 && cols[0].root.segs[0].n === 1 && !cols[0].root.kids.length;
+    const box = { L: side, W: side, H };
+    const cap = capB(box);
+    return kg > (alone ? cap.first : cap.kg) + E ? null : box;
+  };
+  /**
+   * Free sizes: the least square box in the range round the columns (from side `from`, no wider than `to` nor than
+   * their biggest gasket allows): its floor the least that takes them, its height from the tallest. Null if none.
+   */
+  const tight = (cols: Col[], from = 0, to = Infinity, slack = slackIn): { box: StdSize; cols: Col[] } | null => {
+    if (!range || !cols.length) return null;
+    const od = Math.max(...cols.map((c) => c.root.z.od));
+    const least = Math.max(range.minS, from, Math.ceil((od + 2 * wall + 2 * sideWood) / IN - 1e-9));
+    for (let W = least; W <= Math.min(to, sideFor(od, slack)); W++) {
+      const at = layOn(cols, W);
+      if (!at) continue;
+      const box = boxFor(cols, W);
+      if (box) return { box, cols: at };
     }
     return null;
   };
@@ -1373,6 +1386,131 @@ export function packTubes(piles: Pile[], s: Settings, deckW: number, list: StdSi
    */
   const resolve = (pool: Int32Array, width: number, wide: boolean, deadline: number): Crt[] => viaNest(pool, width, deadline) ?? solve(pool, width, wide, deadline);
 
+  /**
+   * Last, as a packer looks the crates over (free sizes). The lightest crate is emptied into the others where every one
+   * of its columns goes: on a column of a size it may stand on (`stackPct`), or on free floor, the crate it goes to
+   * growing if need be — square, up to twice `crateSlack` wider than its biggest gasket — under the weight and density
+   * limits, where it adds the least volume. Then crates of nearly one side (within 15 %, at least 3 in) are brought to one side, so
+   * they stand on one another in the container, and the floor that gives is filled the same way, no crate growing.
+   */
+  const consolidate = (cs: Crt[], deadline: number): Crt[] => {
+    if (!free || !range) return cs;
+    let cur = cs.filter((c) => c.box);
+    const custom = cs.filter((c) => !c.box);
+    const kgCols = (cols: Col[]) => cols.reduce((a, c) => a + kgOf(c.root), 0);
+    const crateOf = (cols: Col[], box: StdSize, c0: Crt): Crt => ({ ...c0, box, inner: inOf(box), cols, kg: kgCols(cols), env: cols.reduce((a, x) => a + envOf(x.root), 0) });
+    const freeFloor = (cols: Col[], side: number) => floorOf(side) ** 2 - cols.reduce((a, c) => a + (c.root.z.od + gap) ** 2, 0);
+    type Put = { cols: Col[]; box: StdSize; merged?: [Tube, Tube, Tube] };
+    /** Column `col` into a crate (its columns, its side): on one of its columns, else on its floor (growing, if `grow`). */
+    const into1 = (cols: Col[], side: number, col: Col, grow: boolean): Put | null => {
+      if (kgCols(cols) + kgOf(col.root) > s.crateMaxKg + E) return null;
+      const T = range.maxH * IN - baseWood - top;
+      for (let i = 0; i < cols.length; i++) {
+        const a = cols[i].root;
+        if (a.h + col.root.h > T + E || !onTo(col.root.z, a.segs[a.segs.length - 1].l.z)) continue;
+        const t = stackOn(a, col.root, T);
+        if (!t) continue;
+        const next = cols.map((c, k) => (k === i ? { ...c, root: t } : c));
+        const box = boxFor(next, side);
+        if (box) return { cols: next, box, merged: [a, col.root, t] };
+        // (undone: each column as it was)
+        setCol(a, a);
+        setCol(col.root, col.root);
+      }
+      if (col.root.z.od + 2 * wall + 2 * sideWood > (grow ? range.maxW : side) * IN + E) return null;
+      // (a crate grows, if it must, to twice the room a crate is made with round its biggest gasket: to take a whole
+      // crate's columns, so as to save that crate — still square, as the works' widest box was, 35 in round its gasket)
+      const t = tight([...cols, col], side, grow ? Infinity : side, 2 * slackIn);
+      return t ? { cols: t.cols, box: t.box } : null;
+    };
+    const harmonize = (list: Crt[]): Crt[] => {
+      const rows = list.map((c) => ({ c, side: c.box!.L, cap: sideFor(Math.max(...c.cols.map((x) => x.root.z.od))) })).sort((a, b) => b.side - a.side);
+      const done = new Set<Crt>();
+      const out = new Map<Crt, Crt>();
+      for (const r of rows) {
+        if (done.has(r.c)) continue;
+        const V = r.side;
+        const tol = Math.max(3, Math.round(V * 0.15));
+        const group = rows.filter((q) => !done.has(q.c) && q.side <= V && V - q.side <= tol && q.cap >= V);
+        if (group.length < 2) {
+          done.add(r.c);
+          continue;
+        }
+        for (const q of group) {
+          done.add(q.c);
+          if (q.side === V) continue;
+          const laid = layOn(q.c.cols, V);
+          const box = laid && boxFor(q.c.cols, V);
+          if (laid && box) out.set(q.c, crateOf(laid, box, q.c));
+        }
+      }
+      return list.map((c) => out.get(c) ?? c);
+    };
+    for (let pass = 0; pass < 2; pass++) {
+      const grow = pass === 0;
+      for (const c of [...cur].sort((a, b) => crateKg(a) - crateKg(b) || volCrt(a) - volCrt(b))) {
+        if (now() > deadline) break;
+        if (!cur.includes(c)) continue;
+        const states = new Map<Crt, Put>();
+        const merged: [Tube, Tube, Tube][] = [];
+        let ok = true;
+        for (const col of [...c.cols].sort((a, x) => x.root.z.od - a.root.z.od)) {
+          let home: { t: Crt; v: Put; cost: number } | null = null;
+          for (const t of cur) {
+            if (t === c) continue;
+            const st = states.get(t) ?? { cols: t.cols, box: t.box! };
+            if (kgCols(st.cols) + kgOf(col.root) > s.crateMaxKg + E) continue;
+            const v = into1(st.cols, st.box.L, col, grow);
+            if (!v) continue;
+            // (the least volume added, then the least floor left over)
+            const cost = volOf(v.box) - volOf(st.box) + freeFloor(v.cols, v.box.L) * 1e-9;
+            if (!home || cost < home.cost) {
+              if (home?.v.merged) {
+                setCol(home.v.merged[0], home.v.merged[0]);
+                setCol(home.v.merged[1], home.v.merged[1]);
+              }
+              home = { t, v, cost };
+            } else if (v.merged) {
+              setCol(v.merged[0], v.merged[0]);
+              setCol(v.merged[1], v.merged[1]);
+            }
+            if (home && home.cost <= 1e-6) break;
+          }
+          if (!home) {
+            ok = false;
+            break;
+          }
+          // (the column it went on and it, one column: what stands in them in it — after the tries undone)
+          if (home.v.merged) setCol(home.v.merged[2], home.v.merged[2]);
+          states.set(home.t, home.v);
+          if (home.v.merged) merged.push(home.v.merged);
+        }
+        if (!ok) {
+          for (const [a, b] of merged) {
+            setCol(a, a);
+            setCol(b, b);
+          }
+          // (and every column of the crates it would have gone to, as it stands)
+          for (const t of states.keys()) for (const x of t.cols) setCol(x.root, x.root);
+          continue;
+        }
+        // (the crate is gone: its columns stand in the others)
+        cur = [...cur.filter((x) => x !== c && !states.has(x)), ...[...states].map(([t, v]) => crateOf(v.cols, v.box, t))];
+      }
+      if (pass === 0) cur = harmonize(cur);
+    }
+    // a crate whose side no other shares shrinks to the least that holds it (no floor to spare); then alike again
+    const count = new Map<number, number>();
+    for (const c of cur) count.set(c.box!.L, (count.get(c.box!.L) ?? 0) + 1);
+    cur = cur.map((c) => {
+      if (count.get(c.box!.L)! > 1) return c;
+      const t = tight(c.cols, 0, c.box!.L);
+      return t && t.box.L < c.box!.L ? crateOf(t.cols, t.box, c) : c;
+    });
+    cur = harmonize(cur);
+    return [...cur, ...custom];
+  };
+
   // the search: how wide and for how long, by the size of the order
   const big1 = lines.length > 400;
   const t0 = now();
@@ -1381,6 +1519,7 @@ export function packTubes(piles: Pile[], s: Settings, deckW: number, list: StdSi
   let plan = resolve(pool0, big1 ? 1 : 4, !big1, t0 + budget / 3);
   plan = improve(plan, lb, t0 + budget);
   plan = across(merge(plan));
+  plan = consolidate(plan, now() + Math.min(10000, budget / 3));
 
   // the crates
   const crates: Crate[] = [];
