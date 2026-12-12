@@ -180,11 +180,15 @@ const TOPICS: { id: string; title: string; body: ReactNode }[] = [
           <li>
             The bar at the bottom plays the loading order. Click or drag the scale to go to a step; <Icon name="last" size={14} /> shows the whole load again.
           </li>
-          <li>Crates are coloured by layout. Inside, the gaskets are coloured by line, on their cardboard squares.</li>
+          <li>
+            The container is drawn as it stands at the works: corrugated walls, plank floor, doors open. The wall nearest you is cut away whichever way you turn, so the
+            load always shows. Crates are plywood with battens; each carries a shipping label on its sides (number, size, gross weight) with a stripe in its layout's
+            colour, the same colour as its chip in the lists. Inside, the gaskets are coloured by line, on their cardboard squares.
+          </li>
           <li>
             <b>Your own truck.</b> Drop a tractor model (.glb or .gltf, without Draco compression) on the page, or upload it under Settings → Truck model. It is shown in the
             theme's colours and scaled to a 2.55 m width; <i>Turn 90°</i> if it faces the wrong way. Check the model's licence allows this use. Only the tractor is replaced;
-            the trailer stays the cut-away load space.
+            the trailer stays the cut-away load space. With a tractor, the container is drawn on its trailer.
           </li>
         </ul>
       </>

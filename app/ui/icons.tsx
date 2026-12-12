@@ -1,173 +1,57 @@
 import type { ReactNode } from 'react';
 
-const paths: Record<string, ReactNode> = {
-  upload: (
-    <>
-      <path d="M12 15V4" />
-      <path d="m7.5 8.5 4.5-4.5 4.5 4.5" />
-      <path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" />
-    </>
-  ),
-  gear: (
-    <>
-      <circle cx="12" cy="12" r="3" />
-      <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z" />
-    </>
-  ),
-  help: (
-    <>
-      <circle cx="12" cy="12" r="9" />
-      <path d="M9.5 9.2a2.6 2.6 0 0 1 5 .9c0 1.7-2.5 2.3-2.5 3.9" />
-      <path d="M12 17h.01" />
-    </>
-  ),
-  play: <path d="M8 5.5v13l10.5-6.5L8 5.5Z" fill="currentColor" stroke="none" />,
-  pause: (
-    <>
-      <rect x="7" y="5.5" width="3.4" height="13" rx="1" fill="currentColor" stroke="none" />
-      <rect x="13.6" y="5.5" width="3.4" height="13" rx="1" fill="currentColor" stroke="none" />
-    </>
-  ),
-  prev: <path d="m14.5 6-6 6 6 6" />,
-  next: <path d="m9.5 6 6 6-6 6" />,
-  first: (
-    <>
-      <path d="m17 6-6 6 6 6" />
-      <path d="M7 6v12" />
-    </>
-  ),
-  last: (
-    <>
-      <path d="m7 6 6 6-6 6" />
-      <path d="M17 6v12" />
-    </>
-  ),
-  cube: (
-    <>
-      <path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3Z" />
-      <path d="m4 7.5 8 4.5 8-4.5" />
-      <path d="M12 12v9" />
-    </>
-  ),
-  side: (
-    <>
-      <rect x="2.5" y="7" width="13" height="8.5" rx="1" />
-      <path d="M15.5 10h3.2l2.8 3v2.5h-6" />
-      <circle cx="6.5" cy="17.5" r="1.6" />
-      <circle cx="17.5" cy="17.5" r="1.6" />
-    </>
-  ),
-  plan: (
-    <>
-      <rect x="3" y="3" width="18" height="18" rx="2" />
-      <circle cx="12" cy="12" r="6" />
-      <circle cx="12" cy="12" r="2.5" />
-    </>
-  ),
-  top: (
-    <>
-      <rect x="4" y="3" width="16" height="18" rx="2" />
-      <path d="M4 9h16M4 15h16M12 3v18" />
-    </>
-  ),
-  rear: (
-    <>
-      <rect x="5" y="3.5" width="14" height="15" rx="1.5" />
-      <path d="M12 3.5v15" />
-      <circle cx="7.5" cy="20.5" r="1" />
-      <circle cx="16.5" cy="20.5" r="1" />
-    </>
-  ),
-  xray: (
-    <>
-      <path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3" />
-      <circle cx="12" cy="12" r="3.2" />
-    </>
-  ),
-  cog: (
-    <>
-      <circle cx="12" cy="12" r="7.5" />
-      <circle cx="12" cy="12" r="2" fill="currentColor" />
-      <path d="M12 2v3M12 19v3M2 12h3M19 12h3" />
-    </>
-  ),
-  explode: (
-    <>
-      <rect x="8.5" y="8.5" width="7" height="7" rx="1.2" />
-      <path d="M12 3v3.5M12 17.5V21M3 12h3.5M17.5 12H21" />
-      <path d="m10 6.5 2-2 2 2M10 17.5l2 2 2-2M6.5 10l-2 2 2 2M17.5 10l2 2-2 2" />
-    </>
-  ),
-  truck: (
-    <>
-      <rect x="2" y="6" width="12.5" height="10" rx="1" />
-      <path d="M14.5 9.5h3.7l3.3 3.5v3h-7" />
-      <circle cx="6.5" cy="18" r="1.8" />
-      <circle cx="17.5" cy="18" r="1.8" />
-    </>
-  ),
-  crate: (
-    <>
-      <rect x="3.5" y="5" width="17" height="14" rx="1.5" />
-      <path d="M3.5 9.5h17M9 5v4.5M15 5v4.5" />
-    </>
-  ),
-  list: <path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01" />,
-  doc: (
-    <>
-      <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5Z" />
-      <path d="M14 3v5h5M9 13h6M9 17h6" />
-    </>
-  ),
-  close: <path d="M6 6l12 12M18 6 6 18" />,
-  download: (
-    <>
-      <path d="M12 4v11" />
-      <path d="m7.5 10.5 4.5 4.5 4.5-4.5" />
-      <path d="M4 18v1a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-1" />
-    </>
-  ),
-  print: (
-    <>
-      <path d="M7 9V3h10v6" />
-      <rect x="3.5" y="9" width="17" height="8" rx="2" />
-      <path d="M7 14h10v7H7z" />
-    </>
-  ),
-  sun: (
-    <>
-      <circle cx="12" cy="12" r="4" />
-      <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
-    </>
-  ),
-  moon: <path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z" />,
-  plus: <path d="M12 5v14M5 12h14" />,
-  trash: (
-    <>
-      <path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" />
-    </>
-  ),
-  alert: (
-    <>
-      <path d="M12 3 2 20h20L12 3Z" />
-      <path d="M12 10v4M12 17h.01" />
-    </>
-  ),
-  open: (
-    <>
-      <path d="M14 4h6v6" />
-      <path d="M10 14 20 4" />
-      <path d="M19 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5" />
-    </>
-  ),
+/**
+ * The app's own icons: drawn as a draughtsman would, on a 24 grid — straight 1.5 px lines with sharp corners, the
+ * loads in true isometric (30°), one face of each lightly tinted, hidden edges dashed (the X-ray), the centre of
+ * gravity as the engineering mark. Parts: s, a line; f, a tinted face; d, a dashed (hidden) line; k, solid.
+ */
+type Part = ['s' | 'f' | 'd' | 'k', string];
+const parts = {
+  cube: [["f", "M 12 2.6 L 20.14 7.3 L 12 12 L 3.86 7.3 Z"], ["s", "M 12 2.6 L 20.14 7.3 L 20.14 16.7 L 12 21.4 L 3.86 16.7 L 3.86 7.3 Z"], ["s", "M 3.86 7.3 L 12 12 M 12 12 L 20.14 7.3 M 12 12 L 12 21.4"]] as Part[],
+  xray: [["s", "M 12 2.6 L 20.14 7.3 L 20.14 16.7 L 12 21.4 L 3.86 16.7 L 3.86 7.3 Z"], ["s", "M 3.86 7.3 L 12 12 M 12 12 L 20.14 7.3 M 12 12 L 12 21.4"], ["d", "M 12 12 L 12 2.6 M 12 12 L 20.14 16.7 M 12 12 L 3.86 16.7"]] as Part[],
+  container: [["f", "M 8.3 4.17 L 20.98 11.49 L 15.7 14.54 L 3.02 7.22 Z"], ["s", "M 8.3 4.17 L 20.98 11.49 L 20.98 17.59 L 15.7 20.64 L 3.02 13.32 L 3.02 7.22 Z"], ["s", "M 3.02 7.22 L 15.7 14.54 M 15.7 14.54 L 20.98 11.49 M 15.7 14.54 L 15.7 20.64"], ["s", "M 5.13 13.56 L 5.13 9.42 M 7.24 14.78 L 7.24 10.64 M 9.36 16 L 9.36 11.86 M 11.47 17.22 L 11.47 13.08 M 13.58 18.44 L 13.58 14.3"], ["s", "M 18.34 19.11 L 18.34 13.01 M 19.71 17.22 L 19.71 13.32 M 16.96 18.81 L 16.96 14.91"]] as Part[],
+  crate: [["f", "M 12 4.12 L 19.88 8.67 L 12 13.22 L 4.12 8.67 Z"], ["s", "M 12 4.12 L 19.88 8.67 L 19.88 16.13 L 12 20.68 L 4.12 16.13 L 4.12 8.67 Z"], ["s", "M 4.12 8.67 L 12 13.22 M 12 13.22 L 19.88 8.67 M 12 13.22 L 12 20.68"], ["s", "M 4.12 12.4 L 12 16.95 M 19.88 12.4 L 12 16.95"], ["s", "M 4.59 15.86 L 11.53 17.22 M 19.41 12.13 L 12.47 13.49"]] as Part[],
+  explode: [["f", "M 12 3.1 L 19.79 7.6 L 12 12.1 L 4.21 7.6 Z"], ["s", "M 12 13.9 L 19.79 18.4 L 12 22.9 L 4.21 18.4 Z M 12 8.5 L 19.79 13 L 12 17.5 L 4.21 13 Z M 12 3.1 L 19.79 7.6 L 12 12.1 L 4.21 7.6 Z"]] as Part[],
+  upload: [["s", "M 10.35 10.97 L 20.55 16.86 L 20.55 19.44 L 13.64 23.43 L 3.44 17.54 L 3.44 14.96 Z"], ["s", "M 3.44 14.96 L 13.64 20.85 M 13.64 20.85 L 20.55 16.86 M 13.64 20.85 L 13.64 23.43"], ["s", "M 12 13 V 2.8 M 8.2 6.6 L 12 2.8 L 15.8 6.6"]] as Part[],
+  download: [["s", "M 10.35 10.97 L 20.55 16.86 L 20.55 19.44 L 13.64 23.43 L 3.44 17.54 L 3.44 14.96 Z"], ["s", "M 3.44 14.96 L 13.64 20.85 M 13.64 20.85 L 20.55 16.86 M 13.64 20.85 L 13.64 23.43"], ["s", "M 12 2.8 V 13 M 8.2 9.2 L 12 13 L 15.8 9.2"]] as Part[],
+  rings: [["f", "M 2.5 12 A 9.5 5.48 0 1 0 21.5 12 A 9.5 5.48 0 1 0 2.5 12"], ["s", "M 2.5 12 A 9.5 5.48 0 1 0 21.5 12 A 9.5 5.48 0 1 0 2.5 12"], ["s", "M 5.4 12 A 6.6 3.81 0 1 0 18.6 12 A 6.6 3.81 0 1 0 5.4 12"], ["s", "M 7.8 12 A 4.2 2.42 0 1 0 16.2 12 A 4.2 2.42 0 1 0 7.8 12"], ["s", "M 10.2 12 A 1.8 1.04 0 1 0 13.8 12 A 1.8 1.04 0 1 0 10.2 12"]] as Part[],
+  stack: [["s", "M 3.5 17.5 A 8.5 4.9 0 1 0 20.5 17.5 A 8.5 4.9 0 1 0 3.5 17.5"], ["s", "M 3.5 17.5 V 8 M 20.5 17.5 V 8"], ["f", "M 3.5 8 A 8.5 4.9 0 1 0 20.5 8 A 8.5 4.9 0 1 0 3.5 8"], ["s", "M 3.5 8 A 8.5 4.9 0 1 0 20.5 8 A 8.5 4.9 0 1 0 3.5 8"], ["s", "M 7.4 8 A 4.6 2.65 0 1 0 16.6 8 A 4.6 2.65 0 1 0 7.4 8"], ["s", "M 3.5 12.8 A 8.5 4.9 0 0 0 20.5 12.8"]] as Part[],
+  list: [["f", "M3 4 H21 V8.5 H3 Z"], ["s", "M3 4 H21 V20 H3 Z M3 8.5 H21 M3 12.5 H21 M3 16.5 H21 M8 8.5 V20"]] as Part[],
+  doc: [["f", "M15 3 L19 7 H15 Z"], ["s", "M5 3 H15 L19 7 V21 H5 Z M15 3 V7 H19"], ["s", "M8.5 18 V14 M11.5 18 V10.5 M14.5 18 V12.5"]] as Part[],
+  gear: [["f", "M12 3.2 L19.62 7.6 V16.4 L12 20.8 L4.38 16.4 V7.6 Z"], ["s", "M12 3.2 L19.62 7.6 V16.4 L12 20.8 L4.38 16.4 V7.6 Z"], ["s", "M15.4 12 A3.4 3.4 0 1 1 8.6 12 A3.4 3.4 0 1 1 15.4 12"]] as Part[],
+  help: [["s", "M12 2.6 L21.4 12 L12 21.4 L2.6 12 Z"], ["s", "M9.7 9.9 A2.35 2.35 0 1 1 13.1 11.95 C12.4 12.3 12 12.8 12 13.7 V14.4"], ["k", "M11.25 15.9 H12.75 V17.4 H11.25 Z"]] as Part[],
+  play: [["k", "M7.5 5 V19 L19 12 Z"]] as Part[],
+  pause: [["k", "M7 5.5 H10.4 V18.5 H7 Z M13.6 5.5 H17 V18.5 H13.6 Z"]] as Part[],
+  prev: [["s", "M14.5 6 L8.5 12 L14.5 18"]] as Part[],
+  next: [["s", "M9.5 6 L15.5 12 L9.5 18"]] as Part[],
+  first: [["s", "M17 6 L11 12 L17 18 M7.5 6 V18"]] as Part[],
+  last: [["s", "M7 6 L13 12 L7 18 M16.5 6 V18"]] as Part[],
+  side: [["f", "M2.5 7.5 H21.5 V16.5 H2.5 Z"], ["s", "M2.5 7.5 H21.5 V16.5 H2.5 Z M5.5 9.5 V14.5 M8.5 9.5 V14.5 M11.5 9.5 V14.5 M14.5 9.5 V14.5 M17.5 9.5 V14.5"], ["d", "M1 19.5 H23"]] as Part[],
+  top: [["s", "M3 5 H21 V19 H3 Z"], ["f", "M5.5 7.5 H11.5 V13 H5.5 Z M13 7.5 H18.5 V11.5 H13 Z M13 13 H18.5 V16.5 H13 Z"], ["s", "M5.5 7.5 H11.5 V13 H5.5 Z M13 7.5 H18.5 V11.5 H13 Z M13 13 H18.5 V16.5 H13 Z"]] as Part[],
+  rear: [["f", "M5 3.5 H19 V20.5 H5 Z"], ["s", "M5 3.5 H19 V20.5 H5 Z M12 3.5 V20.5 M8.5 6 V18 M15.5 6 V18"], ["s", "M7.4 12 H9.6 M14.4 12 H16.6"]] as Part[],
+  plan: [["s", "M3 3 H21 V21 H3 Z"], ["f", "M17.5 12 A5.5 5.5 0 1 1 6.5 12 A5.5 5.5 0 1 1 17.5 12"], ["s", "M17.5 12 A5.5 5.5 0 1 1 6.5 12 A5.5 5.5 0 1 1 17.5 12 M14.6 12 A2.6 2.6 0 1 1 9.4 12 A2.6 2.6 0 1 1 14.6 12"]] as Part[],
+  cog: [["s", "M20 12 A8 8 0 1 1 4 12 A8 8 0 1 1 20 12"], ["k", "M12 12 V4 A8 8 0 0 1 20 12 Z M12 12 V20 A8 8 0 0 1 4 12 Z"]] as Part[],
+  close: [["s", "M6 6 L18 18 M18 6 L6 18"]] as Part[],
+  print: [["s", "M7 9 V3.5 H17 V9"], ["s", "M3.5 9 H20.5 V17 H17 M7 17 H3.5 Z"], ["f", "M7 14 H17 V20.5 H7 Z"], ["s", "M7 14 H17 V20.5 H7 Z"]] as Part[],
+  sun: [["s", "M20 12 A8 8 0 1 1 4 12 A8 8 0 1 1 20 12"], ["f", "M12 4 A8 8 0 0 1 12 20 Z"]] as Part[],
+  moon: [["s", "M20 12 A8 8 0 1 1 4 12 A8 8 0 1 1 20 12"], ["k", "M12 4 A8 8 0 0 1 12 20 Z"]] as Part[],
+  plus: [["s", "M12 5 V19 M5 12 H19"]] as Part[],
+  trash: [["s", "M4 6.5 H20 M9 6.5 V3.5 H15 V6.5 M6 6.5 L7 20.5 H17 L18 6.5 M10 10 V17 M14 10 V17"]] as Part[],
+  alert: [["s", "M12 3 L22 20.5 H2 Z"], ["s", "M12 9 V14.2"], ["k", "M11.25 15.9 H12.75 V17.4 H11.25 Z"]] as Part[],
+  open: [["s", "M13 4 H20 V11 M20 4 L11 13 M17.5 14 V20 H4 V6.5 H10"]] as Part[],
+  fit: [["s", "M3.5 8.5 V3.5 H8.5 M15.5 3.5 H20.5 V8.5 M20.5 15.5 V20.5 H15.5 M8.5 20.5 H3.5 V15.5"], ["f", "M8 8 H16 V16 H8 Z"]] as Part[],
+  truck: [["f", "M 8.3 4.17 L 20.98 11.49 L 15.7 14.54 L 3.02 7.22 Z"], ["s", "M 8.3 4.17 L 20.98 11.49 L 20.98 17.59 L 15.7 20.64 L 3.02 13.32 L 3.02 7.22 Z"], ["s", "M 3.02 7.22 L 15.7 14.54 M 15.7 14.54 L 20.98 11.49 M 15.7 14.54 L 15.7 20.64"], ["s", "M 5.13 13.56 L 5.13 9.42 M 7.24 14.78 L 7.24 10.64 M 9.36 16 L 9.36 11.86 M 11.47 17.22 L 11.47 13.08 M 13.58 18.44 L 13.58 14.3"], ["s", "M 18.34 19.11 L 18.34 13.01 M 19.71 17.22 L 19.71 13.32 M 16.96 18.81 L 16.96 14.91"]] as Part[],
 };
 
-export type IconName = keyof typeof paths;
+export type IconName = keyof typeof parts;
+
+const draw = (k: Part[0], d: string, i: number): ReactNode =>
+  k === 'f' ? <path key={i} className="icon-face" d={d} /> : k === 'k' ? <path key={i} d={d} fill="currentColor" stroke="none" /> : <path key={i} d={d} strokeDasharray={k === 'd' ? '1.7 1.5' : undefined} />;
 
 export function Icon({ name, size = 20 }: { name: IconName; size?: number }) {
   return (
-    <svg className="icon" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      {paths[name]}
+    <svg className="icon" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="butt" strokeLinejoin="miter" aria-hidden="true">
+      {parts[name].map(([k, d], i) => draw(k, d, i))}
     </svg>
   );
 }

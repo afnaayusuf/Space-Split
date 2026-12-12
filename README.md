@@ -33,7 +33,11 @@ Upload a PRN and WaveForce:
    between the kingpin (or front axle) and the rear axles, and each row is
    mirrored if that keeps the load even side to side.
 
-The 3D view shows the vehicle and its load, with views from the side, top and
+The 3D view shows the container and its load as they look at the works: a
+corrugated steel 40 ft HC on the ground, doors open, plank floor, the wall
+nearest the camera cut away whichever way it turns, and plywood crates with
+battens and a shipping label on their sides (number, size, gross weight, a
+stripe in the layout's colour). It has views from the side, top and
 rear, an X-ray of the crate contents, the centre of gravity against its target,
 the load on each axle against its limit, and the loading order played crate by
 crate. Picking a crate on the truck turns it see-through and lifts its stacks out
@@ -106,7 +110,7 @@ app/
   model/   types, starting crate sizes and vehicles, SPW and R-ring tables, weight estimates
   parse/   Excel / CSV reader, PRN reader, description reader
   pack/    stacks and nesting, crate packing, vehicle loading and balance, worker, tests
-  three/   3D models (tractor, trailer, crates, stacks) and the stage
+  three/   3D models (container, tractor, trailer, crates, stacks) and the stage
   state/   storage and the planning hook
   ui/      screens: load, crates, lines, report, settings, help
 public/    offline worker, web manifest and icon

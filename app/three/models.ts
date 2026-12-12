@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import type { Crate, Placement, Settings, Vehicle } from '../model/types';
+import type { Placement, Vehicle } from '../model/types';
 
 // Scene units are metres; the plan is in millimetres.
 export const M = (mm: number) => mm / 1000;
@@ -43,8 +43,9 @@ export const DARK: Palette = {
   board: '#bdb196',
 };
 
-/** Crate colours, one per crate layout: white and blues. */
-export const CRATE_COLORS = ['#ffffff', '#2b8bff', '#d6e8ff', '#7cb7ff', '#eef2f6', '#1268d6', '#a9d0ff', '#5c9dff'];
+/** Crate colours, one per crate layout: the stripe on its shipping label and its chip in the lists. Strong enough to
+ * read on a white label, and apart from one another. */
+export const CRATE_COLORS = ['#2563a8', '#d9822b', '#2f8f5b', '#b8443c', '#6b5ca5', '#c9a227', '#3a8a9a', '#8a5a3c'];
 
 /** Matte, so the even lighting draws the form without highlights. */
 const mat = (color: string, extra: THREE.MeshLambertMaterialParameters = {}) => new THREE.MeshLambertMaterial({ color, ...extra });
@@ -392,8 +393,8 @@ export function numberTexture(no: number, dark: boolean): THREE.CanvasTexture {
   c.width = 128;
   c.height = 128;
   const x = c.getContext('2d')!;
-  x.fillStyle = dark ? '#ffffff' : '#11161d';
-  x.font = '600 66px Urbanist, Inter, system-ui, sans-serif';
+  x.fillStyle = dark ? '#ffffff' : 'rgba(24, 28, 34, 0.86)';
+  x.font = '700 64px "IBM Plex Mono", Consolas, monospace';
   x.textAlign = 'center';
   x.textBaseline = 'middle';
   x.fillText(String(no), 64, 68);
@@ -402,28 +403,6 @@ export function numberTexture(no: number, dark: boolean): THREE.CanvasTexture {
   t.userData.shared = true;
   numbers.set(key, t);
   return t;
-}
-
-export interface CrateMesh {
-  group: THREE.Group;
-  body: THREE.Mesh;
-  edges: THREE.LineSegments;
-  label: THREE.Mesh;
-}
-
-/** A closed crate of the given outer size (as placed), centred on its group's origin. */
-export function buildCrate(no: number, L: number, W: number, H: number, color: string, p: Palette): CrateMesh {
-  const g = new THREE.Group();
-  const geo = new THREE.BoxGeometry(M(L), M(H), M(W));
-  const body = new THREE.Mesh(geo, mat(color, { transparent: true, opacity: 1 }));
-  const edges = new THREE.LineSegments(new THREE.EdgesGeometry(geo), new THREE.LineBasicMaterial({ color: p.edge, transparent: true, opacity: 0.9 }));
-  const dark = ['#2b8bff', '#1268d6', '#5c9dff'].includes(color);
-  const size = Math.min(M(L), M(W)) * 0.5;
-  const label = new THREE.Mesh(new THREE.PlaneGeometry(size, size), new THREE.MeshBasicMaterial({ map: numberTexture(no, dark), transparent: true, depthWrite: false }));
-  label.rotation.x = -Math.PI / 2;
-  label.position.y = M(H) / 2 + 0.003;
-  g.add(body, edges, label);
-  return { group: g, body, edges, label };
 }
 
 /** The tag that floats over a square when the crate is pulled apart: its packing order and how many gaskets it carries. */
@@ -437,12 +416,12 @@ export function squareTag(no: number, pieces: number, accent: string): THREE.Spr
   x.roundRect(8, 8, 240, 112, 28);
   x.fill();
   x.fillStyle = accent;
-  x.font = '600 64px Urbanist, Inter, system-ui, sans-serif';
+  x.font = '600 64px "IBM Plex Sans", "Segoe UI", system-ui, sans-serif';
   x.textAlign = 'center';
   x.textBaseline = 'middle';
   x.fillText(String(no), 70, 64);
   x.fillStyle = '#11161d';
-  x.font = '500 30px Urbanist, Inter, system-ui, sans-serif';
+  x.font = '500 30px "IBM Plex Sans", "Segoe UI", system-ui, sans-serif';
   x.textAlign = 'left';
   x.fillText(`${pieces} pcs`, 118, 64);
   const t = new THREE.CanvasTexture(c);
@@ -469,10 +448,10 @@ export function sizeTag(text: string, sub: string, hex: string): THREE.Sprite {
   x.fill();
   x.fillStyle = '#11161d';
   x.textBaseline = 'middle';
-  x.font = '600 40px Urbanist, Inter, system-ui, sans-serif';
+  x.font = '600 40px "IBM Plex Sans", "Segoe UI", system-ui, sans-serif';
   x.fillText(text, 100, 48);
   x.fillStyle = '#5b6472';
-  x.font = '500 28px Urbanist, Inter, system-ui, sans-serif';
+  x.font = '500 28px "IBM Plex Sans", "Segoe UI", system-ui, sans-serif';
   x.fillText(sub, 100, 90);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
@@ -481,39 +460,6 @@ export function sizeTag(text: string, sub: string, hex: string): THREE.Sprite {
   sp.center.set(0, 0.5); // anchored at its left edge, beside the rings
   sp.renderOrder = 20;
   return sp;
-}
-
-/** An open crate for the crate view: skid base and floor, four see-through sides, no lid. */
-export function buildOpenCrate(c: Crate, s: Settings, p: Palette): THREE.Group {
-  const g = new THREE.Group();
-  const L = M(c.outer.L);
-  const W = M(c.outer.W);
-  const H = M(c.outer.H);
-  const wood = mat('#d8c7a3');
-  const skid = c.skid ?? s.skid;
-  const base = new THREE.Mesh(new THREE.BoxGeometry(L, M(Math.max(skid, c.board ?? s.board)), W), wood);
-  base.position.y = -H / 2 + M(Math.max(skid, c.board ?? s.board)) / 2;
-  g.add(base);
-  const side = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.14, depthWrite: false, side: THREE.DoubleSide });
-  const b = M(c.board ?? s.board);
-  const wallH = H - M(skid);
-  const y = -H / 2 + M(skid) + wallH / 2;
-  const walls: [number, number, number, number][] = [
-    [L, b, 0, W / 2 - b / 2],
-    [L, b, 0, -W / 2 + b / 2],
-    [b, W, L / 2 - b / 2, 0],
-    [b, W, -L / 2 + b / 2, 0],
-  ];
-  for (const [w, d, x, z] of walls) {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(w, wallH, d), side);
-    m.position.set(x, y, z);
-    m.renderOrder = 2;
-    g.add(m);
-    const e = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(w, wallH, d)), new THREE.LineBasicMaterial({ color: p.edge, transparent: true, opacity: 0.7 }));
-    e.position.copy(m.position);
-    g.add(e);
-  }
-  return g;
 }
 
 /** Centre of a placement in the scene, given the vehicle and the deck height. */
