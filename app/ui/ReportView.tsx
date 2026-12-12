@@ -85,6 +85,18 @@ export function ReportView({ job, plan, lines, contents }: Props) {
               <dt>Vehicles</dt>
               <dd>{plan.loads.length}</dd>
             </div>
+            {plan.compaction && (
+              <>
+                <div title="Floor area the stacks would take side by side, saved by nesting smaller gaskets inside the bores of bigger ones">
+                  <dt>Nesting saves</dt>
+                  <dd>{pct(plan.compaction.nested)}</dd>
+                </div>
+                <div title="Gasket volume over the crates' inside volume">
+                  <dt>Crates filled</dt>
+                  <dd>{pct(plan.compaction.fill)}</dd>
+                </div>
+              </>
+            )}
           </dl>
         </header>
 

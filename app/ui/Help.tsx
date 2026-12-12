@@ -177,13 +177,14 @@ const TOPICS: { id: string; title: string; body: ReactNode }[] = [
             it carries (no tags on a crate of more than 40 squares, where they would hide one another); the Packing order list says where each square went.
           </li>
           <li>The round buttons give the 3D, side, top and rear views; the scan button shows inside the crates; the target button shows the centre of gravity.</li>
+          <li>The card over the view says how much of the container's space and payload the load takes, and how far the centre of gravity is from the ideal point.</li>
           <li>
             The bar at the bottom plays the loading order. Click or drag the scale to go to a step; <Icon name="last" size={14} /> shows the whole load again.
           </li>
           <li>
-            The container is drawn as it stands at the works: corrugated walls, plank floor, doors open. The wall nearest you is cut away whichever way you turn, so the
-            load always shows. Crates are plywood with battens; each carries a shipping label on its sides (number, size, gross weight) with a stripe in its layout's
-            colour, the same colour as its chip in the lists. Inside, the gaskets are coloured by line, on their cardboard squares.
+            The container is drawn as its floor and walls; the walls between you and the load drop away whichever way you turn. Each crate is painted in its
+            layout's colour, the same colour as its square in the list, with its number and size printed on every face. Pick a crate, in the list or in the view,
+            to see what is in it. Inside, the gaskets are coloured by line, on their cardboard squares.
           </li>
           <li>
             <b>Your own truck.</b> Drop a tractor model (.glb or .gltf, without Draco compression) on the page, or upload it under Settings → Truck model. It is shown in the

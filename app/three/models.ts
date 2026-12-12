@@ -43,9 +43,10 @@ export const DARK: Palette = {
   board: '#bdb196',
 };
 
-/** Crate colours, one per crate layout: the stripe on its shipping label and its chip in the lists. Strong enough to
- * read on a white label, and apart from one another. */
-export const CRATE_COLORS = ['#2563a8', '#d9822b', '#2f8f5b', '#b8443c', '#6b5ca5', '#c9a227', '#3a8a9a', '#8a5a3c'];
+/** Crate colours, one per crate layout: each crate is painted in its layout's colour in the 3D view, with its number and
+ * size printed on it in near-black, and the same colour marks it in the lists. Light enough to print on, apart from one
+ * another. */
+export const CRATE_COLORS = ['#7fb0f5', '#f6cd4f', '#6fcf97', '#f4917f', '#b9a2f2', '#62d0df', '#f6aa63', '#acd776', '#f28fc0', '#9db4c8'];
 
 /** Matte, so the even lighting draws the form without highlights. */
 const mat = (color: string, extra: THREE.MeshLambertMaterialParameters = {}) => new THREE.MeshLambertMaterial({ color, ...extra });
@@ -383,28 +384,6 @@ export function contactShadow(L: number, W: number, opacity: number): THREE.Mesh
 
 // ------------------------------------------------------------------ crates
 
-/** The crate number painted on the lid: one small texture per number and ink, kept for the page's life. */
-const numbers = new Map<string, THREE.CanvasTexture>();
-export function numberTexture(no: number, dark: boolean): THREE.CanvasTexture {
-  const key = `${no}/${dark ? 1 : 0}`;
-  let t = numbers.get(key);
-  if (t) return t;
-  const c = document.createElement('canvas');
-  c.width = 128;
-  c.height = 128;
-  const x = c.getContext('2d')!;
-  x.fillStyle = dark ? '#ffffff' : 'rgba(24, 28, 34, 0.86)';
-  x.font = '700 64px "IBM Plex Mono", Consolas, monospace';
-  x.textAlign = 'center';
-  x.textBaseline = 'middle';
-  x.fillText(String(no), 64, 68);
-  t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  t.userData.shared = true;
-  numbers.set(key, t);
-  return t;
-}
-
 /** The tag that floats over a square when the crate is pulled apart: its packing order and how many gaskets it carries. */
 export function squareTag(no: number, pieces: number, accent: string): THREE.Sprite {
   const c = document.createElement('canvas');
@@ -416,12 +395,12 @@ export function squareTag(no: number, pieces: number, accent: string): THREE.Spr
   x.roundRect(8, 8, 240, 112, 28);
   x.fill();
   x.fillStyle = accent;
-  x.font = '600 64px "IBM Plex Sans", "Segoe UI", system-ui, sans-serif';
+  x.font = '600 64px "Google Sans", "Segoe UI", system-ui, sans-serif';
   x.textAlign = 'center';
   x.textBaseline = 'middle';
   x.fillText(String(no), 70, 64);
   x.fillStyle = '#11161d';
-  x.font = '500 30px "IBM Plex Sans", "Segoe UI", system-ui, sans-serif';
+  x.font = '500 30px "Google Sans", "Segoe UI", system-ui, sans-serif';
   x.textAlign = 'left';
   x.fillText(`${pieces} pcs`, 118, 64);
   const t = new THREE.CanvasTexture(c);
@@ -448,10 +427,10 @@ export function sizeTag(text: string, sub: string, hex: string): THREE.Sprite {
   x.fill();
   x.fillStyle = '#11161d';
   x.textBaseline = 'middle';
-  x.font = '600 40px "IBM Plex Sans", "Segoe UI", system-ui, sans-serif';
+  x.font = '600 40px "Google Sans", "Segoe UI", system-ui, sans-serif';
   x.fillText(text, 100, 48);
   x.fillStyle = '#5b6472';
-  x.font = '500 28px "IBM Plex Sans", "Segoe UI", system-ui, sans-serif';
+  x.font = '500 28px "Google Sans", "Segoe UI", system-ui, sans-serif';
   x.fillText(sub, 100, 90);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;

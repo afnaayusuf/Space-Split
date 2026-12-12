@@ -31,45 +31,18 @@ const TABS: { id: Tab; label: string; icon: IconName; title: string }[] = [
   { id: 'report', label: 'Report', icon: 'doc', title: 'The packing report, to print (4)' },
 ];
 
-/** The mark: a crate drawn in isometric, a gasket ring lying on its lid. */
+/** The mark: a crate in isometric, its three faces in three tones, a gasket ring lying on its lid. */
 function Logo() {
   return (
-    <svg className="brand-mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinejoin="miter" aria-hidden="true">
-      <path d="M12 3.5 L20 8 V16.5 L12 21 L4 16.5 V8 Z" />
-      <path d="M4 8 L12 12.5 L20 8 M12 12.5 V21" />
-      <ellipse cx="12" cy="8" rx="4.6" ry="2.3" fill="currentColor" fillOpacity={0.25} />
-      <ellipse cx="12" cy="8" rx="1.8" ry="0.9" />
+    <svg className="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
+      <path d="M16 4 L27 10 L16 16 L5 10 Z" fill="#7fb0f5" />
+      <path d="M5 10 L16 16 V28.5 L5 22.5 Z" fill="#0b57d0" />
+      <path d="M27 10 L16 16 V28.5 L27 22.5 Z" fill="#4285f4" />
+      <ellipse cx="16" cy="10" rx="5.6" ry="2.9" fill="none" stroke="#ffffff" strokeWidth="1.8" />
     </svg>
   );
 }
 
-/** The plan's totals along the foot of the window. */
-function StatusBar({ job, plan, busy }: { job: Job; plan: NonNullable<ReturnType<typeof usePlan>['plan']>; busy: boolean }) {
-  const vol = plan.crates.reduce((a, c) => a + (c.outer.L * c.outer.W * c.outer.H) / 1e9, 0);
-  const pieces = job.lines.reduce((a, g) => a + g.qty, 0);
-  const cargo = plan.loads[0]?.vehicle.name ?? 'container';
-  return (
-    <footer className="statusbar" aria-label="Plan totals">
-      <span>
-        <b>{job.prn || job.file}</b>
-      </span>
-      <span>
-        <b>{n0(job.lines.length)}</b> lines · <b>{n0(pieces)}</b> pcs
-      </span>
-      <span>
-        <b>{plan.crates.length}</b> crates · <b>{vol.toFixed(2)}</b> m³
-      </span>
-      <span>
-        net <b>{n0(plan.net)}</b> kg · gross <b>{n0(plan.gross)}</b> kg
-      </span>
-      <span>
-        <b>{plan.loads.length}</b> × {cargo}
-      </span>
-      <span className="grow" />
-      <span className={busy ? 'is-busy' : ''}>{busy ? 'Planning…' : `Planned in ${(plan.ms / 1000).toFixed(1)} s`}</span>
-    </footer>
-  );
-}
 const FILES = '.xlsx,.xlsm,.csv,.tsv,.txt';
 const THEME_KEY = 'waveforce/theme';
 const PRN_KEY = 'waveforce/compare/prn';
@@ -359,7 +332,6 @@ export default function App() {
         <div className="brand">
           <Logo />
           <span className="brand-name">WaveForce</span>
-          <span className="brand-sub">Load planner</span>
           {__COMPARE__ && <span className="brand-tag">Packing lists</span>}
         </div>
 
@@ -491,7 +463,6 @@ export default function App() {
         <ReportView job={job} plan={plan} lines={lines} contents={contents} />
       )}
 
-      {job && plan && !noBoxes && !noLines && <StatusBar job={job} plan={plan} busy={busy} />}
 
       {dragging && (
         <div className="drop-veil" aria-hidden="true">

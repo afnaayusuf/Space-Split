@@ -4,15 +4,15 @@ import type { Crate, Load, Settings } from '../model/types';
 import { Contents, LoadXray, ShapeCache, type SquareProxy } from './contents';
 import { columnOf, columnsOf } from '../pack/column';
 import { dressTruck } from './custom';
-import { buildVehicle, contactShadow, CRATE_COLORS, DARK, LIGHT, M, numberTexture, placeAt, sizeTag, squareTag, type Palette } from './models';
-import { buildContainer, buildWoodCrate, buildWoodOpenCrate, STEEL_DARK, STEEL_LIGHT, type Cull, type WoodCrate } from './realism';
+import { buildVehicle, contactShadow, CRATE_COLORS, DARK, LIGHT, M, placeAt, sizeTag, squareTag, type Palette } from './models';
+import { buildContainer, buildLabelledCrate, buildWoodOpenCrate, CONTAINER_DARK, CONTAINER_LIGHT, type LabelledCrate } from './realism';
 
 export type ViewName = '3d' | 'side' | 'top' | 'rear';
 
 interface Shown {
   id: string;
   step: number;
-  mesh: WoodCrate;
+  mesh: LabelledCrate;
   home: THREE.Vector3;
   full: Contents | null; // every square on its own, lifted out when the crate is picked
   out: boolean;
@@ -85,8 +85,8 @@ export class Stage {
   private key = new THREE.DirectionalLight('#ffffff', 0.9);
   /** The ground under it all, which shows only the shadows that fall on it. */
   private floorShade: THREE.Mesh | null = null;
-  /** Container walls hidden while the camera is outside them, so the load shows from every side. */
-  private culls: { obj: THREE.Object3D; at: THREE.Vector3; normal: THREE.Vector3 }[] = [];
+  /** Counts the loads shown, so a late repaint (the font arriving) touches only the one still on screen. */
+  private shownGen = 0;
   private frame = 0;
   private fly: { from: THREE.Vector3; to: THREE.Vector3; fromT: THREE.Vector3; toT: THREE.Vector3; fov0: number; fov1: number; t0: number; ms: number } | null = null;
   private drop: { obj: THREE.Object3D; home: THREE.Vector3; t0: number } | null = null;
@@ -172,8 +172,8 @@ export class Stage {
     fill.position.set(6, 4, -5);
     this.scene.add(key, key.target, fill, this.root);
     // keep the canvas labels in the app's own type once it has loaded
-    void document.fonts?.load('700 64px "IBM Plex Mono"');
-    void document.fonts?.load('600 24px "IBM Plex Sans"');
+    void document.fonts?.load('700 40px "Google Sans"');
+    void document.fonts?.load('500 24px "Google Sans"');
 
     this.controls = new OrbitControls(this.camera, el);
     this.controls.enableDamping = true;
@@ -235,7 +235,7 @@ export class Stage {
     this.cogMarks = new THREE.Group();
     this.shadow = null;
     this.floorShade = null;
-    this.culls = [];
+    this.shownGen++;
     this.drop = null;
     this.tweens = [];
   }
@@ -276,21 +276,14 @@ export class Stage {
     const tractor = truck && vehicle.kind !== 'rigid' ? dressTruck(truck, this.palette, s.truckTurn, M(vehicle.front.x)) : null;
     // a container stands on the ground on its own, as it is loaded at the works; anything with a tractor is the truck
     const box = vehicle.kind === 'container' && !tractor;
-    const built = box ? buildContainer(vehicle, this.dark ? STEEL_DARK : STEEL_LIGHT) : { ...buildVehicle(vehicle, this.palette, tractor), culls: [] as Cull[] };
-    const { group, deck } = built;
+    const { group, deck } = box ? buildContainer(vehicle, this.dark ? CONTAINER_DARK : CONTAINER_LIGHT) : buildVehicle(vehicle, this.palette, tractor);
     const L = M(vehicle.L);
     const holder = new THREE.Group();
     holder.position.x = -L / 2;
     holder.add(group);
     this.root.add(holder);
     this.holder = holder;
-    // walls culled toward the camera: each is a plane through the middle of its face, facing out
-    const mid = new THREE.Vector3(L / 2, deck + M(vehicle.H) / 2, 0);
-    this.culls = built.culls.map((c: Cull) => ({
-      obj: c.obj,
-      normal: c.normal.clone(),
-      at: mid.clone().add(new THREE.Vector3(c.normal.x * (L / 2), 0, c.normal.z * (M(vehicle.W) / 2))).add(holder.position),
-    }));
+
     const colors = new Map<string, string>();
     for (const c of crates.values()) if (!colors.has(c.name)) colors.set(c.name, CRATE_COLORS[colors.size % CRATE_COLORS.length]);
 
@@ -298,13 +291,23 @@ export class Stage {
       const c = crates.get(p.crate);
       if (!c) continue;
       const inch = (mm: number) => Math.round((mm / 25.4) * 2) / 2;
-      const name = `${inch(c.outer.L)} × ${inch(c.outer.W)} × ${inch(c.outer.H)} in`;
-      const mesh = buildWoodCrate(p.L, p.W, p.H, { no: c.no, name, kg: c.gross, tint: colors.get(c.name)! }, numberTexture(c.no, false));
+      const size = `${inch(c.outer.L)} × ${inch(c.outer.W)} × ${inch(c.outer.H)} in`;
+      const mesh = buildLabelledCrate(p.L, p.W, p.H, { no: c.no, size, color: colors.get(c.name)! });
       const home = placeAt(p, vehicle, deck);
       mesh.group.position.copy(home);
       mesh.body.userData.crate = c.id;
       holder.add(mesh.group);
       this.shown.push({ id: c.id, step: p.step, mesh, home, full: null, out: false, turned: p.turned, crate: c });
+    }
+    // the crates' print is set in the app's font: if it is still loading, paint them again when it comes
+    const face = '700 20px "Google Sans"';
+    if (document.fonts && !document.fonts.check(face)) {
+      const gen = this.shownGen;
+      void document.fonts.load(face).then(() => {
+        if (gen !== this.shownGen || this.disposed) return;
+        for (const it of this.shown) it.mesh.repaint();
+        this.invalidate();
+      });
     }
     this.buildCog(load, vehicle, deck);
     holder.add(this.cogMarks);
@@ -569,21 +572,21 @@ export class Stage {
     return this.shown.filter((x) => x.step < step).length;
   }
 
-  /** The crate body: solid plywood, or see-through when the load is X-rayed or the crate's stacks are lifted out; lit blue when picked. */
+  /** The crate body: solid and printed, or see-through when the load is X-rayed or the crate's stacks are lifted out; lit blue when picked. */
   private dressBody(it: Shown) {
     const on = it.id === this.selected;
     const clear = this.xray || (on && it.out);
-    const mat = it.mesh.body.material as THREE.MeshLambertMaterial;
-    mat.opacity = clear ? 0.1 : 1;
-    mat.depthWrite = !clear;
-    mat.emissive.set(on ? this.palette.accent : '#000000');
-    mat.emissiveIntensity = on ? (clear ? 0.12 : 0.3) : 0;
+    for (const mat of it.mesh.faces) {
+      mat.opacity = clear ? 0.1 : 1;
+      mat.depthWrite = !clear;
+      mat.emissive.set(on ? this.palette.accent : '#000000');
+      mat.emissiveIntensity = on ? (clear ? 0.12 : 0.22) : 0;
+    }
     it.mesh.body.castShadow = !clear;
-    it.mesh.label.visible = !clear;
-    for (const d of it.mesh.dress) d.visible = !clear;
     const edge = it.mesh.edges.material as THREE.LineBasicMaterial;
-    edge.color.set(on ? this.palette.accent : clear ? this.palette.edge : '#6e5233');
+    edge.color.set(on ? this.palette.accent : clear ? this.palette.edge : '#1f1f1f');
     edge.opacity = on || clear ? 0.95 : 0.55;
+    edge.linewidth = on ? 2 : 1;
   }
 
   /** Picks a crate: its stacks lift out and hover over it, and the camera closes in. `null` puts them back and returns to the set view. */
@@ -766,8 +769,6 @@ export class Stage {
     }
     // with damping the camera glides on after the mouse lets go: keep drawing until it stops
     if (this.controls.update()) moving = true;
-    // a container wall shows only from inside: from outside it would hide the load
-    for (const c of this.culls) c.obj.visible = this.camera.position.clone().sub(c.at).dot(c.normal) <= 0;
     this.renderer.render(this.scene, this.camera);
     this.frames++;
     if (moving || this.fly || this.drop || this.tweens.length) this.invalidate();

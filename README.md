@@ -33,11 +33,10 @@ Upload a PRN and WaveForce:
    between the kingpin (or front axle) and the rear axles, and each row is
    mirrored if that keeps the load even side to side.
 
-The 3D view shows the container and its load as they look at the works: a
-corrugated steel 40 ft HC on the ground, doors open, plank floor, the wall
-nearest the camera cut away whichever way it turns, and plywood crates with
-battens and a shipping label on their sides (number, size, gross weight, a
-stripe in the layout's colour). It has views from the side, top and
+The 3D view shows the container as its floor and walls (the walls between the
+camera and the load drop away from any angle) and each crate as a box painted
+in its layout's colour, with its number and size printed on every face, as
+cargo-loading programs draw them. It has views from the side, top and
 rear, an X-ray of the crate contents, the centre of gravity against its target,
 the load on each axle against its limit, and the loading order played crate by
 crate. Picking a crate on the truck turns it see-through and lifts its stacks out

@@ -78,12 +78,8 @@ export function CratesView(p: Props) {
     <div className="cratesview">
       <aside className="rail rail-left">
         <Headroom settings={p.settings} plan={plan} busy={p.busy} onChange={p.onSettings} />
-        <section className="card card-list">
-          <header className="card-head">
-            <h3>
-              Crates <span className="muted">· {shown.length}</span>
-            </h3>
-          </header>
+        <section className="pane-list">
+          <h3 className="list-title">Crates · {shown.length}</h3>
           {plan.loads.length > 1 && (
             <div className="pills pills-in">
               <button type="button" className={`pill${truck === 'all' ? ' is-on' : ''}`} onClick={() => setTruck('all')}>
@@ -99,17 +95,17 @@ export function CratesView(p: Props) {
           <ol className="crate-list">
             {shown.map((c) => (
               <li key={c.id}>
-                <button type="button" className={`crate-row${sel?.id === c.id ? ' is-on' : ''}`} onClick={() => p.onSelect(c.id)}>
-                  <span className="chip" style={{ background: colors.get(c.name) }} />
-                  <span className="crate-no">{c.no}</span>
-                  <span className="crate-meta">
+                <button type="button" className={`crate-item${sel?.id === c.id ? ' is-on' : ''}`} onClick={() => p.onSelect(c.id)}>
+                  <span className="swatch" style={{ background: colors.get(c.name) }}>
+                    {c.no}
+                  </span>
+                  <span className="crate-item-text">
                     <b>{c.name}</b>
                     <span>
-                      {dims(c.outer.L, c.outer.W, c.outer.H)} · {pct(c.fill)}
+                      {kg(c.gross)} · {pct(c.fill)} full
+                      {!where.has(c.id) && <em className="is-bad"> · not loaded</em>}
                     </span>
                   </span>
-                  <span className="crate-kg">{kg(c.gross)}</span>
-                  {!where.has(c.id) && <span className="tag is-bad">not loaded</span>}
                 </button>
               </li>
             ))}
@@ -122,13 +118,6 @@ export function CratesView(p: Props) {
           <CrateStage crate={sel} settings={p.settings} colorOf={p.colorOf} dark={p.dark} view={view} explode={apart && focus === null ? 1 : 0} focus={focus} onFocus={(i) => setFocus(i === focus ? null : i)}>
             {flat && <CratePlan crate={sel} settings={p.settings} lines={p.lines} colorOf={p.colorOf} />}
             <div className="stage-top">
-              <div className="crate-badge">
-                <span className="crate-badge-no">{sel.no}</span>
-                <span>
-                  <b>{sel.name}</b>
-                  <span>{dims(sel.inner.L, sel.inner.W, sel.inner.H)} inside</span>
-                </span>
-              </div>
               {opened.length > 0 && (
                 <div className="focus-bar">
                   <span>
@@ -168,45 +157,33 @@ export function CratesView(p: Props) {
       <aside className="rail rail-right">
         {sel && (
           <>
-            <section className="card">
-              <p className="eyebrow">Crate {sel.no}</p>
-              <dl className="leaders">
-                <div>
-                  <dt>Inside</dt>
-                  <dd>{dims(sel.inner.L, sel.inner.W, sel.inner.H)} mm</dd>
-                </div>
-                <div>
-                  <dt>Outside</dt>
-                  <dd>{dims(sel.outer.L, sel.outer.W, sel.outer.H)} mm</dd>
-                </div>
+            <section className="pane-head">
+              <div className="crate-title">
+                <span className="swatch big" style={{ background: colors.get(sel.name) }}>
+                  {sel.no}
+                </span>
+                <span>
+                  <h2 className="pane-title">{sel.name}</h2>
+                  <p className="pane-sub">{dims(sel.outer.L, sel.outer.W, sel.outer.H)} mm outside</p>
+                </span>
+              </div>
+              <dl className="facts">
                 <div>
                   <dt>Gross</dt>
                   <dd>{kg(sel.gross)}</dd>
                 </div>
                 <div>
-                  <dt>Gaskets</dt>
-                  <dd>{kg(sel.net)}</dd>
-                </div>
-                <div>
-                  <dt>Crate</dt>
-                  <dd>{kg(sel.tare)}</dd>
-                </div>
-                <div>
-                  <dt>Fill</dt>
+                  <dt>Filled</dt>
                   <dd>{pct(sel.fill)}</dd>
+                </div>
+                <div className="wide">
+                  <dt>Inside, mm</dt>
+                  <dd>{dims(sel.inner.L, sel.inner.W, sel.inner.H)}</dd>
                 </div>
                 {marks(sel) && (
                   <div>
                     <dt>Handling</dt>
                     <dd>{marks(sel)}</dd>
-                  </div>
-                )}
-                {where.get(sel.id) && (
-                  <div>
-                    <dt>Vehicle · step</dt>
-                    <dd>
-                      {where.get(sel.id)!.truck} · {where.get(sel.id)!.step}
-                    </dd>
                   </div>
                 )}
               </dl>

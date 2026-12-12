@@ -5,10 +5,9 @@ import { targetX } from '../pack/load';
 import type { Job } from '../state/store';
 import type { ViewName } from '../three/stage';
 import { CRATE_COLORS } from '../three/models';
-import { dims, kg, m1, n0, pct, plural, t1 } from './format';
+import { dims, kg, n0, pct, plural, t1 } from './format';
 import { Icon, type IconName } from './icons';
 import { LoadStage } from './Stage3D';
-import { Headroom } from './Headroom';
 
 interface Props {
   job: Job;
@@ -96,95 +95,123 @@ export function LoadView(p: Props) {
   const selPlace = load?.placed.find((q) => q.crate === p.selected) ?? null;
   const v = load?.vehicle ?? p.vehicle;
 
+  // how full the container is: the crates' volume over its own, their weight over its payload
+  const volume = (load?.placed ?? []).reduce((a, q) => a + q.L * q.W * q.H, 0) / Math.max(1, v.L * v.W * v.H);
+  const m3 = plan.crates.reduce((a, c) => a + (c.outer.L * c.outer.W * c.outer.H) / 1e9, 0);
+  const noteCount = (load?.notes.length ?? 0) + plan.stranded.length + plan.notes.length;
+
   return (
     <div className="loadview">
-      {/* ------------------------------------------------ left: the load */}
+      {/* ------------------------------------------------ left: the crates, each in its colour, as in the 3D */}
       <aside className="rail rail-left">
-        <section className="card">
-          <p className="eyebrow">{p.job.customer || 'PRN'}</p>
-          <h2 className="title-xl">{p.job.prn || p.job.file.replace(/\.[^.]+$/, '')}</h2>
-          <dl className="leaders">
-            <div>
-              <dt>Lines</dt>
-              <dd>{n0(plan.lines)}</dd>
-            </div>
-            <div>
-              <dt>Pieces</dt>
-              <dd>{n0(plan.pieces)}</dd>
-            </div>
-            <div>
-              <dt>Crates</dt>
-              <dd>{n0(plan.crates.length)}</dd>
-            </div>
-            <div>
-              <dt>Total weight</dt>
-              <dd>{t1(plan.gross)}</dd>
-            </div>
-            <div>
-              <dt>Vehicles</dt>
-              <dd>{plan.loads.length}</dd>
-            </div>
-          </dl>
-          {plan.compaction && (
-            <>
-              <p className="eyebrow compaction-head">Compaction</p>
-              <dl className="leaders">
-                <div title="Floor area the stacks would take side by side, saved by nesting smaller gaskets inside the bores of bigger ones">
-                  <dt>Nesting saves</dt>
-                  <dd>{pct(plan.compaction.nested)}</dd>
-                </div>
-                <div title="Gasket volume over the crates' inside volume">
-                  <dt>Crates filled</dt>
-                  <dd>{pct(plan.compaction.fill)}</dd>
-                </div>
-                <div title="Crates' footprint on the floor over the deck area used (loading metres × clear width)">
-                  <dt>Deck used</dt>
-                  <dd>
-                    {pct(plan.compaction.deck)} · {plan.compaction.metres.toFixed(1)} m
-                  </dd>
-                </div>
-                <div title="The densest crate, gross kg per m³ of its outside">
-                  <dt>Densest crate</dt>
-                  <dd>{Math.round(plan.compaction.densest)} kg/m³</dd>
-                </div>
-              </dl>
-            </>
-          )}
+        <section className="pane-head">
+          <h2 className="pane-title">{p.job.prn || p.job.file.replace(/\.[^.]+$/, '')}</h2>
+          {p.job.customer && <p className="pane-sub">{p.job.customer}</p>}
+          <div className="stat-chips">
+            <span className="stat-chip">
+              <Icon name="crate" size={16} /> {plural(plan.crates.length, 'crate')}
+            </span>
+            <span className="stat-chip">{t1(plan.gross)}</span>
+            <span className="stat-chip">{m3.toFixed(2)} m³</span>
+          </div>
         </section>
 
-        <Headroom settings={p.settings} plan={plan} busy={p.busy} onChange={p.onSettings} />
-
         {load && (
-          <section className="card card-list">
-            <header className="card-head">
-              <h3>
-                {plan.loads.length > 1 ? `Vehicle ${load.no}` : 'On the vehicle'} <span className="muted">· {plural(load.placed.length, 'crate')}</span>
-              </h3>
-            </header>
+          <section className="pane-list">
+            <h3 className="list-title">{plan.loads.length > 1 ? `Container ${load.no} of ${plan.loads.length}` : 'In the container'}</h3>
             <ol className="crate-list">
               {order.map((q) => {
                 const c = p.crates.get(q.crate)!;
+                const on = p.selected === q.crate;
                 return (
-                  <li key={q.crate}>
-                    <button type="button" className={`crate-row${p.selected === q.crate ? ' is-on' : ''}${q.step > shownStep ? ' is-later' : ''}`} onClick={() => p.onSelect(p.selected === q.crate ? null : q.crate)}>
-                      <span className="chip" style={{ background: colors.get(c.name) }} />
-                      <span className="crate-no">{c.no}</span>
-                      <span className="crate-meta">
-                        <b>{c.name}</b>
-                        <span>{dims(c.outer.L, c.outer.W, c.outer.H)}</span>
+                  <li key={q.crate} className={on ? 'is-open' : ''}>
+                    <button type="button" className={`crate-item${on ? ' is-on' : ''}${q.step > shownStep ? ' is-later' : ''}`} aria-expanded={on} onClick={() => p.onSelect(on ? null : q.crate)}>
+                      <span className="swatch" style={{ background: colors.get(c.name) }}>
+                        {c.no}
                       </span>
-                      <span className="crate-kg">{kg(c.gross)}</span>
-                      {q.on !== 'floor' && <span className="tag">{q.on === 'bridge' ? 'bridge' : 'stacked'}</span>}
+                      <span className="crate-item-text">
+                        <b>{c.name}</b>
+                        <span>
+                          {kg(c.gross)}
+                          {q.on !== 'floor' ? ` · ${q.on === 'bridge' ? 'on four crates' : 'stacked'}` : ''}
+                        </span>
+                      </span>
                     </button>
+                    {on && sel && (
+                      <div className="crate-detail">
+                        <dl className="facts">
+                          <div className="wide">
+                            <dt>Outside, mm</dt>
+                            <dd>{dims(sel.outer.L, sel.outer.W, sel.outer.H)}</dd>
+                          </div>
+                          <div>
+                            <dt>Filled</dt>
+                            <dd>{pct(sel.fill)}</dd>
+                          </div>
+                          {selPlace && (
+                            <div>
+                              <dt>Loaded</dt>
+                              <dd>{ordinal(selPlace.step)}</dd>
+                            </div>
+                          )}
+                          {marks(sel) && (
+                            <div>
+                              <dt>Handling</dt>
+                              <dd>{marks(sel)}</dd>
+                            </div>
+                          )}
+                        </dl>
+                        <ul className="contents">
+                          {p.contents(sel).slice(0, 6).map((x) => (
+                            <li key={x.line}>
+                              <span className="dot" style={{ background: p.colorOf(x.line) }} />
+                              <span className="grow">{x.code || `SL ${x.sl}`}</span>
+                              <b>{n0(x.n)}</b>
+                            </li>
+                          ))}
+                        </ul>
+                        <button type="button" className="btn tonal wide" onClick={() => p.onOpenCrate(sel.id)}>
+                          <Icon name="crate" size={18} /> Open crate
+                        </button>
+                      </div>
+                    )}
                   </li>
                 );
               })}
             </ol>
           </section>
         )}
+
+        {noteCount > 0 && (
+          <details className="notes-fold">
+            <summary>
+              <Icon name="alert" size={16} /> {plural(noteCount, 'note')}
+            </summary>
+            <ul className="notes">
+              {plan.stranded.length > 0 && (
+                <li className="is-bad">
+                  <span>
+                    {plural(plan.stranded.length, 'crate')} will not go in the {v.name}: {plan.stranded[0].why}
+                    {plan.stranded.length > 1 ? ' …' : ''}
+                  </span>
+                </li>
+              )}
+              {load?.notes.map((n) => (
+                <li key={n} className="is-warn">
+                  <span>{n}</span>
+                </li>
+              ))}
+              {plan.notes.map((n) => (
+                <li key={n}>
+                  <span>{n}</span>
+                </li>
+              ))}
+            </ul>
+          </details>
+        )}
       </aside>
 
-      {/* ------------------------------------------------ middle: the 3D view */}
+      {/* ------------------------------------------------ the 3D view, with how full the container is over it */}
       <main className="stagebox">
         <LoadStage
           load={load}
@@ -202,11 +229,33 @@ export function LoadView(p: Props) {
           onPick={(id) => p.onSelect(id)}
         >
           <div className="stage-top">
+            {load && (
+              <div className="stage-summary">
+                <div className="sum-head">
+                  <Icon name="container" size={18} />
+                  {p.settings.vehicles.length > 1 ? (
+                    <select className="vehicle-select" value={plan.auto ? 'auto' : p.settings.vehicleId} onChange={(e) => p.onVehicle(e.target.value)} aria-label="Vehicle type">
+                      <option value="auto">Auto · best for this load</option>
+                      {p.settings.vehicles.map((x) => (
+                        <option key={x.id} value={x.id}>
+                          {x.name}
+                        </option>
+                      ))}
+                    </select>
+                  ) : (
+                    <b>{v.name}</b>
+                  )}
+                </div>
+                <Meter label="Space" value={volume} max={1} text={pct(volume)} />
+                <Meter label="Weight" value={load.kg} max={v.payload} text={`${kg(load.kg)} of ${t1(v.payload)}`} />
+                <Cog load={load} v={v} />
+              </div>
+            )}
             {plan.loads.length > 1 && (
-              <div className="pills" role="tablist" aria-label="Vehicles">
+              <div className="pills" role="tablist" aria-label="Containers">
                 {plan.loads.map((l, i) => (
                   <button key={l.no} type="button" role="tab" aria-selected={i === no} className={`pill${i === no ? ' is-on' : ''}`} onClick={() => setNo(i)}>
-                    <Icon name="truck" size={16} /> {l.no}
+                    <Icon name="container" size={16} /> {l.no}
                   </button>
                 ))}
               </div>
@@ -238,7 +287,7 @@ export function LoadView(p: Props) {
                 <Icon name="prev" size={18} />
               </button>
               <button type="button" className="round play" aria-label={playing ? 'Pause' : 'Play the loading'} onClick={() => setPlaying(!playing)}>
-                <Icon name={playing ? 'pause' : 'play'} size={22} />
+                <Icon name={playing ? 'pause' : 'play'} size={20} />
               </button>
               <button type="button" className="round small" aria-label="Next crate" onClick={() => (setPlaying(false), setStep((s) => (s === null || s + 1 >= total ? null : s + 1)))}>
                 <Icon name="next" size={18} />
@@ -254,152 +303,11 @@ export function LoadView(p: Props) {
           )}
         </LoadStage>
       </main>
-
-      {/* ------------------------------------------------ right: the vehicle */}
-      <aside className="rail rail-right">
-        <section className="card">
-          <header className="card-head">
-            <p className="eyebrow">{p.settings.vehicles.length > 1 ? 'Vehicle type' : 'Cargo floor'}</p>
-          </header>
-          {p.settings.vehicles.length > 1 ? (
-            <select className="vehicle-select" value={plan.auto ? 'auto' : p.settings.vehicleId} onChange={(e) => p.onVehicle(e.target.value)} aria-label="Vehicle type">
-              <option value="auto">Auto · best for this load</option>
-              {p.settings.vehicles.map((x) => (
-                <option key={x.id} value={x.id}>
-                  {x.name} · {dims(x.L, x.W)} mm · {t1(x.payload)}
-                </option>
-              ))}
-            </select>
-          ) : (
-            <p className="muted small">
-              {p.settings.vehicles[0].name} · {dims(p.settings.vehicles[0].L, p.settings.vehicles[0].W, p.settings.vehicles[0].H)} mm · {t1(p.settings.vehicles[0].payload)}
-              {plan.loads.length > 1 ? ` · ${plan.loads.length} of them` : ''}
-            </p>
-          )}
-          {plan.auto && plan.fleet.length > 0 && (
-            <ol className="fleet">
-              {plan.fleet.slice(0, 6).map((f) => (
-                <li key={f.id}>
-                  <button type="button" className={`fleet-row${f.chosen ? ' is-on' : ''}`} title="Use this type" onClick={() => p.onVehicle(f.id)}>
-                    <span className="grow">
-                      <b>{f.name}</b>
-                      <span className="muted small">
-                        {pct(f.kgUse)} payload · {pct(f.lengthUse)} length{f.stranded ? ` · ${f.stranded} too big` : ''}
-                      </span>
-                    </span>
-                    <b className="fleet-count">× {f.count}</b>
-                  </button>
-                </li>
-              ))}
-            </ol>
-          )}
-        </section>
-
-        {load && (
-          <section className="card">
-            <p className="eyebrow">{plan.loads.length > 1 ? `Vehicle ${load.no} of ${plan.loads.length}` : 'Vehicle'}</p>
-            <h2 className="title-l">{v.name}</h2>
-            <p className="muted small">{dims(v.L, v.W, v.H)} mm</p>
-            <Meter label="Payload" value={load.kg} max={v.payload} text={`${kg(load.kg)} / ${t1(v.payload)}`} />
-            <Meter label="Loading metres" value={load.length} max={v.L} text={`${m1(load.length)} / ${m1(v.L)}`} />
-            <Balance load={load} v={v} />
-            <Meter label={v.kind === 'semi' ? 'Kingpin' : v.kind === 'rigid' ? 'Front axle' : 'Front end'} value={load.front} max={v.front.max} text={`${kg(load.front)} / ${t1(v.front.max)}`} />
-            <Meter label={v.kind === 'container' ? 'Rear end' : 'Rear axles'} value={load.rear} max={v.rear.max} text={`${kg(load.rear)} / ${t1(v.rear.max)}`} />
-          </section>
-        )}
-
-        {sel && (
-          <section className="card">
-            <header className="card-head">
-              <p className="eyebrow">Crate</p>
-              <button type="button" className="icon-btn" aria-label="Close" onClick={() => p.onSelect(null)}>
-                <Icon name="close" size={18} />
-              </button>
-            </header>
-            <h2 className="title-xl">
-              {sel.no} <span className="title-sub">{sel.name}</span>
-            </h2>
-            <dl className="leaders">
-              <div>
-                <dt>Inside</dt>
-                <dd>{dims(sel.inner.L, sel.inner.W, sel.inner.H)}</dd>
-              </div>
-              <div>
-                <dt>Outside</dt>
-                <dd>{dims(sel.outer.L, sel.outer.W, sel.outer.H)}</dd>
-              </div>
-              <div>
-                <dt>Gross</dt>
-                <dd>{kg(sel.gross)}</dd>
-              </div>
-              <div>
-                <dt>Gaskets</dt>
-                <dd>{kg(sel.net)}</dd>
-              </div>
-              <div>
-                <dt>Fill</dt>
-                <dd>{pct(sel.fill)}</dd>
-              </div>
-              {marks(sel) && (
-                <div>
-                  <dt>Handling</dt>
-                  <dd>{marks(sel)}</dd>
-                </div>
-              )}
-              {selPlace && (
-                <div>
-                  <dt>Load step</dt>
-                  <dd>{selPlace.step}</dd>
-                </div>
-              )}
-            </dl>
-            <ul className="contents">
-              {p.contents(sel).slice(0, 8).map((x) => (
-                <li key={x.line}>
-                  <span className="dot" style={{ background: p.colorOf(x.line) }} />
-                  <span className="grow">{x.code || `SL ${x.sl}`}</span>
-                  <b>{n0(x.n)}</b>
-                </li>
-              ))}
-            </ul>
-            <button type="button" className="btn wide" onClick={() => p.onOpenCrate(sel.id)}>
-              <Icon name="open" size={18} /> Open crate
-            </button>
-          </section>
-        )}
-
-        {(load?.notes.length || plan.stranded.length || plan.notes.length) > 0 && (
-          <section className="card">
-            <p className="eyebrow">Notes</p>
-            <ul className="notes">
-              {plan.stranded.length > 0 && (
-                <li className="is-bad">
-                  <Icon name="alert" size={16} />
-                  <span>
-                    {plural(plan.stranded.length, 'crate')} will not go on the {v.name}: {plan.stranded[0].why}
-                    {plan.stranded.length > 1 ? ' …' : ''}
-                  </span>
-                </li>
-              )}
-              {load?.notes.map((n) => (
-                <li key={n} className="is-warn">
-                  <Icon name="alert" size={16} />
-                  <span>{n}</span>
-                </li>
-              ))}
-              {plan.notes.map((n) => (
-                <li key={n}>
-                  <Icon name="alert" size={16} />
-                  <span>{n}</span>
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
-      </aside>
     </div>
   );
 }
+
+const ordinal = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th'}`;
 
 function Meter({ label, value, max, text }: { label: string; value: number; max: number; text: string }) {
   const f = max > 0 ? value / max : 0;
@@ -416,27 +324,15 @@ function Meter({ label, value, max, text }: { label: string; value: number; max:
   );
 }
 
-/** The deck from the side: where the centre of gravity is against the ideal point between the bearing points. */
-function Balance({ load, v }: { load: Load; v: Vehicle }) {
-  const x0 = Math.min(0, v.front.x) - 400;
-  const x1 = Math.max(v.L, v.rear.x) + 400;
-  const at = (x: number) => `${((x - x0) / (x1 - x0)) * 100}%`;
-  const target = targetX(v);
-  const off = load.cog.x - target;
+/** The centre of gravity in a line: on target, or how far forward or back of it, in metres. */
+function Cog({ load, v }: { load: Load; v: Vehicle }) {
+  const off = load.cog.x - targetX(v);
+  const ok = Math.abs(off) < 300;
   return (
-    <div className="balance">
-      <div className="meter-top">
-        <span>Centre of gravity</span>
-        <b>{Math.abs(off) < 50 ? 'On target' : `${n0(Math.abs(off))} mm ${off < 0 ? 'forward' : 'back'}`}</b>
-      </div>
-      <div className="balance-track">
-        <span className="deck" style={{ left: at(0), width: `${(v.L / (x1 - x0)) * 100}%` }} />
-        <span className="support" style={{ left: at(v.front.x) }} title={v.kind === 'semi' ? 'Kingpin' : 'Front axle'} />
-        <span className="support" style={{ left: at(v.rear.x) }} title="Rear axles" />
-        <span className="target" style={{ left: at(target) }} />
-        <span className="cog" style={{ left: at(load.cog.x) }} />
-      </div>
-    </div>
+    <p className={`sum-cog${ok ? ' is-ok' : ''}`}>
+      <span className="cog-dot" />
+      Centre of gravity {Math.abs(off) < 50 ? 'on target' : `${(Math.abs(off) / 1000).toFixed(1)} m ${off < 0 ? 'forward' : 'back'}`}
+    </p>
   );
 }
 
