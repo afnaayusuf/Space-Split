@@ -259,16 +259,23 @@ export function LoadView(p: Props) {
       <aside className="rail rail-right">
         <section className="card">
           <header className="card-head">
-            <p className="eyebrow">Vehicle type</p>
+            <p className="eyebrow">{p.settings.vehicles.length > 1 ? 'Vehicle type' : 'Cargo floor'}</p>
           </header>
-          <select className="vehicle-select" value={plan.auto ? 'auto' : p.settings.vehicleId} onChange={(e) => p.onVehicle(e.target.value)} aria-label="Vehicle type">
-            <option value="auto">Auto · best for this load</option>
-            {p.settings.vehicles.map((x) => (
-              <option key={x.id} value={x.id}>
-                {x.name} · {dims(x.L, x.W)} mm · {t1(x.payload)}
-              </option>
-            ))}
-          </select>
+          {p.settings.vehicles.length > 1 ? (
+            <select className="vehicle-select" value={plan.auto ? 'auto' : p.settings.vehicleId} onChange={(e) => p.onVehicle(e.target.value)} aria-label="Vehicle type">
+              <option value="auto">Auto · best for this load</option>
+              {p.settings.vehicles.map((x) => (
+                <option key={x.id} value={x.id}>
+                  {x.name} · {dims(x.L, x.W)} mm · {t1(x.payload)}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <p className="muted small">
+              {p.settings.vehicles[0].name} · {dims(p.settings.vehicles[0].L, p.settings.vehicles[0].W, p.settings.vehicles[0].H)} mm · {t1(p.settings.vehicles[0].payload)}
+              {plan.loads.length > 1 ? ` · ${plan.loads.length} of them` : ''}
+            </p>
+          )}
           {plan.auto && plan.fleet.length > 0 && (
             <ol className="fleet">
               {plan.fleet.slice(0, 6).map((f) => (

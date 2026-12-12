@@ -101,6 +101,7 @@ export interface Settings {
   nestFirst?: boolean; // the whole order nested first (every bore in it, whatever crate it ends in), then crated
   tubes?: boolean; // the tube engine (on): every stack on its own cardboard cut round its bore, crates searched for the fewest; off: the previous engine
   searchSec?: number; // the tube engine: the most seconds its search for fewer crates may take
+  freeSizes?: boolean; // the tube engine: crates any whole-inch size between the list's least and greatest (on), or only the listed sizes
   fewest?: boolean; // crates from the standard sizes: fewest crates first, then the least volume (off: volume and count weighed together)
   lowLids?: boolean; // a standard crate whose stacks are low keeps its floor and takes the lowest height on the list over them (custom)
   level?: boolean; // every standard crate laid out again level and spread over the floor, in the smallest box where that can be done
@@ -113,7 +114,9 @@ export interface Settings {
   deckTop: number;
   stacking: 'auto' | 'always' | 'never';
   cogShift?: boolean; // leave a gap at the front of the deck to bring the centre of gravity onto its ideal point
-  tiers: number; // most identical crates in one stack
+  tiers: number; // most crates in one stack
+  crateStackH?: number; // a stack of crates no higher than this from the deck (mm; the works: 2 m, two 1 m boxes)
+  crateStackSame?: boolean; // a crate stands only on one of the same footprint (length × width, either way round)
   bridge: boolean;
   vehicleId: string;
   vehicles: Vehicle[];
@@ -204,6 +207,8 @@ export interface Crate {
   rotate: boolean; // may turn a quarter on the deck
   /** Picked from the standard sizes (true), or made to measure because none would take it (false); missing when standard sizes are off. */
   standard?: boolean;
+  /** A standard box whose size is not on the list itself: a free size within the list's range (the tube engine). */
+  listed?: boolean;
 }
 
 export interface Placement {

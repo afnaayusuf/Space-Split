@@ -19,6 +19,8 @@ const CLASSIC: Settings = {
   ...{ crateMaxSide: 2300, crateMaxH: 1000, crateMaxKg: 2000, board: 22, skid: 100, lightKg: 0, skidKg: 0 },
   ...{ square: false, stackSame: false, fill: 0, aspect: 0, onTop: 0, inch: false, card: 3, wallPct: 0, evenSplit: false, useSizes: false },
   ...{ nestFrom: 0, maxDensity: 0, cogShift: true, stackShare: 0, mixSizes: true, mixFrom: 0 },
+  // (the mechanics tests load onto the whole catalogue of vehicles, as before one container became the cargo floor)
+  ...{ vehicles: VEHICLES, vehicleId: 'auto' },
 };
 
 function line(id: string, od: number, bore: number, thk: number, qty: number, kg = 1): Line {
@@ -88,7 +90,16 @@ function check(plan: Plan, lines: Line[], s: Settings) {
     const pile = box ? (s.sizeGap ?? s.pile) : s.pile;
     const top = box ? (s.sizeTop ?? s.top) : s.top;
     if (!box) expect(c.outer.L).toBeCloseTo(t.L + 2 * (c.board ?? s.board), 3);
-    if (std) expect(s.crateSizes!.some((b) => Math.abs(b.L * 25.4 - c.outer.L) < E && Math.abs(b.W * 25.4 - c.outer.W) < E && Math.abs(b.H * 25.4 - c.outer.H) < E), `crate ${c.no} is a standard size`).toBe(true);
+    if (std && c.listed !== false) expect(s.crateSizes!.some((b) => Math.abs(b.L * 25.4 - c.outer.L) < E && Math.abs(b.W * 25.4 - c.outer.W) < E && Math.abs(b.H * 25.4 - c.outer.H) < E), `crate ${c.no} is a standard size`).toBe(true);
+    // a free size: whole inches, within the list's least and greatest side and height, its short side across the deck
+    if (std && c.listed === false) {
+      const sides = s.crateSizes!.flatMap((b) => [b.L, b.W]);
+      const hs = s.crateSizes!.map((b) => b.H);
+      for (const v of [c.outer.L, c.outer.W, c.outer.H]) expect(Math.abs(v / 25.4 - Math.round(v / 25.4)), `crate ${c.no}: whole inches`).toBeLessThan(1e-6);
+      for (const v of [c.outer.L, c.outer.W]) expect(v / 25.4).toBeGreaterThanOrEqual(Math.min(...sides) - 1e-6), expect(v / 25.4).toBeLessThanOrEqual(Math.max(...sides) + 1e-6);
+      expect(c.outer.H / 25.4).toBeGreaterThanOrEqual(Math.ceil(Math.min(...hs)) - 1e-6);
+      expect(c.outer.H / 25.4).toBeLessThanOrEqual(Math.max(...hs) + 1e-6);
+    }
     for (const pg of c.groups) {
       expect(pg.x).toBeGreaterThanOrEqual(wall - E);
       expect(pg.y).toBeGreaterThanOrEqual(wall - E);
@@ -159,6 +170,10 @@ function check(plan: Plan, lines: Line[], s: Settings) {
     for (const p of l.placed.filter((q) => q.z > E)) {
       const under = l.placed.filter((q) => Math.abs(q.z + q.H - p.z) < E && q.x < p.x + p.L - E && p.x < q.x + q.L - E && q.y < p.y + p.W - E && p.y < q.y + q.W - E);
       for (const u of under) expect(byId.get(u.crate)!.stack, `load ${l.no}: crate on a non-stackable crate`).toBe(true);
+      // the works' stacking: no stack of crates over `crateStackH` from the deck, and with `crateStackSame` a crate only
+      // on one of its own footprint
+      expect(p.z + p.H, `load ${l.no}: a stack of crates over ${s.crateStackH} mm`).toBeLessThanOrEqual((s.crateStackH ?? Infinity) + E);
+      if (s.crateStackSame) for (const u of under) expect(Math.abs(u.L - p.L) < 1 && Math.abs(u.W - p.W) < 1, `load ${l.no}: crate ${p.crate} on one of another size`).toBe(true);
       const top = byId.get(p.crate)!;
       if (p.on === 'same') {
         expect(under).toHaveLength(1);
@@ -414,8 +429,9 @@ describe('planner', () => {
     // marked custom
     const lines = [{ ...line('big', 991, 914, 4.5, 4, 3.8), family: 'SPW' as const, size: 36 }];
     const sizes = [{ L: 45, W: 45, H: 11 }, { L: 16, W: 16, H: 2 }, { L: 16, W: 16, H: 3 }];
-    const off = makePlan(lines, { ...DEFAULTS, crateSizes: sizes });
-    const s = { ...DEFAULTS, crateSizes: sizes, lowLids: true };
+    // (sizes from the list only: lower lids are what a listed box gets)
+    const off = makePlan(lines, { ...DEFAULTS, crateSizes: sizes, freeSizes: false });
+    const s = { ...DEFAULTS, crateSizes: sizes, lowLids: true, freeSizes: false };
     const on = makePlan(lines, s);
     check(on, lines, s);
     expect(off.crates[0].name).toBe('45 × 45 × 11 in');
@@ -429,7 +445,8 @@ describe('planner', () => {
     // takes the same nested sizes in the same places, so they may stand on one another; a 492 never over a 654
     const L = (id: string, od: number, bore: number, qty: number, size: number) => ({ ...line(id, od, bore, 4.5, qty, od / 300), family: 'SPW' as const, size });
     const lines = [L('a', 972, 756, 4, 30), L('b', 972, 756, 3, 30), L('mid', 654, 500, 2, 20), L('small', 492, 343, 3, 16)];
-    for (const s of [DEFAULTS, { ...DEFAULTS, useSizes: false }]) {
+    // (the previous engine, which stands squares of a size on one another; the tube engine makes one taller tube instead)
+    for (const s of [{ ...DEFAULTS, tubes: false }, { ...DEFAULTS, useSizes: false }]) {
       const plan = makePlan(lines, s);
       check(plan, lines, s);
       const hosts = plan.groups.filter((g) => g.side > 900);
@@ -470,7 +487,7 @@ describe('planner', () => {
 
   it('sizes crates to what they hold and makes narrow ones go two or three across the deck', () => {
     const lines = Array.from({ length: 30 }, (_, i) => line(`a${i}`, 600, 0, 4.5, 60, 0.9));
-    const s: Settings = { ...CLASSIC, vehicleId: 'tr40' };
+    const s: Settings = { ...CLASSIC, vehicles: VEHICLES, vehicleId: 'tr40' };
     const plan = makePlan(lines, s);
     check(plan, lines, s);
     const c = plan.crates[0];
@@ -523,12 +540,12 @@ describe('planner', () => {
       check(plan, lines, s);
       expect(plan.stranded).toHaveLength(0);
     }
-    // (eight plans of three hundred lines: a few seconds; more with other tests running beside it)
-  }, 30000);
+    // (eight plans of three hundred lines, each searched for fewer crates: a minute or so)
+  }, 180000);
 
   it('stacks only same-footprint crates, or one across four', () => {
     const lines = Array.from({ length: 40 }, (_, i) => line(`a${i}`, 560, 0, 4.5, 60, 0.9));
-    const s: Settings = { ...DEFAULTS, stacking: 'always', vehicleId: 't22' };
+    const s: Settings = { ...DEFAULTS, vehicles: VEHICLES, stacking: 'always', vehicleId: 't22' };
     const plan = makePlan(lines, s);
     check(plan, lines, s);
     expect(plan.loads[0].placed.some((p) => p.z > 0)).toBe(true);
@@ -541,7 +558,7 @@ describe('planner', () => {
       { ...line('fixed', 900, 700, 4.5, 30, 3), rotate: false },
     ];
     for (const stacking of ['always', 'auto'] as const) {
-      const s: Settings = { ...DEFAULTS, stacking, vehicleId: 't22' };
+      const s: Settings = { ...DEFAULTS, vehicles: VEHICLES, stacking, vehicleId: 't22' };
       const plan = makePlan(lines, s);
       check(plan, lines, s);
       // each non-stackable gasket on its own square, nothing on it
@@ -568,9 +585,11 @@ describe('planner', () => {
   });
 
   it('on Auto, picks the smallest vehicle that carries everything', () => {
+    // (on the whole catalogue of vehicles: the app itself loads one container)
+    const S = { ...DEFAULTS, vehicles: VEHICLES, vehicleId: 'auto' };
     const small = [line('a', 300, 200, 4.5, 20, 0.3), line('b', 250, 150, 4.5, 20, 0.2)];
-    const plan = makePlan(small, DEFAULTS);
-    check(plan, small, DEFAULTS);
+    const plan = makePlan(small, S);
+    check(plan, small, S);
     expect(plan.auto).toBe(true);
     expect(plan.loads).toHaveLength(1);
     expect(['ace', 'pick8']).toContain(plan.loads[0].vehicle.id);
@@ -659,7 +678,9 @@ describe('loading', () => {
     const list: [number, number, number, number][] = [[40, 40, 46, 15], [46, 46, 37, 3], [56, 56, 49, 1], [52, 52, 23, 1], [43, 43, 32, 7], [44, 44, 22, 1], [64, 64, 15, 1], [68, 68, 15, 1], [42, 42, 26, 1], [37, 37, 27, 1], [40, 40, 15, 1]];
     const crates = list.flatMap(([L, W, H, n]) => Array.from({ length: n }, (_, i) => crate(`${L}x${W}x${H}.${i}`, L * 25.4, W * 25.4, H * 25.4, 100)));
     const v = VEHICLES.find((x) => x.id === 'c40hc')!;
-    for (const s of [{ ...DEFAULTS, deckWall: 0, deckGap: 0, deckTop: 0 }, DEFAULTS] as Settings[]) {
+    // (EasyCargo's way of stacking: up to three high, a smaller crate on a bigger one, to the roof)
+    const EC = { ...DEFAULTS, tiers: 3, crateStackSame: false, crateStackH: undefined };
+    for (const s of [{ ...EC, deckWall: 0, deckGap: 0, deckTop: 0 }, EC] as Settings[]) {
       const r = loadCrates(crates, v, s);
       expect(r.loads).toHaveLength(1);
       expect(tally(r, crates)).toEqual(crates.map(() => 1));
@@ -679,6 +700,18 @@ describe('loading', () => {
       // columns: no more than three high
       for (const p of P) expect(P.filter((q) => q.z < p.z - E && q.x <= p.x + E && q.y <= p.y + E && q.x + q.L >= p.x + p.L - E && q.y + q.W >= p.y + p.W - E).length).toBeLessThan(3);
     }
+    // the works' stacking (the app's): a crate only on one of its own footprint, no stack over 2 m; every crate on once
+    const r = loadCrates(crates, v, DEFAULTS);
+    expect(tally(r, crates)).toEqual(crates.map(() => 1));
+    for (const l of r.loads)
+      for (const p of l.placed) {
+        expect(p.z + p.H).toBeLessThanOrEqual(DEFAULTS.crateStackH! + E);
+        if (p.z < E) continue;
+        const under = l.placed.filter((q) => Math.abs(q.z + q.H - p.z) < E && q.x < p.x + p.L - E && p.x < q.x + q.L - E && q.y < p.y + p.W - E && p.y < q.y + q.W - E);
+        expect(under).toHaveLength(1);
+        expect(Math.abs(under[0].L - p.L) < 1 && Math.abs(under[0].W - p.W) < 1).toBe(true);
+      }
+    console.log(`  KNPC lot 1 by the works' stacking: ${r.loads.length} × 40 ft HC, ${r.loads.map((l) => (l.length / 1000).toFixed(1)).join(' + ')} m`);
   });
 
   it('keeps every vehicle within its payload, rows and towers included', () => {

@@ -228,6 +228,22 @@ On the history (82 orders): 125 crates, as the previous engine under the same ru
 78 orders at the bound and the other four at a minimum shown by hand (a ring that fits neither inside nor beside
 the big ones, or ribbed big ones). Book1: 397 crates (bound 386; the previous engine 412).
 
+**Crate sizes, and the cargo floor.** With *Any crate size within the list's range* (`freeSizes`, on) the tube
+engine may make a crate any size in whole inches between the list's least and greatest side (4–97 in; the short
+side no wider than the container's floor: 90 in) and height (2–31 in). It fills each crate in the biggest such box at
+each of the list's heights, and cuts it to the tightest box round what it holds: for each width the stacks laid out,
+widest first, as close to one end as they go, the length they need; the height from the tallest stack, the headroom
+and the floor. A stack holds as many gaskets as the crate is high for — (inside height − headroom) ÷ (thickness +
+its share of cardboard) — within the weight limit. Plans are compared by the fewest crates, then the most nested
+(the fewest stacks standing on their own), then the least volume. The notes name the crates whose size is not on
+the list. The cargo floor is one 40 ft HC container (`vehicles`: the catalogue's other vehicles stay in `VEHICLES`
+for the tests); crates stand on one another only on a crate of the same footprint (`crateStackSame`), the heavier
+underneath, no stack over 2 m from the floor (`crateStackH`: the works' two 1 m boxes), with no count limit.
+History (82 orders): 121 crates in 41 m³ by free sizes (the list only: 125 crates in 67 m³); every order at the
+bound. Book1: 397 crates, 531 m³ in 21
+containers by free sizes; by the list only, 397 crates, 666 m³ in 17 containers (listed sizes repeat, so more
+crates find one of their own footprint to stand on).
+
 **Nesting first, then the fewest crates** (the previous engine; Settings → *Nest the whole order first*, on). With standard sizes the
 whole order is nested before anything is crated: on one floor as long as it need be, every gasket, the widest
 first, goes into the tightest bore anywhere in the order that takes it (the steps below, 2 and 3: the floor plan,

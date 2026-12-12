@@ -85,8 +85,10 @@ describe("the works' packing history", () => {
   });
 
   it("picks the works' standard sizes close to the boxes really used, as for new orders", () => {
-    const tr = scoreAsNew(train, train, DEFAULTS);
-    const te = scoreAsNew(test, train, DEFAULTS);
+    // (picking from the works' sizes: the list only, not free sizes within its range)
+    const LISTED = { ...DEFAULTS, freeSizes: false };
+    const tr = scoreAsNew(train, train, LISTED);
+    const te = scoreAsNew(test, train, LISTED);
     console.log(report('standard sizes, train (each as new)', tr));
     console.log(report('standard sizes, test (held out; train sizes only)', te));
     expect(tr.score).toBeGreaterThanOrEqual(FLOOR.sizesTrain);

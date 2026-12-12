@@ -49,7 +49,7 @@ const GAPS_BEFORE: Record<string, unknown> = { ring: 15, pile: 10, wall: 10 };
 const GAPS_V3: Record<string, unknown> = { pile: 50 };
 
 /** Saved settings carry this, so each upgrade of the defaults runs once and never resets a value chosen later. */
-const SETTINGS_VERSION = 11;
+const SETTINGS_VERSION = 12;
 
 /**
  * Before version 11: 50 mm nested and to the walls, 10 mm between stacks, a spiral wound gasket at least 1 % of its OD
@@ -86,7 +86,10 @@ export function loadSettings(): Settings {
   // the vehicle list is the current catalogue, with the user's edits to any type kept by id
   const saved = new Map((Array.isArray(s.vehicles) ? (s.vehicles as Vehicle[]) : []).map((v) => [v.id, v]));
   out.vehicles = DEFAULTS.vehicles.map((v) => ({ ...v, ...(saved.get(v.id) ?? {}) }));
-  if (out.vehicleId !== 'auto' && !DEFAULTS.vehicles.some((v) => v.id === out.vehicleId)) out.vehicleId = 'auto';
+  // one cargo floor since version 12, the 40 ft HC container: a vehicle no longer on the list (or Auto) goes to it
+  if (!(Number(s.version) >= 12) || !DEFAULTS.vehicles.some((v) => v.id === out.vehicleId)) out.vehicleId = DEFAULTS.vehicleId;
+  // and crates stacked to 2 m, one footprint on its own, not three high: a value still at the old default moves on
+  if (!(Number(s.version) >= 12) && s.tiers === 3) out.tiers = defaults.tiers;
   return out as unknown as Settings;
 }
 

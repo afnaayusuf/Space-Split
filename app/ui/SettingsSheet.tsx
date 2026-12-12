@@ -173,6 +173,9 @@ export function SettingsSheet({ settings, onChange, onClose, truckName, onTruckF
                 <Toggle label="Pack as a packer does: biggest gasket first, smaller ones inside" on={s.byHand !== false} onChange={(byHand) => set({ byHand })} />
                 <Toggle label="Tube engine: each stack on its own cardboard, cut round the bore (off: the previous engine)" on={s.tubes !== false} onChange={(tubes) => set({ tubes })} />
                 {s.tubes !== false && <Num label="Search for fewer crates, at most" unit="s" min={1} step={5} value={s.searchSec ?? 60} onChange={(searchSec) => set({ searchSec: Math.max(1, searchSec) })} />}
+                {s.tubes !== false && (
+                  <Toggle label="Any crate size within the list's range, in whole inches (off: only the sizes on the list)" on={s.freeSizes !== false} onChange={(freeSizes) => set({ freeSizes })} />
+                )}
                 <Toggle label="Nest the whole order first, then the fewest crates" on={s.nestFirst !== false} onChange={(nestFirst) => set({ nestFirst })} />
                 <Toggle label="Fewest crates first (then the least volume)" on={s.fewest !== false} onChange={(fewest) => set({ fewest })} />
                 <Toggle label="Lower lid when the stacks are low (custom height)" on={!!s.lowLids} onChange={(lowLids) => set({ lowLids })} />
@@ -206,7 +209,8 @@ export function SettingsSheet({ settings, onChange, onClose, truckName, onTruckF
           </section>
 
           <section>
-            <h3>Vehicle</h3>
+            <h3>{s.vehicles.length > 1 ? 'Vehicle' : `Cargo floor · ${s.vehicles[0].name}`}</h3>
+            {s.vehicles.length > 1 && (
             <div className="pills wrap">
               <button type="button" className={`pill${s.vehicleId === 'auto' ? ' is-on' : ''}`} onClick={() => set({ vehicleId: 'auto' })}>
                 Auto
@@ -225,6 +229,8 @@ export function SettingsSheet({ settings, onChange, onClose, truckName, onTruckF
                 </button>
               ))}
             </div>
+            )}
+            {s.vehicles.length > 1 && (
             <label className="num-field">
               <span>Figures for</span>
               <select className="vehicle-select" value={v.id} onChange={(e) => setEditId(e.target.value)}>
@@ -235,6 +241,7 @@ export function SettingsSheet({ settings, onChange, onClose, truckName, onTruckF
                 ))}
               </select>
             </label>
+            )}
             <div className="grid3">
               <Num label="Length" unit="mm" min={500} value={v.L} onChange={(L) => setVehicle({ L })} />
               <Num label="Width" unit="mm" min={500} value={v.W} onChange={(W) => setVehicle({ W })} />
@@ -255,7 +262,9 @@ export function SettingsSheet({ settings, onChange, onClose, truckName, onTruckF
               <Num label="Between crates" unit="mm" value={s.deckGap} onChange={(deckGap) => set({ deckGap })} />
               <Num label="Under the roof" unit="mm" value={s.deckTop} onChange={(deckTop) => set({ deckTop })} />
               <Num label="Most crates high" min={1} step={1} value={s.tiers} onChange={(tiers) => set({ tiers: Math.max(1, Math.round(tiers)) })} />
+              <Num label="Stack of crates, at most" unit="mm" min={100} step={100} value={s.crateStackH ?? 0} onChange={(crateStackH) => set({ crateStackH })} />
             </div>
+            <Toggle label="A crate only on one of the same size (footprint)" on={!!s.crateStackSame} onChange={(crateStackSame) => set({ crateStackSame })} />
             <div className="seg" role="radiogroup" aria-label="Stacking">
               {(
                 [

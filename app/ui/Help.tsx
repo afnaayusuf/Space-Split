@@ -70,6 +70,18 @@ const TOPICS: { id: string; title: string; body: ReactNode }[] = [
           crate go one on another where the lid allows, and a stack still standing on its own goes into a free bore that takes it.
         </p>
         <p>
+          <b>Crate sizes.</b> With <i>Any crate size within the list's range</i> on (the default), a crate may be any size in whole inches between the list's least
+          and greatest side (4–97 in, its short side no wider than the container's floor) and height (2–31 in). Each crate is filled in the biggest such box, then cut
+          to the tightest box round what it holds: its floor from its stacks laid out, its height from its tallest stack and the room under the lid. So a stack holds
+          as many gaskets as the crate is high for — its inside height less the headroom, over each gasket's thickness and its share of cardboard (31 in: some 760
+          mm of gaskets, 160 spiral wound ones of 4.5 mm) — and the weight limit allows. Of plans with as many crates, the most nested wins, then the least volume.
+          The notes name every crate whose size is not on the list.
+        </p>
+        <p>
+          <b>Cargo floor.</b> One 40 ft HC container; an order too big for one takes as many as it needs. Crates stand on one another only on a crate of the same
+          footprint, the heavier underneath, a stack no higher than 2 m from the floor (<i>Stack of crates, at most</i>).
+        </p>
+        <p>
           <b>Nesting first.</b> With <i>Nest the whole order first</i> on (the default), the whole order is nested before anything is crated: every gasket, the widest first,
           into the tightest bore anywhere in the order (gaskets under 6" take nothing), what no bore takes standing on its own; then those columns go into the fewest
           crates, the box that takes the most first, columns standing on columns of their own size as far as the lid allows (gaskets of different sizes never stand on one another; <i>Different sizes may stand on each other</i>, off by default, would let a big

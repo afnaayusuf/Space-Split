@@ -103,6 +103,11 @@ export function makePlan(lines: Line[], s: Settings, how: PlanHow = {}): Plan {
     notes.push(
       `${custom.length} ${custom.length === 1 ? 'crate fits' : 'crates fit'} no standard size and ${custom.length === 1 ? 'is' : 'are'} made to measure (Custom): crate ${custom.map((c) => c.no).join(', ')}.`,
     );
+  const fresh = crates.filter((c) => c.standard !== false && c.listed === false);
+  if (fresh.length)
+    notes.push(
+      `${fresh.length} ${fresh.length === 1 ? 'crate is a size' : 'crates are sizes'} not on the list, in whole inches within its range: crate ${fresh.map((c) => `${c.no} (${c.name})`).join(', ')}.`,
+    );
   const heavy = crates.filter((c) => c.net > s.crateMaxKg).length;
   if (heavy) notes.push(`${heavy} ${heavy === 1 ? 'crate holds' : 'crates hold'} more than ${s.crateMaxKg} kg: one stack is heavier than the crate limit.`);
   const tall = crates.filter((c) => c.inner.H > s.crateMaxH).length;

@@ -134,16 +134,23 @@ export const DEFAULTS: Settings = {
   fewest: true,
   tubes: true,
   searchSec: 60,
+  freeSizes: true,
   lowLids: false,
   deckWall: 50,
   deckGap: 40,
   deckTop: 100,
   stacking: 'auto',
   cogShift: false,
-  tiers: 3,
+  // crates stacked in the container: as many as the height allows, a stack no higher than 2 m (the works' limit: two
+  // 1 m boxes), a crate only on one of its own footprint, the heavier underneath
+  tiers: 99,
+  crateStackH: 2000,
+  crateStackSame: true,
   bridge: false,
-  vehicleId: 'auto',
-  vehicles: VEHICLES,
+  // one cargo floor: the 40 ft HC container (an order too big for one takes as many as it needs); the trucks and the
+  // other containers stay in VEHICLES, off the app's list
+  vehicleId: 'c40hc',
+  vehicles: VEHICLES.filter((v) => v.id === 'c40hc'),
   truckTurn: 0,
 };
 

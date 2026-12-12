@@ -170,15 +170,19 @@ function makeUnits(crates: Crate[], sp: Space, s: Settings, stack: boolean, payl
   // smallest top it fits, then the one it brings closest to the roof. A same footprint stacks square on square; a
   // smaller crate stands in the middle of the bigger one under it
   const cols: { base: Crate; top: Crate; tL: number; tW: number; H: number; kg: number; members: Member[] }[] = [];
+  // (a stack no higher than the roof, nor than `crateStackH` from the deck)
+  const roof = Math.min(sp.H, s.crateStackH ?? Infinity);
   const rest = [...pools.values()].flat().sort((a, b) => b.outer.L * b.outer.W - a.outer.L * a.outer.W || b.gross - a.gross || b.outer.H - a.outer.H);
   for (const c of rest) {
     let best: { col: (typeof cols)[number]; L: number; W: number; turned: boolean; key: number[] } | null = null;
     for (const col of cols) {
-      if (!col.top.stack || col.members.length >= tiers || col.H + c.outer.H > sp.H + E || c.gross > col.top.gross + E || col.kg + c.gross > payload + E) continue;
+      if (!col.top.stack || col.members.length >= tiers || col.H + c.outer.H > roof + E || c.gross > col.top.gross + E || col.kg + c.gross > payload + E) continue;
       for (const turned of c.rotate ? [false, true] : [false]) {
         const L = turned ? c.outer.W : c.outer.L;
         const W = turned ? c.outer.L : c.outer.W;
         if (L > col.tL + E || W > col.tW + E) continue;
+        // (only on a crate of its own footprint, with `crateStackSame`)
+        if (s.crateStackSame && (Math.abs(L - col.tL) > 1 || Math.abs(W - col.tW) > 1)) continue;
         const key = [col.tL * col.tW, sp.H - col.H - c.outer.H];
         if (!best || key[0] < best.key[0] - E || (Math.abs(key[0] - best.key[0]) <= E && key[1] < best.key[1] - E)) best = { col, L, W, turned, key };
       }
