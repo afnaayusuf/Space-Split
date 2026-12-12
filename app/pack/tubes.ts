@@ -412,6 +412,14 @@ export function packTubes(piles: Pile[], s: Settings, deckW: number, list: StdSi
     return out;
   };
   /** The most gaskets of one height (`body`) a stack takes under T, on their sheets. */
+  /**
+   * A column no taller than `stackSlim` times its width, its bottom gasket's OD (0: no limit): a slender stack tips and
+   * buckles in transit — the works' own stacks of small gaskets go up to some six times their width, leaning on each
+   * other. Never less than one gasket on its sheet.
+   */
+  const slim = Math.max(0, s.stackSlim ?? 0);
+  const slimCap = (z: TSize) => (slim > 0 ? Math.max(slim * z.od, ...z.lines.map((l) => l.one)) : Infinity);
+  const Tc = (root: Tube, T: number) => Math.min(T, slimCap(root.z));
   const mostUnder = (body: number, T: number) => {
     let n = Math.floor(T / (body + sheet / every) + 1e-9);
     while (n > 0 && n * body + Math.ceil(n / every - 1e-9) * sheet > T + E) n--;
@@ -516,7 +524,7 @@ export function packTubes(piles: Pile[], s: Settings, deckW: number, list: StdSi
       const fits = (n: number) => {
         seg.n = n;
         t.h = ownH(t.segs);
-        return colH(root) <= T + E;
+        return colH(root) <= Tc(root, T) + E;
       };
       let lo = 0;
       let hi = cap;
@@ -621,7 +629,7 @@ export function packTubes(piles: Pile[], s: Settings, deckW: number, list: StdSi
   const onColumns = (cols: Tube[], z: TSize, T: number, roomOf: (r: Tube) => number, left: Int32Array, zl: Int32Array): number => {
     if (mix <= 0 || !z.stack || zl[z.i] <= 0) return 0;
     const N = zl[z.i];
-    const most = Math.max(1, mostUnder(Math.max(0, ...z.lines.filter((l) => left[l.i] > 0).map((l) => l.body)), T));
+    const most = Math.max(1, mostUnder(Math.max(0, ...z.lines.filter((l) => left[l.i] > 0).map((l) => l.body)), Math.min(T, slimCap(z))));
     const need = Math.ceil(N / most - 1e-9);
     const caps = cols
       .filter((r) => r.segs[r.segs.length - 1].l.z !== z && onTo(z, r.segs[r.segs.length - 1].l.z))
@@ -983,7 +991,7 @@ export function packTubes(piles: Pile[], s: Settings, deckW: number, list: StdSi
       if (!plan) return null;
       t.plan = plan;
     }
-    if (colH(t) > T + E) return null;
+    if (colH(t) > Tc(t, T) + E) return null;
     // (what stood in either now stands in this column)
     setCol(t, t);
     return t;
@@ -1155,7 +1163,7 @@ export function packTubes(piles: Pile[], s: Settings, deckW: number, list: StdSi
       const restKg = rest.reduce((a, l) => a + left[l.i] * l.kg, 0);
       // (as many to a stack as go under T, on their sheets; `spread`, a road: a size with a bore over twice as many
       // stacks, so twice the bores take what is nested)
-      const most = Math.max(1, mostUnder(Math.max(0, ...rest.map((l) => l.body)), T));
+      const most = Math.max(1, mostUnder(Math.max(0, ...rest.map((l) => l.body)), Math.min(T, slimCap(z))));
       const least = z.stack ? Math.max(1, Math.ceil(restN / most - 1e-9), Math.ceil(restKg / colCap(z.od) - 1e-9)) : 1;
       const k = z.stack && z.host ? Math.min(least * spread, restN) : least;
       const per = z.stack ? Math.ceil(restN / k - 1e-9) : 1;
@@ -1322,7 +1330,7 @@ export function packTubes(piles: Pile[], s: Settings, deckW: number, list: StdSi
       const segs = list.flatMap((t) => t.segs).sort((a, b) => (a.l.proto.rib ? 1 : 0) - (b.l.proto.rib ? 1 : 0) || a.l.i - b.l.i);
       const N = segs.reduce((a, x) => a + x.n, 0);
       const kg = segs.reduce((a, x) => a + x.n * x.l.kg, 0);
-      const most = Math.max(1, mostUnder(Math.max(...segs.map((x) => x.l.body)), T));
+      const most = Math.max(1, mostUnder(Math.max(...segs.map((x) => x.l.body)), Math.min(T, slimCap(list[0].z))));
       const k = Math.max(1, Math.ceil(N / most - 1e-9), Math.ceil(kg / colCap(list[0].z.od) - 1e-9));
       if (k >= list.length) {
         out.push(...list);
@@ -1454,7 +1462,7 @@ export function packTubes(piles: Pile[], s: Settings, deckW: number, list: StdSi
           h.discs = [...h.discs, { r: b.z.od / 2, g: b.z.g }];
           h.plan = plan;
           setCol(root, root);
-          if (colH(root) <= T + E && sound(root)) return { root, out: evict ? was.kids : [] };
+          if (colH(root) <= Tc(root, T) + E && sound(root)) return { root, out: evict ? was.kids : [] };
         }
         h.kids = was.kids;
         h.discs = was.discs;
@@ -1469,7 +1477,7 @@ export function packTubes(piles: Pile[], s: Settings, deckW: number, list: StdSi
           if (!t) continue;
           h.kids = h.kids.map((x, j) => (j === k ? t : x));
           setCol(root, root);
-          if (colH(root) <= T + E && sound(root)) return { root, out: [] };
+          if (colH(root) <= Tc(root, T) + E && sound(root)) return { root, out: [] };
           h.kids = was.kids;
           setCol(root, root);
         }

@@ -31,7 +31,9 @@ const TOPICS: { id: string; title: string; body: ReactNode }[] = [
         </p>
         <p>
           On standard lines, where OD and ID hold the nominal size and the class, the outer-ring OD, inner-ring ID and weight come from the spiral wound chart (the SPW tab of the
-          comparative sheet), and ring joints from the R-ring table. Lines with no quantity, or no size anywhere, are listed under <b>Lines</b> as not planned.
+          comparative sheet), and ring joints from the R-ring table (R11 to R105) and API 6A BX150 to BX155. A ring written OD × ID × height takes that height; an
+          O-ring its cord (… MM DIA) as its height, its OD or ID from the other; a rope (… MM DIA X … MM LENGTH) and a rubber O-ring over 300 mm go coiled, as the
+          works pack them, round a core no tighter than the cord bends. Lines with no quantity, or no size anywhere, are listed under <b>Lines</b> as not planned.
         </p>
         <p>
           Sizes from a table show in <span className="is-table">blue</span>; estimated weights in <span className="is-est">amber</span>.
@@ -68,7 +70,8 @@ const TOPICS: { id: string; title: string; body: ReactNode }[] = [
           the cardboard is no floor over a bore. Put down by hand a little off centre (2 % of the lower OD, 3 to 15 mm, never more than 3 mm past its edge),
           its outer edge still lies 5 mm over the lower ring all round; slid to the crate wall in transit it then still bears on more than half its round and
           cannot tip into the bore. Nothing of another size goes on a ring joint (a narrow flat or a round top), and kits and gaskets of no known kind stack
-          only with their own size. A gasket with no ring to stand on goes in a bore, on another column or on a floor. Stacks that vary that little are stacked on one another wherever the lid and the weight limit allow, so they take height,
+          only with their own size. A gasket with no ring to stand on goes in a bore, on another column or on a floor. No column is taller than 7 times its
+          width (<i>A stack no taller than</i>): a slender stack tips and buckles, and the works' own stacks of small gaskets go up to some 6.6 times theirs. Stacks that vary that little are stacked on one another wherever the lid and the weight limit allow, so they take height,
           not floor. Crates are square, as the works' boxes are, and at most <i>Crate wider than its biggest gasket, at most</i> (14 in) wider than the biggest
           gasket in them: shippable, not long flat ones. Last, the crates are looked over as a packer would: the lightest is emptied into the others where
           its stacks go (in a bore, on a stack of a size they may stand on, or on free floor, a crate growing to at most twice that room to save a whole crate;

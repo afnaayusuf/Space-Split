@@ -6,9 +6,9 @@ import { makePlan } from './plan';
 import data from './history.json';
 
 /**
- * The planner against the works' own packing history: 85 orders as they were
+ * The planner against the works' own packing history: 134 orders as they were
  * really packed (the signed packing check lists). Of the first 25, every fifth
- * order with boxes is held out as the test set; of the 60 that came after, every
+ * order with boxes is held out as the test set; of the 109 that came after, every
  * third. The test orders are never used for tuning, so their score is how the
  * planner does on orders it was not tuned on.
  *
@@ -26,19 +26,20 @@ const MADE: Settings = { ...DEFAULTS, useSizes: false };
 
 describe("the works' packing history", () => {
   it('holds a set of orders out for testing', () => {
-    expect(orders).toHaveLength(85);
+    expect(orders).toHaveLength(134);
     const first = usable.filter((o) => o.prn <= '261000030');
     const later = usable.filter((o) => o.prn > '261000030');
     expect(first.filter((o) => o.split === 'test').map((o) => o.prn)).toEqual(first.filter((_, i) => i % 5 === 2).map((o) => o.prn));
     expect(later.filter((o) => o.split === 'test').map((o) => o.prn)).toEqual(later.filter((_, i) => i % 3 === 1).map((o) => o.prn));
-    expect(test).toHaveLength(25);
-    expect(train).toHaveLength(58);
+    expect(test).toHaveLength(41);
+    expect(train).toHaveLength(91);
   });
 
   it('reads every line but a few beyond its tables', () => {
     const unread = usable.flatMap((o) => orderLines(o).unread);
-    // R61 and R96 rings, Series B spiral wound over 36", a rope; and three struck-out lines of partial shipments (quantity 0)
-    expect(unread.length).toBeLessThanOrEqual(9);
+    // Series B spiral wound over 36" (6), 64" and 70" full-face sheet gaskets (2), a set of studs and nuts; and the
+    // struck-out lines of partial shipments (quantity 0: 14)
+    expect(unread.length).toBeLessThanOrEqual(23);
   });
 
   it('ships every box size of the history as the standard sizes', () => {
@@ -56,7 +57,7 @@ describe("the works' packing history", () => {
       for (const c of makePlan(orderLines(x).lines, asNew(x)).crates) {
         if (!c.standard) continue;
         const room = c.inner.H - (DEFAULTS.sizeTop ?? DEFAULTS.top);
-        const bySize = new Map<string, { places: Set<string>; h: number; n: number; body: number }>();
+        const bySize = new Map<string, { places: Set<string>; h: number; n: number; body: number; od: number }>();
         for (const g of c.groups) {
           // (the tube engine spreads a size with a bore over more stacks when their bores take more: only the stacks
           // with nothing nested in them are counted)
@@ -64,7 +65,7 @@ describe("the works' packing history", () => {
           // (the tube engine: each size of a stack, a smaller one on a bigger one counted with its own size)
           for (const p of g.group.tubes ? g.group.piles : [g.group.piles[0]]) {
             const k = `${p.od.toFixed(1)}x${p.bore.toFixed(1)}`;
-            const e = bySize.get(k) ?? { places: new Set<string>(), h: 0, n: 0, body: 0 };
+            const e = bySize.get(k) ?? { places: new Set<string>(), h: 0, n: 0, body: 0, od: p.od };
             e.places.add(`${Math.round(g.x)},${Math.round(g.y)}`);
             if (g.group.tubes) {
               e.n += p.n;
@@ -73,16 +74,18 @@ describe("the works' packing history", () => {
             bySize.set(k, e);
           }
         }
-        // (the tube engine: the most of a size a stack takes under the lid, on its cardboard sheets)
+        // (the tube engine: the most of a size a stack takes under the lid, on its cardboard sheets, and no taller than
+        // `stackSlim` times its width)
         const every = Math.max(1, Math.round(DEFAULTS.sheetEvery ?? 1));
-        const mostUnder = (body: number) => {
-          let n = Math.floor(room / (body + DEFAULTS.sheet / every));
-          while (n > 0 && n * body + Math.ceil(n / every) * DEFAULTS.sheet > room + 1e-6) n--;
+        const mostUnder = (body: number, od: number) => {
+          const top = Math.min(room, (DEFAULTS.stackSlim ?? 0) > 0 ? DEFAULTS.stackSlim! * od : Infinity);
+          let n = Math.floor(top / (body + DEFAULTS.sheet / every));
+          while (n > 0 && n * body + Math.ceil(n / every) * DEFAULTS.sheet > top + 1e-6) n--;
           return Math.max(1, n);
         };
         for (const e of bySize.values()) {
           sizes++;
-          const need = e.n ? Math.ceil(e.n / mostUnder(e.body)) : Math.ceil(e.h / room - 1e-9);
+          const need = e.n ? Math.ceil(e.n / mostUnder(e.body, e.od)) : Math.ceil(e.h / room - 1e-9);
           if (e.places.size > need) over++;
         }
       }
@@ -124,4 +127,6 @@ describe("the works' packing history", () => {
 // packed: 23.9 train, 27.0 test. With the works' newer rules — 10 mm to the walls, 3 mm cardboard under every three
 // gaskets and between sizes, an inch under the lid — crates made to measure (the previous engine): 26.5 train, 26.0
 // test; standard sizes, square and no wider than their biggest gasket allows, similar sizes stacked: 24.6 / 29.4.)
-const FLOOR = { madeTrain: 23.4, madeTest: 25.9, sizesTrain: 23.5, sizesTest: 26.5 };
+// With the 49 orders of December (134 in all), ring-on-ring stacking, the readings of ropes, O-rings and ring heights and
+// no column over 7 times its width: made to measure 25.7 train, 27.8 test; standard sizes 27.6 / 29.9.
+const FLOOR = { madeTrain: 24.7, madeTest: 26.8, sizesTrain: 26.6, sizesTest: 28.9 };

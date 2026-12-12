@@ -113,6 +113,7 @@ export interface Settings {
   ringBear?: number;
   softRest?: number; // the tube engine: the share of a soft-cut gasket's ring width that lies on the ring under it, put down off centre (1: all of it)
   nestAbove?: boolean; // the tube engine: a nested stack may have more gaskets than the one round it (off: the works' rule)
+  stackSlim?: number; // the tube engine: a column no taller than this many times its width (its bottom gasket's OD); 0: no limit
   fewest?: boolean; // crates from the standard sizes: fewest crates first, then the least volume (off: volume and count weighed together)
   lowLids?: boolean; // a standard crate whose stacks are low keeps its floor and takes the lowest height on the list over them (custom)
   level?: boolean; // every standard crate laid out again level and spread over the floor, in the smallest box where that can be done

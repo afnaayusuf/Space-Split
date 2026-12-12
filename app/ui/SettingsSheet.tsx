@@ -178,6 +178,7 @@ export function SettingsSheet({ settings, onChange, onClose, truckName, onTruckF
                     <Num label="…put down off centre by up to this share of the lower OD (3–15 mm)" unit="%" min={0} step={0.5} value={s.ringOff ?? 2} onChange={(ringOff) => set({ ringOff: Math.max(0, ringOff) })} />
                     <Num label="…and its ring still this far over the lower ring, all round" unit="mm" min={0} step={1} value={s.ringBear ?? 5} onChange={(ringBear) => set({ ringBear: Math.max(0, ringBear) })} />
                     <Num label="…a soft-cut one with at least this share of its ring on the lower ring" unit="%" min={0} step={5} value={Math.round((s.softRest ?? 0) * 100)} onChange={(v) => set({ softRest: Math.min(1, Math.max(0, v / 100)) })} />
+                    <Num label="A stack no taller than this many times its width (0: no limit)" unit="×" min={0} step={0.5} value={s.stackSlim ?? 7} onChange={(stackSlim) => set({ stackSlim: Math.max(0, stackSlim) })} />
                   </>
                 )}
                 {s.tubes !== false && s.freeSizes !== false && (

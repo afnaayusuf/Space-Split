@@ -223,8 +223,8 @@ columns (`nestCol`), on a column or on free floor, a crate growing to at most tw
 gasket to save a whole crate; failing all, in a bore taken by others when they in turn find a place (`eject`) —; a
 crate with a side no other shares is brought to the side of crates within 15 % wider, so they stack in the container
 (crates that already share a side keep it); the floor that frees is filled again, and a crate with a side of its own
-shrinks to the least. On the works' history (82 orders, 174 boxes): 135 crates where the weight allows no fewer than
-108, 44.2 m³, 1.35 crate sizes an order, every gasket of another size on a ring; a size's
+shrinks to the least. On the works' history (132 orders with boxes, 257 boxes): 211 crates where the weight allows no
+fewer than 166, 60.4 m³, every gasket of another size on a ring; a size's
 ribbed lines go on its plain ones, and what is nested stays under the plane of the first ribbed gasket.
 
 **Ring on ring.** The rule for one size on another is worked out from what holds a ring up, not from what the
@@ -255,6 +255,31 @@ the works used are those where the works stood a ring on a rim or nested it unde
 935 bore, 27.5 mm; 261000058: 1559 on 1584 × 1552, 3.5 mm; 261000031, 261000096: heat-exchanger rings of 1.4 to
 1.9 m, several with ribs). Book1: 398 crates, 10 containers (387 and 7 when its rings stood on rims and over bores;
 758 and 24 with no two sizes on one stack). The settings are under *Another size on a stack*.
+
+**The December batch (49 orders, 261000103–166).** Read off the scanned packing check lists (one more, 261000162,
+has a delivery challan of another order in place of its list, and is left out): 83 boxes, 29.5 m³. Planned: 75
+crates, 17.2 m³ (the weight allows no fewer than 57). What the batch taught:
+- *Lines it could not read, or read wrong.* A ceramic rope (10 MM DIA X 40175 MM LENGTH) read as a 40 m disc of 7.6 t,
+  so one order came to 18 crates and 1487 m³; it is now a coil round a core no tighter than it bends, weighed as rope.
+  O-rings (… MM DIA, the cord) took 3 mm or a solid disc; now the cord is the height, and a rubber O-ring over 300 mm
+  goes coiled, as the works pack it (a 1332 mm Viton ring went into a 15 × 12 × 2.5 in box, 959 mm nitrile rings into
+  27 in boxes). A ring written OD × ID × height (RTJ as per drawing, PTFE sleeves) takes that height: six 1278 mm
+  rings of 34.9 mm weigh 32 kg each, not 14. The R-ring table goes on to R105; API 6A BX150–BX155 are read. The chart's
+  60″ class 150 spiral wound had its outer ring at 1857.5 mm, out of step with every other size; it is 1714.5 (four
+  went into a 71 in box).
+- *A stack's slenderness.* PTFE sleeves 32 mm across stood 24 high, 540 mm, making a 23 in crate of what the works put
+  in an 11 × 11 × 5 in box. A column is now no taller than 7 times its width (`stackSlim`): the works' small gaskets go
+  up to some 6.6 times theirs in a full box. With it and the batch's boxes on the standard list (crates up to 36 in
+  high), the 82 earlier orders take 43.1 m³ (44.2 before) and Book1 9 containers, not 10.
+- *The fixed rules.* Each box the works packed, replayed under the planner's rules (78 boxes): 33 go as packed; 23 go
+  once a rule is eased — the 35/40/10 mm gaps (10 boxes), the inch under the lid (10), nesting only in gaskets over
+  6″ and 120 mm smaller (3), ring on ring (3), cardboard (3), crate wood (2); 22 not even then (cartons 1 in high,
+  folded rings, heat-exchanger rings nested 3 to 16 mm clear). Over the batch each of those rules, eased alone, saves
+  at most some 7 % of the volume; the rules stay. Of the 31 steps between sizes the works stacked, 24 bear on a ring,
+  7 stand on a rim.
+- *Heat-exchanger rings* (261000126: 54 lines of 0.8 to 1.6 m rings, many with ribs): the works packed 6 boxes by
+  nesting rings 3 to 16 mm clear and standing some on rims of a few mm; under 40 mm clear and ring on ring the planner
+  needs 12 crates, though less than half the volume.
 
 The problem, as an equation: min crates, every gasket in one tube under its crate's lid, every tube on a floor or
 in a bore that takes it, each crate a box from the list (made to measure only round a gasket no box takes) within

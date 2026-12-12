@@ -945,8 +945,9 @@ export function packByHand(piles: Pile[], s: Settings, deckW: number, sizes: Std
       for (const col of columns) {
         const walk = (st: HandStack) => {
           const host = st.piles.find((p) => p) as Pile | undefined;
-          // (a stack with a ribbed gasket in any of its squares takes nothing: its ribs would lie over it)
-          if (host && hosts(host) && !st.piles.some((p) => p?.rib)) open.push({ col, st, host });
+          // (a stack with a ribbed gasket in any of its squares takes nothing: its ribs would lie over it — the lines stood
+          // on it in its bore's tube counted too)
+          if (host && hosts(host) && !st.piles.some((p) => p?.rib) && !st.extra?.some((p) => p.rib)) open.push({ col, st, host });
           st.kids.forEach(walk);
         };
         walk(col.stack);
@@ -1117,6 +1118,8 @@ export function packByHand(piles: Pile[], s: Settings, deckW: number, sizes: Std
       }
       for (const { col, st, host: around, g } of chain()) {
         if (z.left <= 0) break;
+        // (a bore listed before a ribbed line was stood on its stack: its ribs would lie over what goes in)
+        if (st.piles.some((p) => p?.rib) || st.extra?.some((p) => p.rib)) continue;
         while (z.left > 0 && kg < cap.kg - 1e-6) {
           // a place for it in the bore, on the floor plan, among whatever stands there already
           const plan = withOne(st, around, z, g);
@@ -1989,6 +1992,8 @@ export function packByHand(piles: Pile[], s: Settings, deckW: number, sizes: Std
     const addSpots = (t: Crate, h: PlacedGroup, from = 0) => {
       h.group.piles.forEach((q, i) => {
         if (i < from || !hosts(q)) return;
+        // (a ribbed line stood on it, in the same place: its ribs lie over the bore)
+        if (h.group.piles.some((k) => k.rib && k.depth === q.depth && Math.hypot(k.x - q.x, k.y - q.y) < 0.5)) return;
         const sp: Spot = { t, h, i, bore: q.bore, area: 0, least: Infinity, full: Infinity };
         taken(sp);
         spots.push(sp);

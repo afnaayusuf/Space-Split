@@ -73,6 +73,41 @@ export function describe(text: string): Described {
       out.bore = /ELLIP/.test(s) ? 0 : Math.min(...sizes);
     }
   }
+  // an O-ring: its cord (6.5 MM DIA) is its height; the outline from OD or ID and the cord. A rubber one over 300 mm
+  // goes coiled, as the works pack it (a 1332 mm Viton ring in a 15 x 12 in box): its cord's length, wound as a rope is
+  let cord = 0;
+  if (/\bO[\s-]?RING\b/.test(s)) {
+    m = new RegExp(String.raw`${N}\s*MM\s*(?:DIA|C\/?S|CROSS)`).exec(s);
+    if (m) {
+      const d = num(m[1]);
+      out.thk = d;
+      if (out.od && !out.bore) out.bore = Math.max(0, out.od - 2 * d);
+      else if (out.bore && !out.od) out.od = out.bore + 2 * d;
+      if (out.od > 300 && /RUBBER|NITRILE|\bNBR\b|EPDM|VITON|\bFKM\b|SILICONE|NEOPRENE|BUTYL/.test(s)) cord = d;
+    }
+  }
+  /** Rope (or a rubber cord) of section d and length L wound round a core no tighter than it bends (25 cords, at least 150 mm), turns in a square section. */
+  const coil = (d: number, L: number) => {
+    const core = Math.max(150, 25 * d);
+    let w = d;
+    for (let k = 0; k < 20; k++) w = Math.max(d, Math.sqrt((L * d * d) / (0.785 * Math.PI * (core + w))));
+    return { od: +(core + 2 * w).toFixed(1), bore: core, thk: +w.toFixed(1) };
+  };
+  if (cord) {
+    const c = coil(cord, Math.PI * (out.od - cord));
+    if (c.od < out.od) Object.assign(out, c);
+  }
+  // a ring written OD X ID X height (a ring joint as per drawing, a sleeve): the height is its thickness
+  if (out.od && out.bore && !out.thk) {
+    m = new RegExp(String.raw`${N}\s*MM\s*HEIGHT\b`).exec(s);
+    if (m) out.thk = num(m[1]);
+  }
+  // a rope (10 MM DIA X 40175 MM LENGTH) goes coiled
+  if (!out.od && /\bROPE\b/.test(s)) {
+    const dm = new RegExp(String.raw`${N}\s*MM\s*(?:DIA|THK|SQ|X)`).exec(s);
+    const lm = new RegExp(String.raw`${N}\s*(MM|M)\s*(?:LENGTH|LONG)\b`).exec(s);
+    if (dm && lm) Object.assign(out, coil(num(dm[1]), num(lm[1]) * (lm[2] === 'M' ? 1000 : 1)));
+  }
   // D shape, as per drawing: OUTERRADIUS / INNERRADIUS; taken as the ring round its outer radius, a little room to spare
   m = new RegExp(String.raw`${N}\s*MM\s*OUTER\s*RADIUS`).exec(s);
   if (m && !out.od) {

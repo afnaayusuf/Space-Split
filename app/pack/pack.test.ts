@@ -673,7 +673,13 @@ describe('planner', () => {
     for (const o of history as unknown as Order[]) {
       const { lines } = orderLines(o);
       if (!lines.length) continue;
-      for (const s of [DEFAULTS, { ...DEFAULTS, tubes: false }]) check(makePlan(lines, s), lines, s);
+      for (const s of [DEFAULTS, { ...DEFAULTS, tubes: false }])
+        try {
+          check(makePlan(lines, s), lines, s);
+        } catch (e) {
+          // (which order, which engine)
+          throw new Error(`${o.prn}, ${s.tubes === false ? 'previous engine' : 'tube engine'}: ${(e as Error).message}`);
+        }
       n++;
     }
     expect(n).toBeGreaterThan(80);
