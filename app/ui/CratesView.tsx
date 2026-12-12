@@ -46,15 +46,18 @@ export function CratesView(p: Props) {
   const column = useMemo(() => (sel && focus !== null ? columnOf(sel, focus) : []), [sel, focus]);
   // the column's gaskets, one row to a size: the same gasket from every stack and line of the column together
   const opened = useMemo(() => {
-    const rows = new Map<string, { id: string; od: number; bore: number; lines: string[]; n: number; places: Set<string>; nested: boolean; on: number }>();
+    const rows = new Map<string, { id: string; od: number; bore: number; lines: string[]; n: number; places: Set<string>; nested: boolean; on: number; onBore: number }>();
     for (const j of column) {
       const pg = sel!.groups[j];
       for (const q of pg.group.piles) {
         const key = `${q.od.toFixed(1)}x${q.bore.toFixed(1)}`;
         // (a smaller size on a bigger one in a stack: the OD of the gasket it stands on)
         const under = pg.group.piles.find((u) => u.depth === q.depth && Math.abs(u.x - q.x) < 1e-6 && Math.abs(u.y - q.y) < 1e-6 && (u.k0 ?? 0) + u.n === (q.k0 ?? -1) && Math.abs(u.od - q.od) > 0.5);
-        const r = rows.get(key) ?? { id: key, od: q.od, bore: q.bore, lines: [], n: 0, places: new Set<string>(), nested: q.depth > 0, on: 0 };
-        if (under) r.on = under.od;
+        const r = rows.get(key) ?? { id: key, od: q.od, bore: q.bore, lines: [], n: 0, places: new Set<string>(), nested: q.depth > 0, on: 0, onBore: 0 };
+        if (under) {
+          r.on = under.od;
+          r.onBore = under.bore;
+        }
         r.n += q.n;
         if (!r.lines.includes(q.line)) r.lines.push(q.line);
         r.places.add(`${Math.round((pg.x + pg.group.side / 2 + q.x) / 10)},${Math.round((pg.y + pg.group.side / 2 + q.y) / 10)}`);
@@ -154,7 +157,7 @@ export function CratesView(p: Props) {
                           <b>
                             {n0(q.od)} × {n0(q.bore)} mm
                           </b>
-                          <span>{q.nested ? 'nested inside' : q.on ? `on ${n0(q.on)} mm · ${(((q.on - q.od) / q.on) * 100).toFixed(1)} % smaller` : 'at the bottom'}</span>
+                          <span>{q.nested ? 'nested inside' : q.on ? `on ${n0(q.on)} × ${n0(q.onBore)} · ${n0((q.od - q.onBore) / 2)} mm over its bore` : 'at the bottom'}</span>
                         </span>
                         <b className="count">{n0(q.n)}</b>
                       </li>
@@ -255,7 +258,7 @@ export function CratesView(p: Props) {
                           </b>
                           <span className="muted small clip">
                             {sls.length ? `SL ${sls.join(', ')} · ` : ''}
-                            {q.nested ? 'nested, no higher than the stack round it' : q.on ? `on the ${n0(q.on)} mm, ${(((q.on - q.od) / q.on) * 100).toFixed(1)} % smaller` : 'the stack itself'}
+                            {q.nested ? 'nested, no higher than the stack round it' : q.on ? `on the ${n0(q.on)} × ${n0(q.onBore)}, its ring ${n0((q.od - q.onBore) / 2)} mm over that bore all round` : 'the stack itself'}
                             {q.places.size > 1 ? ` · ${q.places.size} stacks` : ''}
                           </span>
                         </span>

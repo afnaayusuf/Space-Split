@@ -80,6 +80,15 @@ function check(plan: Plan, lines: Line[], s: Settings) {
           const u = list[i - 1];
           const same = Math.abs(u.od - p.od) <= 0.5 && Math.abs(u.bore - p.bore) <= 0.5;
           expect(same || (p.stack && u.stack && p.od <= u.od + E && u.od - p.od <= ((s.stackPct ?? 0) / 100) * u.od + E), `${p.id} on ${u.id}: its own size, or at most ${s.stackPct ?? 0} % smaller`).toBe(true);
+          // ring on ring: put down off centre, its outer edge still over the ring under it all round (a soft-cut one with
+          // `softRest` of its ring on it); nothing on a ring joint; kits and unknown kinds only with their own size
+          if (!same) {
+            const off = Math.min(15, Math.max(3, ((s.ringOff ?? 2) / 100) * u.od), (u.od - p.od) / 2 + 3);
+            const odd = (f?: string) => f === 'ISK' || f === 'PLUG' || f === 'OTHER';
+            expect(p.od / 2 - u.bore / 2, `${p.id} on ${u.id}: its ring over the ring under it`).toBeGreaterThanOrEqual(off + (s.ringBear ?? 5) - E);
+            if (p.family === 'SC') expect(p.od / 2 - u.bore / 2 - off, `${p.id} on ${u.id}: soft cut, its ring on the ring under it`).toBeGreaterThanOrEqual(((s.softRest ?? 0) * (p.od - p.bore)) / 2 - E);
+            expect(u.family !== 'RTJ' && !odd(p.family) && !odd(u.family), `${p.id} on ${u.id}: no other size on a ring joint, kits only with their own`).toBe(true);
+          }
         }
       }
       counts.set(key, j);

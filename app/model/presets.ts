@@ -141,6 +141,13 @@ export const DEFAULTS: Settings = {
   // carries the upper where it is over the lower's bore: every step between two sizes the works stacked was within
   // 22.5 % (but one of two tiny gaskets), and they rest on the cardboard as often as on the ring
   stackPct: 25,
+  // and only ring on ring: the cardboard is no floor over a bore. Put down up to 2 % of the lower one's OD off centre,
+  // the upper's outer edge still 5 mm over the lower ring all round (then, slid to the crate wall in transit, it still
+  // bears on more than half its round and cannot tip into the bore). A soft-cut gasket the same: where it overhangs the
+  // bore the board under it sags a few mm in a dish a metre or more across, which it takes without harm
+  ringOff: 2,
+  ringBear: 5,
+  softRest: 0,
   // crates square, at most 14 in wider than their biggest gasket: the works' own boxes (nine in ten within 14 in)
   crateSlack: 14,
   lowLids: false,

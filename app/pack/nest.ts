@@ -38,7 +38,7 @@ export function makePiles(lines: Line[], s: Settings): Pile[] {
     let extra = g.qty - base * count;
     for (let k = 0; k < count; k++) {
       const n = base + (extra-- > 0 ? 1 : 0);
-      out.push({ id: `${g.id}.${k + 1}`, line: g.id, od: g.od, bore: g.bore, thk, pitch: layer, body: bodyOf(g, s), h: +(n * layer).toFixed(2), n, kg: n * g.kg, x: 0, y: 0, depth: 0, stack, rotate: canRotate(g), ...(g.rib ? { rib: true } : {}), size: g.size ?? 0 });
+      out.push({ id: `${g.id}.${k + 1}`, line: g.id, od: g.od, bore: g.bore, thk, pitch: layer, body: bodyOf(g, s), h: +(n * layer).toFixed(2), n, kg: n * g.kg, x: 0, y: 0, depth: 0, stack, rotate: canRotate(g), ...(g.rib ? { rib: true } : {}), size: g.size ?? 0, family: g.family });
     }
   }
   return out;

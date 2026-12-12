@@ -173,7 +173,12 @@ export function SettingsSheet({ settings, onChange, onClose, truckName, onTruckF
                 <Toggle label="Pack as a packer does: biggest gasket first, smaller ones inside" on={s.byHand !== false} onChange={(byHand) => set({ byHand })} />
                 <Toggle label="Tube engine: cardboard sheets the width of each column, nested stacks no higher than the one round them (off: the previous engine)" on={s.tubes !== false} onChange={(tubes) => set({ tubes })} />
                 {s.tubes !== false && (
-                  <Num label="Another size on a stack, at most this much smaller in OD (0: never)" unit="%" min={0} step={1} value={s.stackPct ?? 10} onChange={(stackPct) => set({ stackPct: Math.max(0, stackPct) })} />
+                  <>
+                    <Num label="Another size on a stack, at most this much smaller in OD (0: never)" unit="%" min={0} step={1} value={s.stackPct ?? 25} onChange={(stackPct) => set({ stackPct: Math.max(0, stackPct) })} />
+                    <Num label="…put down off centre by up to this share of the lower OD (3–15 mm)" unit="%" min={0} step={0.5} value={s.ringOff ?? 2} onChange={(ringOff) => set({ ringOff: Math.max(0, ringOff) })} />
+                    <Num label="…and its ring still this far over the lower ring, all round" unit="mm" min={0} step={1} value={s.ringBear ?? 5} onChange={(ringBear) => set({ ringBear: Math.max(0, ringBear) })} />
+                    <Num label="…a soft-cut one with at least this share of its ring on the lower ring" unit="%" min={0} step={5} value={Math.round((s.softRest ?? 0) * 100)} onChange={(v) => set({ softRest: Math.min(1, Math.max(0, v / 100)) })} />
+                  </>
                 )}
                 {s.tubes !== false && s.freeSizes !== false && (
                   <Num label="Crate wider than its biggest gasket, at most (square crates)" unit="in" min={0} step={1} value={s.crateSlack ?? 14} onChange={(crateSlack) => set({ crateSlack: Math.max(0, crateSlack) })} />

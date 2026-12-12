@@ -213,30 +213,48 @@ size (`sheetEvery`) and one between two sizes stacked on each other (`sheetStart
 ones lying beside the one round them; a sheet has holes only where a bore has nothing on that plane. A plane is as
 high as the most any of its stacks has on it, the column the sum of its planes and sheets (`planesOf`). A nested
 stack has no more gaskets than the stack whose bore holds it, so it never rises above it. A stack is one size, or a
-smaller size on a bigger one when it is at most `stackPct` (25 %) smaller in OD, with a sheet between them that
-carries the upper ring where it overhangs the bore below (`ringRest`, off by default, asks the rings themselves to
-overlap by a share of their width) — the bigger always under; after nesting, stacks that vary that little go on one
+smaller size on a bigger one when it is at most `stackPct` (25 %) smaller in OD and bears on its ring, not on the
+cardboard over its bore (*Ring on ring*, below) — the bigger always under; after nesting, stacks that vary that little go on one
 another wherever the lid and 300 kg allow (`stackAlike`), so they take height, not floor. A free crate size is square
 and at most `crateSlack` (14 in) wider than its biggest gasket — the works' boxes: 146 of 151 square, typically 5 in
 and for nine in ten within 14 in wider than the biggest gasket in them — so crates stay shippable. Last
-(`consolidate`): the lightest crate is emptied into the others where its columns go, on a column or on free floor,
-a crate growing to at most twice `crateSlack` round its biggest gasket to save a whole crate; crates within 15 % of one
-side are brought to one side so they stack in the container; the floor that frees is filled again, and a crate with a
-side of its own shrinks to the least. On the works' history (82 orders): 116 crates where the weight allows no fewer
-than 108 (171 with none of this, 134 at 15 % with the ring rest), 39.1 m³ (37.6, 42.1), 1.23 crate sizes an order
-(1.99, 1.35) and 72.9 m of container floor (99.2, 86.5); a size's
+(`consolidate`): the lightest crate is emptied into the others where its columns go — in a bore of one of their
+columns (`nestCol`), on a column or on free floor, a crate growing to at most twice `crateSlack` round its biggest
+gasket to save a whole crate; failing all, in a bore taken by others when they in turn find a place (`eject`) —; a
+crate with a side no other shares is brought to the side of crates within 15 % wider, so they stack in the container
+(crates that already share a side keep it); the floor that frees is filled again, and a crate with a side of its own
+shrinks to the least. On the works' history (82 orders, 174 boxes): 135 crates where the weight allows no fewer than
+108, 44.2 m³, 1.35 crate sizes an order, every gasket of another size on a ring; a size's
 ribbed lines go on its plain ones, and what is nested stays under the plane of the first ribbed gasket.
 
-**Why 25 %.** In the works' own boxes (the packing history), 42 hold one column only — no two of their gaskets fit
-side by side — so every size in them that nests in nothing stands in that one column, the bigger under. Between
-neighbours in those columns there are 57 steps from one size to the next: the median 7.4 % smaller in OD, 44 within
-10 %, 51 within 15.6 %, 55 within 25 %. Of the bigger steps, most leave under a third of the upper ring on the ring
-below (as little as 3 %): the rest lies over the bore on the cardboard. So the cardboard carries the ring, and the
-ring-rest guard is dropped. Walking every box the works packed (172) through the planner's rules: 95 could be packed
-as the works did at 10 % with the ring rest, 115 now. Of the 57 that still cannot, 19 need gaps under the 40 mm / 35
-mm rules, 7 thinner or fewer sheets, 4 no headroom, 4 a nested stack higher than the one round it, and 22 are
-cartons, loose boxes or a box wider than the container; two boxes of 261000050 hold 963 kg each, over 300 kg. Those
-rules stay. The setting is *Another size on a stack*.
+**Ring on ring.** The rule for one size on another is worked out from what holds a ring up, not from what the
+works happened to do. A 3 mm board over a bore is no floor for a ring: a rigid ring on it alone presses its edge
+into the board, sags it, and drops in when the crate tilts. So the upper ring must bear on the lower one. Put down by
+hand it is a little off centre — `ringOff` (2 %) of the lower OD, 3 to 15 mm, but never more than 3 mm past the
+lower's edge, an overhang being seen and set right — and its outer edge must still lie `ringBear` (5 mm) over the lower
+ring all round: OD₁/2 − ID₂/2 ≥ off + 5 mm. In transit it may slide until it meets the crate wall, d = (OD₂ − OD₁)/2 +
+10 mm; the points of its rim a quarter turn from the slide are then √(d² + R₁²) > R₁ > r₂ + 5 mm from the lower's
+centre, over its ring, so it still bears on more than half its round, its centre stays inside its support, and it
+cannot tip into the bore. Steel takes the rest: a ring spanning a gap of half a metre on the board sees about 12 MPa
+and bends under a millimetre. A soft-cut gasket (fibre, PTFE, graphite, rubber) is held the same way: where it
+overhangs the bore the board under it sags a few mm (4 mm under 8 kg across a 270 mm bore) in a dish a metre or more
+across, which it takes without harm (`softRest`, 0, asks for a share of its ring on the ring below if wanted). A ring
+joint (RTJ) has a narrow flat or a round top: nothing of another size stands on it (it may stand on a wide ring).
+Kits (ISK), plugs and gaskets of no known kind stack only with their own size. `stackPct` (25 %) still caps how far
+apart two sizes on one stack may be.
+
+Judged so, 69 of the 280 steps between sizes the planner made at 25 % without this were unsound: 26 rings wholly
+over the bore below, 33 on its rim, 9 on a ring joint, 1 kit — the 512 × 459 on a 545 × 522 ring joint and the
+452 × 410 on 512 × 459 (inside its bore) of 261000088 among them. Of the 57 steps the works stacked in their
+single-column boxes, 45 are sound; the 12 that are not stand on rims 1.7 to 15 mm wide (606.6 × 500.1 on 717.6 ×
+603.3, 222.3 on 279.4 × 215.9, 1559 on 1584 × 1552 …). Now every step is sound (200 on the history), and where a
+gasket has no ring to stand on, the search puts it in a bore, on another column or on a floor, and goes over the
+crates again — in 261000029 the 1407 DJ goes into the 1674 ring's bore in place of the 1490s, those all on one
+column: two crates, not three. 116 crates became 135 (the works: 174); the four orders that need more crates than
+the works used are those where the works stood a ring on a rim or nested it under 40 mm clear (261000024: 880 in a
+935 bore, 27.5 mm; 261000058: 1559 on 1584 × 1552, 3.5 mm; 261000031, 261000096: heat-exchanger rings of 1.4 to
+1.9 m, several with ribs). Book1: 398 crates, 10 containers (387 and 7 when its rings stood on rims and over bores;
+758 and 24 with no two sizes on one stack). The settings are under *Another size on a stack*.
 
 The problem, as an equation: min crates, every gasket in one tube under its crate's lid, every tube on a floor or
 in a bore that takes it, each crate a box from the list (made to measure only round a gasket no box takes) within
