@@ -286,11 +286,13 @@ export function packTubes(piles: Pile[], s: Settings, deckW: number, list: StdSi
     }
   const goesIn = (z: TSize, h: TSize) => h.host && z.nests && z !== h && z.od <= h.od - odStep + E && z.od / 2 + z.g <= h.bore / 2 + E;
   /**
-   * Size z may stand on size u: the same size; or both stackable, z no bigger, at most `mix` smaller in OD, and its ring
-   * resting on u's ring for a tenth of its width at least (not over u's bore).
+   * Size z may stand on size u: the same size; or both stackable, z no bigger and at most `mix` smaller in OD — on the
+   * cardboard sheet laid between the two sizes, which carries it where it is over u's bore, as the works stack them
+   * (`ringRest`, if set: its ring resting on u's for at least that share of its width).
    */
   const onTo = (z: TSize, u: TSize) =>
-    z === u || (mix > 0 && z.stack && u.stack && z.od <= u.od + E && u.od - z.od <= mix * u.od + E && z.od - Math.max(u.bore, z.bore) >= 0.1 * (z.od - z.bore) - E);
+    z === u ||
+    (mix > 0 && z.stack && u.stack && z.od <= u.od + E && u.od - z.od <= mix * u.od + E && (s.ringRest === undefined || z.od - Math.max(u.bore, z.bore) >= s.ringRest * (z.od - z.bore) - E));
   const tallest = Math.max(0, ...boxes.map((b) => inOf(b).H - top));
 
   const pool0 = Int32Array.from(counts);
@@ -547,7 +549,7 @@ export function packTubes(piles: Pile[], s: Settings, deckW: number, list: StdSi
     if (!plan) return null;
     const t: Tube = { z, segs: [], n: 0, h: 0, kg: 0, kids: [], discs: [], plan: [], col: root };
     h.kids.push(t);
-    pile(t, root, z, T, room, left, zl, 0, reach(h));
+    pile(t, root, z, T, room, left, zl, 0, s.nestAbove ? Infinity : reach(h));
     if (!t.segs.length) {
       h.kids.pop();
       return null;

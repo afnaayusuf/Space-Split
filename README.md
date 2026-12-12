@@ -213,26 +213,30 @@ size (`sheetEvery`) and one between two sizes stacked on each other (`sheetStart
 ones lying beside the one round them; a sheet has holes only where a bore has nothing on that plane. A plane is as
 high as the most any of its stacks has on it, the column the sum of its planes and sheets (`planesOf`). A nested
 stack has no more gaskets than the stack whose bore holds it, so it never rises above it. A stack is one size, or a
-smaller size on a bigger one when it is at most `stackPct` (10 %) smaller in OD and its ring rests on the ring under
-it for a tenth of its width at least (`stackPct` 15: 89 % of the steps the works stacked were within 15.6 %) — the
-bigger always under; after nesting, stacks that vary that little go on one
+smaller size on a bigger one when it is at most `stackPct` (25 %) smaller in OD, with a sheet between them that
+carries the upper ring where it overhangs the bore below (`ringRest`, off by default, asks the rings themselves to
+overlap by a share of their width) — the bigger always under; after nesting, stacks that vary that little go on one
 another wherever the lid and 300 kg allow (`stackAlike`), so they take height, not floor. A free crate size is square
 and at most `crateSlack` (14 in) wider than its biggest gasket — the works' boxes: 146 of 151 square, typically 5 in
 and for nine in ten within 14 in wider than the biggest gasket in them — so crates stay shippable. Last
 (`consolidate`): the lightest crate is emptied into the others where its columns go, on a column or on free floor,
 a crate growing to at most twice `crateSlack` round its biggest gasket to save a whole crate; crates within 15 % of one
 side are brought to one side so they stack in the container; the floor that frees is filled again, and a crate with a
-side of its own shrinks to the least. On the works' history: 134 crates where the weight allows no fewer than 108
-(162 before), 1.35 crate sizes an order (1.99), 19 crates standing on others in the container (6); a size's
+side of its own shrinks to the least. On the works' history (82 orders): 116 crates where the weight allows no fewer
+than 108 (171 with none of this, 134 at 15 % with the ring rest), 39.1 m³ (37.6, 42.1), 1.23 crate sizes an order
+(1.99, 1.35) and 72.9 m of container floor (99.2, 86.5); a size's
 ribbed lines go on its plain ones, and what is nested stays under the plane of the first ribbed gasket.
 
-**Why 10 %.** In the works' own boxes (the packing history), 42 hold one column only — no two of their gaskets fit
+**Why 25 %.** In the works' own boxes (the packing history), 42 hold one column only — no two of their gaskets fit
 side by side — so every size in them that nests in nothing stands in that one column, the bigger under. Between
-neighbours in those columns there are 57 steps from one size to the next: the median 7.4 % smaller in OD, 77 % of them
-within 10 %, 89 % within 15.6 %. Within 10 % the upper ring rests on the lower one for at least 11 % of its width (most
-for 40–100 %); of the 13 bigger steps the works made, 8 leave less than a third of it resting (as little as 3 %), the
-rest over the bore on the cardboard alone. 10 % keeps what the works do most, on ring support; the setting is
-*Another size on a stack*.
+neighbours in those columns there are 57 steps from one size to the next: the median 7.4 % smaller in OD, 44 within
+10 %, 51 within 15.6 %, 55 within 25 %. Of the bigger steps, most leave under a third of the upper ring on the ring
+below (as little as 3 %): the rest lies over the bore on the cardboard. So the cardboard carries the ring, and the
+ring-rest guard is dropped. Walking every box the works packed (172) through the planner's rules: 95 could be packed
+as the works did at 10 % with the ring rest, 115 now. Of the 57 that still cannot, 19 need gaps under the 40 mm / 35
+mm rules, 7 thinner or fewer sheets, 4 no headroom, 4 a nested stack higher than the one round it, and 22 are
+cartons, loose boxes or a box wider than the container; two boxes of 261000050 hold 963 kg each, over 300 kg. Those
+rules stay. The setting is *Another size on a stack*.
 
 The problem, as an equation: min crates, every gasket in one tube under its crate's lid, every tube on a floor or
 in a bore that takes it, each crate a box from the list (made to measure only round a gasket no box takes) within

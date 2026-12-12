@@ -107,9 +107,13 @@ function check(plan: Plan, lines: Line[], s: Settings) {
         // (how high each is: by layers, or in the tube engine in mm from its base)
         const ra = g.tubes ? [a.base ?? 0, (a.base ?? 0) + a.h] : [a.from ?? 0, topLayer(a)];
         const rb = g.tubes ? [b.base ?? 0, (b.base ?? 0) + b.h] : [b.from ?? 0, topLayer(b)];
-        // nothing in a ribbed gasket's bore but below it: its ribs over nothing
-        if (inA && a.rib) expect(rb[1], `${b.id} under the ribs of ${a.id}`).toBeLessThanOrEqual(ra[0] - (g.tubes ? 1 : 0) + E);
-        if (inB && b.rib) expect(ra[1], `${a.id} under the ribs of ${b.id}`).toBeLessThanOrEqual(rb[0] - (g.tubes ? 1 : 0) + E);
+        // nothing in a ribbed gasket's bore but below it: its ribs over nothing (a smaller size stacked on it, in its own
+        // stack on the sheet over it, stands on it, not in its bore)
+        const oneStack = !!g.tubes && d < E && a.depth === b.depth;
+        // (the tube engine: wholly above the ribbed gasket, a cardboard sheet between, it is on the ribs, not in the bore)
+        const over = (lo: number[], hi: number[]) => !!g.tubes && hi[0] >= lo[1] - E && g.card!.at.some((z) => z >= lo[1] - E && z + g.card!.thk <= hi[0] + E);
+        if (inA && a.rib && !oneStack && !over(ra, rb)) expect(rb[1], `${b.id} under the ribs of ${a.id}`).toBeLessThanOrEqual(ra[0] - (g.tubes ? 1 : 0) + E);
+        if (inB && b.rib && !oneStack && !over(rb, ra)) expect(ra[1], `${a.id} under the ribs of ${b.id}`).toBeLessThanOrEqual(rb[0] - (g.tubes ? 1 : 0) + E);
         // one line on another (layers apart, rings over rings): in one place — of one size, or in the tube engine a size
         // at most `stackPct` smaller on a bigger one (above, checked line by line)
         if (!inA && !inB && (ra[1] <= rb[0] + E || rb[1] <= ra[0] + E) && d < (a.od + b.od) / 2 - E) {

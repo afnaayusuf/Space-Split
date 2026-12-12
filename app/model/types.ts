@@ -103,7 +103,9 @@ export interface Settings {
   searchSec?: number; // the tube engine: the most seconds its search for fewer crates may take
   freeSizes?: boolean; // the tube engine: crates any whole-inch size between the list's least and greatest (on), or only the listed sizes
   crateSlack?: number; // the tube engine, free sizes: a crate is square, at most this many inches wider than its biggest gasket
-  stackPct?: number; // the tube engine: a gasket of another size may stand on a stack if at most this % smaller in OD than the gasket under it (0: never)
+  stackPct?: number;
+  ringRest?: number; // the tube engine: if set, a size on another rests on its ring for at least this share of its own ring's width (unset: the cardboard between them carries it)
+  nestAbove?: boolean; // the tube engine: a nested stack may have more gaskets than the one round it (off: the works' rule) // the tube engine: a gasket of another size may stand on a stack if at most this % smaller in OD than the gasket under it (0: never)
   fewest?: boolean; // crates from the standard sizes: fewest crates first, then the least volume (off: volume and count weighed together)
   lowLids?: boolean; // a standard crate whose stacks are low keeps its floor and takes the lowest height on the list over them (custom)
   level?: boolean; // every standard crate laid out again level and spread over the floor, in the smallest box where that can be done
