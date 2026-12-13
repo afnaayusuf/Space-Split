@@ -867,43 +867,24 @@ export function packTubes(piles: Pile[], s: Settings, deckW: number, list: StdSi
   const level = Math.min(1, Math.max(0, s.stackLevel ?? 0));
   const flatMost = Math.max(0, s.crateFlat ?? 0);
   const tallMost = Math.max(0, s.crateTall ?? 0);
-  /**
-   * Stacks level, as the tilt test has it (`tilt.ts`): a stack's gaskets go in wraps of film (at most `wrapMax` of a
-   * line), and the buffer beside a stack holds it as high as the stack next to it and `stackEven` (25 mm) over it. A
-   * wrap wholly above that is free, and slides off at some 22° (film on cardboard), onto the stack beside it. So the
-   * tallest stack's top wrap must start under the lowest stack's top and `stackEven`: its top part is then still held.
-   * (And, if asked, the lowest at least `stackLevel` of the tallest, or within `stackEven` of it.)
-   */
+  /** Stacks level: the lowest at least `stackLevel` of the tallest, or within `stackEven` mm of it (a packer evens that much with cardboard). */
   const even = Math.max(0, s.stackEven ?? 25);
-  const wrapMost = Math.max(1, Math.round(s.wrapMax ?? 10));
-  /**
-   * The height of a column's top wrap — its top line's last wrap, that line's gaskets in as few wraps as hold them,
-   * shared out evenly — at the least: its gaskets alone, no sheet (so the column is judged no more held than it is).
-   */
-  const topWrap = (root: Tube) => {
-    const x = root.segs[root.segs.length - 1];
-    if (!x) return 0;
-    return Math.floor(x.n / Math.ceil(x.n / wrapMost)) * x.l.body;
-  };
-  /** Columns `lo` the lowest, `hi` the tallest, `loose` the highest start of a top wrap: level. */
-  const levelOK = (lo: number, hi: number, loose: number) => loose < lo + even - 1 - E && (level <= 0 || lo >= level * hi - E || hi - lo <= even + E);
+  const levelOK = (lo: number, hi: number) => lo >= level * hi - E || hi - lo <= even + E;
   const shapeOK = (cols: Col[], box: StdSize | null): boolean => {
     if (box && tallAt(Math.max(box.L, box.W), box.H)) return false;
     if (cols.length < 2) return true;
     let lo = Infinity;
     let hi = 0;
-    let loose = 0;
     let nar = Infinity;
     let wid = 0;
     for (const c of cols) {
       const h = colH(c.root);
       lo = Math.min(lo, h);
       hi = Math.max(hi, h);
-      loose = Math.max(loose, h - topWrap(c.root));
       nar = Math.min(nar, c.root.z.od);
       wid = Math.max(wid, c.root.z.od);
     }
-    if (!levelOK(lo, hi, loose) || nar < band * wid - E) return false;
+    if (!levelOK(lo, hi) || nar < band * wid - E) return false;
     return !(box && flatAt(Math.max(box.L, box.W), box.H));
   };
   /** A crate `side` by `H` inches too tall: over a foot high and higher than `tallMost` times its side (hard to lift, it tips). */
@@ -1340,13 +1321,8 @@ export function packTubes(piles: Pile[], s: Settings, deckW: number, list: StdSi
    * each column on its floor (the widest first) under its lid and weight limit. A column no box takes: made to measure.
    */
   const crateCols = (roots: Tube[], width: number, deadline: number, tree = false): Crt[] => {
-    type CC = { t: Tube; side: number; tall: number; free: number; kg: number; env: number; idx: number };
-    const all: CC[] = roots
-      .map((t) => {
-        const tall = colH(t);
-        return { t, side: t.z.od, tall, free: tall - topWrap(t), kg: kgOf(t), env: envOf(t), idx: 0 };
-      })
-      .sort((a, b) => b.side - a.side || b.tall - a.tall);
+    type CC = { t: Tube; side: number; tall: number; kg: number; env: number; idx: number };
+    const all: CC[] = roots.map((t) => ({ t, side: t.z.od, tall: colH(t), kg: kgOf(t), env: envOf(t), idx: 0 })).sort((a, b) => b.side - a.side || b.tall - a.tall);
     all.forEach((c, i) => (c.idx = i));
     const into = (b0: StdSize, list: CC[]) => {
       const lead = list[0];
@@ -1368,13 +1344,12 @@ export function packTubes(piles: Pile[], s: Settings, deckW: number, list: StdSi
       // (stacks of like size, level with each other: the lowest and the tallest so far)
       let lo = lead.tall;
       let hi = lead.tall;
-      let loose = lead.free;
       for (const c of list) {
         if (wide < least + gap - E) break;
         if (c.side + gap > wide + E) continue;
         if (c.tall > T + E || (took.length && kg + c.kg > cap.kg + E)) continue;
         if (c.side + 2 * wall > Math.min(inner.L, inner.W) + E) continue;
-        if (c !== lead && (c.side < band * lead.side - E || !levelOK(Math.min(lo, c.tall), Math.max(hi, c.tall), Math.max(loose, c.free)))) continue;
+        if (c !== lead && (c.side < band * lead.side - E || !levelOK(Math.min(lo, c.tall), Math.max(hi, c.tall)))) continue;
         const spot = floor.find(c.side + gap, c.side + gap, false, 'corner');
         if (!spot) continue;
         floor.place(spot);
@@ -1385,7 +1360,6 @@ export function packTubes(piles: Pile[], s: Settings, deckW: number, list: StdSi
         env += c.env;
         lo = Math.min(lo, c.tall);
         hi = Math.max(hi, c.tall);
-        loose = Math.max(loose, c.free);
       }
       if (took[0] !== lead) return null;
       // (no flat crate of several stacks: the last taken off again till the tightest box round the rest is not —

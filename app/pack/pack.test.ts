@@ -9,7 +9,6 @@ import { orderLines, type Order } from './history';
 import { loadCrates } from './load';
 import { bigEnough, mayNest, nestGap, topLayer } from './nest';
 import { makePlan } from './plan';
-import { stacksOf, tiltAt } from './tilt';
 
 const E = 0.5; // mm of rounding allowed
 
@@ -54,16 +53,9 @@ function check(plan: Plan, lines: Line[], s: Settings) {
         if (layer.length < 2) continue;
         const hs = layer.map((g) => g.group.h);
         const ods = layer.map((g) => Math.max(...g.group.piles.filter((p) => p.depth === 0).map((p) => p.od)));
-        // (if asked, the lowest at least `stackLevel` of the tallest, or within `stackEven` mm of it)
+        // (the lowest at least `stackLevel` of the tallest, or within `stackEven` mm of it)
         expect(Math.min(...hs), `${c.id}: its stacks level`).toBeGreaterThanOrEqual(Math.min((s.stackLevel ?? 0) * Math.max(...hs), Math.max(...hs) - (s.stackEven ?? 25)) - E);
         expect(Math.min(...ods), `${c.id}: stacks of like size`).toBeGreaterThanOrEqual((s.sizeBand ?? 0) * Math.max(...ods) - E);
-      }
-      // level as the tilt test has it: tilted any of eight ways, no wrap stands wholly over what holds it (the buffer
-      // beside its stack, as high as the next stack and `stackEven` over it; a wall; the bore round it)
-      const all = stacksOf(c, s);
-      for (let k = 0; k < 8; k++) {
-        const r = tiltAt(c, s, (k * Math.PI) / 4, all);
-        r.stacks.forEach((x, i) => expect(x.mode, `${c.id}, stack ${i} (${all[i].r * 2} mm, top ${Math.round(all[i].top)}), tilted ${k * 45}°: held ${Math.round(x.held)}, a wrap free from ${Math.round(x.z)}`).toBe('none'));
       }
       // (one floor of several stacks: not flat)
       // (where a crate that wide can be made high enough: the list's highest lid)
@@ -874,64 +866,3 @@ describe('loading', () => {
   });
 });
 
-describe('the tilt test', () => {
-  // a crate by hand: its stacks (od, bore, gaskets of `thk`, at x, y from the inside corner), on an inside floor L × W
-  const crate = (L: number, W: number, H: number, stacks: { od: number; bore: number; n: number; thk: number; x: number; y: number }[]): Crate => {
-    const groups = stacks.map((t, i) => {
-      const pile: Pile = { id: `p${i}`, line: `l${i}`, od: t.od, bore: t.bore, thk: t.thk, n: t.n, h: t.n * t.thk, kg: t.n, x: 0, y: 0, depth: 0, base: 0, k0: 0, stack: true, rotate: true } as Pile;
-      return { group: { id: `g${i}`, side: t.od, h: pile.h, kg: pile.kg, layers: [], piles: [pile], noTop: true, tubes: true }, x: t.x - t.od / 2, y: t.y - t.od / 2, z: 0 };
-    });
-    const net = stacks.reduce((a, t) => a + t.n, 0);
-    const zg = groups.reduce((a, g) => a + g.group.kg * (g.group.h / 2), 0) / net;
-    return { id: 'k1', no: 1, name: 'test', cell: 0, a: 1, b: 1, inner: { L, W, H }, outer: { L, W, H }, groups, net, tare: 0, gross: net, fill: 0, cog: { x: 0, y: 0, z: zg }, stack: true, rotate: true } as Crate;
-  };
-  const S = { ...DEFAULTS, wrapMax: 10, tiltMu: 0.4, stackEven: 25 };
-  const deg = (r: number) => (r * 180) / Math.PI;
-
-  it('wraps a line in as few wraps of ten as hold it, shared out evenly', () => {
-    const c = crate(400, 400, 400, [{ od: 200, bore: 150, n: 23, thk: 5, x: 200, y: 200 }]);
-    expect(stacksOf(c, S)[0].wraps.map((w) => w.k1 - w.k0)).toEqual([8, 8, 7]);
-  });
-
-  it('holds a stack alone in its crate by the walls, every way; only the crate itself goes over', () => {
-    const c = crate(240, 240, 400, [{ od: 200, bore: 150, n: 60, thk: 5, x: 120, y: 120 }]);
-    for (let k = 0; k < 8; k++) {
-      const r = tiltAt(c, S, (k * Math.PI) / 4);
-      expect(r.stacks[0].mode).toBe('none');
-      expect(r.worst.stack).toBe(-1);
-    }
-    // (lengthwise: over its edge 120 mm out, its centre of gravity 150 mm up)
-    expect(tiltAt(c, S, 0).crate).toBeCloseTo(deg(Math.atan(120 / 150)), 6);
-  });
-
-  it('lets the top of a tall stack beside a low one slide off onto it, that way only', () => {
-    // a 300 mm stack (60 of 5 mm: six wraps of 50 mm) beside one of 100 mm, along the crate's length
-    const c = crate(500, 240, 450, [
-      { od: 200, bore: 150, n: 60, thk: 5, x: 130, y: 120 },
-      { od: 200, bore: 150, n: 20, thk: 5, x: 370, y: 120 },
-    ]);
-    const toward = tiltAt(c, S, 0);
-    // held to 100 + 25 mm: the wraps from 150 mm up are free, and slide at atan 0.4 before they tip
-    expect(toward.stacks[0].held).toBeCloseTo(125, 6);
-    expect(toward.stacks[0].from).toBe(3);
-    expect(toward.stacks[0].mode).toBe('slide');
-    expect(toward.stacks[0].angle).toBeCloseTo(deg(Math.atan(0.4)), 6);
-    expect(toward.stacks[1].mode).toBe('none');
-    // the other way, against the wall: held
-    expect(tiltAt(c, S, Math.PI).stacks[0].mode).toBe('none');
-    // with more grip it tips instead, over the edge of the ring it stands on: a = 100 mm, its centre of gravity 75 mm up
-    const grip = tiltAt(c, { ...S, tiltMu: 2 }, 0);
-    expect(grip.stacks[0].mode).toBe('tip');
-    expect(grip.stacks[0].angle).toBeCloseTo(deg(Math.atan(100 / 75)), 6);
-  });
-
-  it('keeps a part from turning over where the lid is too close over it: it can only slide', () => {
-    const c = crate(500, 240, 310, [
-      { od: 200, bore: 150, n: 60, thk: 5, x: 130, y: 120 },
-      { od: 200, bore: 150, n: 20, thk: 5, x: 370, y: 120 },
-    ]);
-    const r = tiltAt(c, { ...S, tiltMu: 2 }, 0).stacks[0];
-    expect(r.wedged).toBe(true);
-    expect(r.mode).toBe('slide');
-  });
-});

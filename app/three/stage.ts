@@ -1,8 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import type { Crate, Load, Settings } from '../model/types';
-import { Contents, LoadXray, ShapeCache, type TiltPose } from './contents';
-import type { TiltResult, TStack } from '../pack/tilt';
+import { Contents, LoadXray, ShapeCache } from './contents';
 import { columnOf, columnsOf } from '../pack/column';
 import { dressTruck } from './custom';
 import { buildVehicle, contactShadow, CRATE_COLORS, DARK, LIGHT, M, placeAt, squareTag, type Palette } from './models';
@@ -108,11 +107,6 @@ export class Stage {
   /** The open crate's contents and its squares' tags, and how far apart they are pulled. */
   private open: Contents | null = null;
   private openGroup: THREE.Group | null = null;
-  /** The open crate's settings, and the tilt test's arrow on the ground. */
-  private openSettings: Settings | null = null;
-  private tiltArrow: THREE.ArrowHelper | null = null;
-  /** The way the open crate is tilted (radians), or null: upright. */
-  private tiltDir: number | null = null;
   private tags: THREE.Sprite[] = [];
   private tierOf: number[] = [];
   /** The square shown on its own in the crate view, and the labels of its sizes. */
@@ -233,7 +227,6 @@ export class Stage {
     this.shown = [];
     this.open = null;
     this.openGroup = null;
-    this.tiltArrow = null;
     this.tags = [];
     this.focused = null;
     this.focusTags = [];
@@ -335,7 +328,6 @@ export class Stage {
     this.open = contents;
     this.live.add(contents);
     this.openGroup = g;
-    this.openSettings = s;
     this.focusTags = [];
     // one order tag to a stack (a column of squares), on its top square, with the stack's pieces; and only where
     // they can be read: a crate of hundreds of small stacks would be a wall of them
@@ -364,127 +356,6 @@ export class Stage {
     const spread = 1 + this.explode * 0.45;
     this.size.set(M(c.outer.L) * 1.6 * spread, H * 1.6 + lift, M(c.outer.W) * 1.6 * spread);
     this.centre.set(0, H * 0.4 + lift * 0.45, 0);
-  }
-
-  /**
-   * The tilt test on the open crate: tilted `angle` degrees toward `dir` (radians in its floor: 0 along its length, π/2
-   * along its width) over its downhill bottom edge; each stack's free wraps tinted by their strain (tan θ over tan of
-   * the angle they go at), and those past it shown going — tipping over their ring's edge, or sliding off — a little
-   * further the further past. Null: upright, as packed.
-   */
-  setTilt(t: { dir: number; angle: number; result: TiltResult; stacks: TStack[] } | null) {
-    const g = this.openGroup;
-    const contents = this.open;
-    const s = this.openSettings;
-    if (!g || !contents || !s) return;
-    const c = contents.crate;
-    const H = M(c.outer.H);
-    for (const tag of this.tags) if (tag) tag.visible = !t && this.explode > 0.01 && this.focused === null;
-    if (!t) {
-      if (this.tiltArrow) {
-        this.root.remove(this.tiltArrow);
-        this.tiltArrow.dispose();
-        this.tiltArrow = null;
-      }
-      g.quaternion.identity();
-      g.position.set(0, H / 2, 0);
-      contents.setTilt(null);
-      if (this.tiltDir !== null) {
-        this.tiltDir = null;
-        this.frameCrate(c);
-        this.setView(this.view);
-      }
-      this.invalidate();
-      return;
-    }
-    const ux = Math.cos(t.dir);
-    const uy = Math.sin(t.dir);
-    // (the crate's frame here: x along its length, y up, its width along −z)
-    const u3 = new THREE.Vector3(ux, 0, -uy);
-    const axis = new THREE.Vector3(0, 1, 0).cross(u3).normalize();
-    const th = THREE.MathUtils.degToRad(t.angle);
-    // over its downhill bottom edge, or corner
-    const sx = Math.abs(ux) > 1e-6 ? Math.sign(ux) : 0;
-    const sy = Math.abs(uy) > 1e-6 ? Math.sign(uy) : 0;
-    const pivot = new THREE.Vector3((sx * M(c.outer.L)) / 2, 0, (-sy * M(c.outer.W)) / 2);
-    const q = new THREE.Quaternion().setFromAxisAngle(axis, th);
-    g.quaternion.copy(q);
-    g.position.copy(new THREE.Vector3(0, H / 2, 0).sub(pivot).applyQuaternion(q).add(pivot));
-    // (a new way: the view framed round the crate as it leans that way, half way over)
-    if (this.tiltDir !== t.dir) {
-      this.tiltDir = t.dir;
-      const half = new THREE.Quaternion().setFromAxisAngle(axis, THREE.MathUtils.degToRad(25));
-      const mid = new THREE.Vector3(0, H / 2, 0).sub(pivot).applyQuaternion(half).add(pivot);
-      const span = Math.max(M(c.outer.L), M(c.outer.W), H) * 1.9;
-      this.size.set(span, span * 0.8, span);
-      // (looked at a little below its middle: it stands clear of the panel at the foot of the view)
-      this.centre.copy(mid).add(new THREE.Vector3(0, -span * 0.16, 0));
-      this.setView(this.view);
-    }
-    // the way it is tilted, on the ground
-    const reach = Math.max(M(c.outer.L), M(c.outer.W));
-    if (!this.tiltArrow) {
-      this.tiltArrow = new THREE.ArrowHelper(u3, undefined, reach * 1.5, this.palette.accent, reach * 0.18, reach * 0.09);
-      this.root.add(this.tiltArrow);
-    }
-    this.tiltArrow.setDirection(u3);
-    this.tiltArrow.position.copy(u3.clone().multiplyScalar(-reach * 0.75).setY(0.002));
-
-    // each stack's parts as they go, in the contents' frame
-    const bd = c.board ?? s.board;
-    const skid = c.skid ?? s.skid;
-    const local = (x: number, y: number, z: number) => new THREE.Vector3(M(-c.outer.L / 2 + bd + x), M(-c.outer.H / 2 + skid + z), M(c.outer.W / 2 - bd - y));
-    const tanT = Math.tan(th);
-    const moves = t.stacks.map((st, i) => {
-      const r = t.result.stacks[i];
-      if (r.mode === 'none' || t.angle <= r.angle) return null;
-      const p = Math.min(1, (t.angle - r.angle) / 6);
-      const at = local(st.x + r.a * ux, st.y + r.a * uy, r.z);
-      const m = new THREE.Matrix4();
-      if (r.mode === 'tip') m.makeRotationAxis(axis, THREE.MathUtils.degToRad(75) * p);
-      else m.makeRotationAxis(axis, THREE.MathUtils.degToRad(18) * p).setPosition(u3.clone().multiplyScalar(M(st.r * 1.6) * p));
-      return new THREE.Matrix4().makeTranslation(at.x, at.y, at.z).multiply(m).multiply(new THREE.Matrix4().makeTranslation(-at.x, -at.y, -at.z));
-    });
-    // which stack and wrap each drawn gasket is
-    const byPile = new Map<string, { s: number; wraps: { k0: number; k1: number; i: number }[] }>();
-    const rootOf = new Map<number, number>();
-    t.stacks.forEach((st, i) => {
-      if (st.depth === 0) rootOf.set(st.g, i);
-      st.wraps.forEach((w, j) => {
-        const key = `${st.g}/${w.pile}`;
-        const e = byPile.get(key) ?? { s: i, wraps: [] };
-        e.wraps.push({ k0: w.k0, k1: w.k1, i: j });
-        byPile.set(key, e);
-      });
-    });
-    // (a part that may go: its strain to 1 as it nears going, past 1 as it goes; a held stack, how hard it leans on what
-    // holds it — the tilt over the one it would go at with nothing beside it — short of going)
-    const ratio = (a: number) => (a >= 90 ? 0 : tanT / Math.tan(THREE.MathUtils.degToRad(a)));
-    const strainOf = (i: number, free: boolean) => {
-      const r = t.result.stacks[i];
-      if (free && r.mode !== 'none') return t.angle >= r.angle ? 1 : ratio(r.angle);
-      return Math.min(0.9, ratio(r.alone));
-    };
-    const pose: TiltPose = (sq, part, k, y) => {
-      if (part < 0) {
-        // a sheet goes with its column's part that goes, from the sheet under that part up
-        const i = rootOf.get(sq);
-        if (i === undefined || !moves[i]) return null;
-        const floor = c.groups[sq].z;
-        return y * 1000 + floor >= t.result.stacks[i].z - 2 ? { strain: 1, move: moves[i] } : null;
-      }
-      const e = byPile.get(`${sq}/${part}`);
-      if (!e) return null;
-      const r = t.result.stacks[e.s];
-      // (a stack drawn as one: tinted if any of its wraps is free, moved if all are)
-      const w = k >= 0 ? e.wraps.find((x) => k >= x.k0 && k < x.k1) : null;
-      const first = w ? w.i : e.wraps[0].i;
-      const last = w ? w.i : e.wraps[e.wraps.length - 1].i;
-      const free = r.mode !== 'none' && last >= r.from;
-      return { strain: strainOf(e.s, free), move: free && first >= r.from ? moves[e.s] : null };
-    };
-    contents.setTilt(pose);
-    this.invalidate();
   }
 
   /** Pulls the squares of the open crate apart (0 = packed, 1 = fully apart) and floats a tag over each. */

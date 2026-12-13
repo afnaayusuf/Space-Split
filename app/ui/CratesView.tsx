@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { Crate, Line, Plan, Settings } from '../model/types';
 import type { ViewName } from '../three/stage';
 import { dims, kg, n0, pct, plural } from './format';
@@ -8,8 +8,6 @@ import { classColors, marks } from './LoadView';
 import { CrateStage } from './Stage3D';
 import { CratePlan } from './CratePlan';
 import { Headroom } from './Headroom';
-import { TiltPanel } from './TiltPanel';
-import { safeTilt, stacksOf, tiltAt } from '../pack/tilt';
 
 interface Props {
   plan: Plan;
@@ -33,11 +31,6 @@ export function CratesView(p: Props) {
   const [flat, setFlat] = useState(false);
   /** The stack shown on its own (its index in the crate), or null. */
   const [focus, setFocus] = useState<number | null>(null);
-  /** The tilt test: on, the way (0–7: 45° steps from along the crate's length), the tilt (degrees). */
-  const [tilting, setTilting] = useState(false);
-  const [way, setWay] = useState(0);
-  const [angle, setAngle] = useState(0);
-  const sweep = useRef(0);
   const colors = useMemo(() => classColors(plan), [plan]);
   const where = useMemo(() => {
     const m = new Map<string, { truck: number; step: number; on: string }>();
@@ -49,26 +42,6 @@ export function CratesView(p: Props) {
   const items = sel ? p.contents(sel) : [];
   // a different crate, or a new plan: back to the whole crate
   useEffect(() => setFocus(null), [sel?.id, plan]);
-  // the tilt test on the crate shown: its stacks in their wraps, this way, and its weakest way (each well under a millisecond)
-  const tiltStacks = useMemo(() => (sel && tilting ? stacksOf(sel, p.settings) : []), [sel, tilting, p.settings]);
-  const tiltRes = useMemo(() => (sel && tilting ? tiltAt(sel, p.settings, (way * Math.PI) / 4, tiltStacks) : null), [sel, tilting, way, p.settings, tiltStacks]);
-  const weak = useMemo(() => (sel && tilting ? safeTilt(sel, p.settings, 8) : null), [sel, tilting, p.settings]);
-  const tilt = useMemo(() => (tiltRes ? { dir: (way * Math.PI) / 4, angle, result: tiltRes, stacks: tiltStacks } : null), [tiltRes, way, angle, tiltStacks]);
-  useEffect(() => () => cancelAnimationFrame(sweep.current), []);
-  // the weakest way: turned to, and tilted from upright a little past where something goes
-  const showWeakest = () => {
-    if (!weak) return;
-    cancelAnimationFrame(sweep.current);
-    setWay(Math.round((weak.dir / (2 * Math.PI)) * 8) % 8);
-    const to = Math.min(45, Math.ceil(weak.worst.angle) + 4);
-    const t0 = performance.now();
-    const step = (now: number) => {
-      const k = Math.min(1, (now - t0) / 1800);
-      setAngle(Math.round(to * k * 2) / 2);
-      if (k < 1) sweep.current = requestAnimationFrame(step);
-    };
-    sweep.current = requestAnimationFrame(step);
-  };
   // the column the tapped stack stands in (it and every stack above or below it), bottom up
   const column = useMemo(() => (sel && focus !== null ? columnOf(sel, focus) : []), [sel, focus]);
   // the column's gaskets, one row to a size: the same gasket from every stack and line of the column together
@@ -164,10 +137,9 @@ export function CratesView(p: Props) {
             colorOf={p.colorOf}
             dark={p.dark}
             view={view}
-            explode={apart && focus === null && !tilting ? 1 : 0}
-            tilt={tilt}
+            explode={apart && focus === null ? 1 : 0}
             focus={focus}
-            onFocus={(i) => (tilting ? undefined : setFocus(i === focus ? null : i))}
+            onFocus={(i) => setFocus(i === focus ? null : i)}
             callout={
               opened.length ? (
                 <>
@@ -223,40 +195,10 @@ export function CratesView(p: Props) {
                 <Icon name="side" />
               </button>
               <span className="tool-gap" />
-              <button type="button" className={`round${apart ? ' is-on' : ''}`} aria-pressed={apart} aria-label="Pull the squares apart" title="Pull the squares apart" disabled={focus !== null || tilting} onClick={() => setApart(!apart)}>
+              <button type="button" className={`round${apart ? ' is-on' : ''}`} aria-pressed={apart} aria-label="Pull the squares apart" title="Pull the squares apart" disabled={focus !== null} onClick={() => setApart(!apart)}>
                 <Icon name="explode" />
               </button>
-              <button
-                type="button"
-                className={`round${tilting ? ' is-on' : ''}`}
-                aria-pressed={tilting}
-                aria-label="Tilt test"
-                title="Tilt test: tilt the crate and see which stack gives first"
-                onClick={() => {
-                  cancelAnimationFrame(sweep.current);
-                  setTilting(!tilting);
-                  setAngle(0);
-                  setFocus(null);
-                  setApart(false);
-                  setFlat(false);
-                }}
-              >
-                <Icon name="tilt" />
-              </button>
             </div>
-            {tilting && tiltRes && weak && (
-              <TiltPanel
-                settings={p.settings}
-                stacks={tiltStacks}
-                way={way}
-                angle={angle}
-                result={tiltRes}
-                weak={weak}
-                onWay={(k) => (cancelAnimationFrame(sweep.current), setWay(k))}
-                onAngle={(a) => (cancelAnimationFrame(sweep.current), setAngle(a))}
-                onWeakest={showWeakest}
-              />
-            )}
           </CrateStage>
         ) : (
           <div className="stage-fallback">No crates.</div>

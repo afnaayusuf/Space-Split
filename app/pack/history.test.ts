@@ -133,6 +133,5 @@ describe("the works' packing history", () => {
 // stacks of like size and level side by side, no crate of several stacks flat nor any over a foot too tall, low crates
 // of one width made one crate of layers on plywood decks: standard sizes 24.8 / 24.7 (the works' own boxes were not
 // built to these rules, so fewer of them match; the crates as many as before, their volume less). With the ring on the
-// ring under it judged slid against its buffer, ring widths alike, 12 mm to the walls and stacks level as the tilt test
-// has it (no wrap wholly over the buffer beside its stack): 23.7 / 25.3.
+// ring under it judged slid against its buffer, ring widths alike and 12 mm to the walls: 24.2 / 25.5.
 const FLOOR = { madeTrain: 24.7, madeTest: 26.8, sizesTrain: 22.7, sizesTest: 23.4 };

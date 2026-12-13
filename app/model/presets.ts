@@ -170,12 +170,9 @@ export const DEFAULTS: Settings = {
   stackSizes: 3,
   ringRoom: 0.1,
   ringWidth: 0.85,
-  // the tilt test: stacks in wraps of film, at most 10 gaskets of a line to a wrap; a wrap slides on cardboard at 0.4
-  wrapMax: 10,
-  tiltMu: 0.4,
   crateFlat: 5,
   crateTall: 1.25,
-  stackLevel: 0,
+  stackLevel: 0.6,
   stackEven: 25,
   sizeBand: 0.5,
   // crates square, at most 14 in wider than their biggest gasket: the works' own boxes (nine in ten within 14 in)
