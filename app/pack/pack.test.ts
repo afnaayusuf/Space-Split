@@ -685,6 +685,23 @@ describe('planner', () => {
     expect(n).toBeGreaterThan(80);
   }, 600000);
 
+  it('keeps every rule in the deep search too, and is never worse than the quick plan', () => {
+    // (a few orders of many shapes: big heat-exchanger rings, a heavy order of many sizes, small ones; a few seconds each)
+    for (const prn of ['261000031', '261000045', '261000085', '261000103', '261000142']) {
+      const o = (history as unknown as Order[]).find((x) => x.prn === prn)!;
+      const { lines } = orderLines(o);
+      const quick = makePlan(lines, { ...DEFAULTS, searchSec: 2 });
+      const s = { ...DEFAULTS, searchSec: 4, deep: true };
+      const deep = makePlan(lines, s);
+      try {
+        check(deep, lines, s);
+      } catch (e) {
+        throw new Error(`${prn}, deep search: ${(e as Error).message}`);
+      }
+      expect(deep.crates.length, `${prn}: no more crates than the quick plan`).toBeLessThanOrEqual(quick.crates.length);
+    }
+  }, 120000);
+
   it.skipIf(!book)('plans the KNPC PRN (Book1.xlsx) within the rules', async () => {
     const sheets = await readSheets('Book1.xlsx', new Uint8Array(readFileSync(book!)));
     const prn = readPrn(sheets[0].rows);

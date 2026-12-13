@@ -77,6 +77,11 @@ const TOPICS: { id: string; title: string; body: ReactNode }[] = [
           its stacks go (in a bore, on a stack of a size they may stand on, or on free floor, a crate growing to at most twice that room to save a whole crate;
           or in a bore taken by others, when they in turn go elsewhere); a crate of
           a side of its own is brought to the side of crates nearly as wide, so they stand on one another in the container; and the floor that frees is filled again. A size's ribbed lines go on its plain ones, and what is nested stays under the ribs.
+          <b>Search deeper</b> (the bar under the top, for 1 to 30 minutes): the quick plan first, then every stack height, both ways of filling bores
+          and three ways of spreading a size over stacks, each crated by a tree — every box height, four orders of filling each crate, or its widest column
+          alone — searched branch and bound: a branch is dropped once its crates and the least the rest needs cannot beat the best plan found. Then
+          the best is improved and gone over as a packer would, for longer. Every rule holds throughout. Its plan is shown if it has fewer crates, or
+          as many with more nested or less volume; when its crates are as few as the weight and the big rings allow, no plan can have fewer.
           There is 1 inch between the top gasket and the lid. The crates can be no fewer than the order's weight over 300 kg, rounded up, nor than its big gaskets that
           share no floor and nest in nothing: that bound is the target. Nesting comes first, always: the whole order is nested (every gasket into the tightest bore
           anywhere that takes it) at a few stack heights, and also with each size that has a bore spread over twice as many stacks, so more bores take what would

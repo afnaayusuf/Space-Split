@@ -10,6 +10,8 @@ import { readSheets } from './parse/sheet';
 import { loadFile, saveFile as storeFile } from './state/modelStore';
 import { loadJob, loadSettings, saveJob, saveSettings, type Job } from './state/store';
 import { usePlan } from './state/usePlan';
+import { betterPlan, useDeepPlan } from './state/useDeepPlan';
+import { DeepBar } from './ui/DeepBar';
 import { parseModel } from './three/custom';
 import { CratesView } from './ui/CratesView';
 import { pickFile } from './ui/files';
@@ -92,8 +94,15 @@ export default function App() {
   const [truck, setTruck] = useState<{ name: string; model: Object3D } | null>(null);
   const dark = theme === 'dark';
 
-  const sim = usePlan(job?.lines ?? null, settings);
+  const quick = usePlan(job?.lines ?? null, settings);
+  // the deep search, on request: its plan, when better, is the plan shown (the quick one a click away)
+  const deep = useDeepPlan(job?.lines ?? null, settings);
+  const [useQuick, setUseQuick] = useState(false);
+  useEffect(() => setUseQuick(false), [deep.plan]);
+  const deepWins = !!deep.plan && !!quick.plan && betterPlan(deep.plan, quick.plan);
+  const sim = deepWins && !useQuick ? { ...quick, plan: deep.plan } : quick;
   const manual = usePlan(order && boxed(order).length ? (job?.lines ?? null) : null, settings, order);
+  const showDeep = !!job && !!quick.plan && !(order && side === 'pl') && settings.tubes !== false;
   const { plan, busy, error } = order && side === 'pl' ? manual : sim;
   const noBoxes = !!order && side === 'pl' && !boxed(order).length;
   const noLines = !!job && !job.lines.length;
@@ -327,7 +336,7 @@ export default function App() {
 
   // ------------------------------------------------------------ screen
   return (
-    <div className={`app${order ? ' has-compare' : ''}`}>
+    <div className={`app${order ? ' has-compare' : ''}${showDeep ? ' has-deep' : ''}`}>
       <header className="topbar">
         <div className="brand">
           <Logo />
@@ -378,6 +387,9 @@ export default function App() {
         </div>
       </header>
       {order && <CompareBar orders={orders} order={order} onOrder={pickOrder} side={side} onSide={showSide} pl={manual} sim={sim} />}
+      {showDeep && quick.plan && (
+        <DeepBar quick={quick.plan} deep={deep} using={deepWins && !useQuick} onStart={deep.start} onStop={deep.stop} onQuick={() => setUseQuick(!useQuick)} />
+      )}
 
       {noBoxes || noLines ? (
         <main className="empty">

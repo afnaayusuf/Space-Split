@@ -178,7 +178,67 @@ function rng(seed: number) {
 
 const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
 
+/** How the deep search is getting on, for a page to show: the best plan so far against the least any plan can have. */
+export interface DeepProgress {
+  phase: 'nesting' | 'tree' | 'improving' | 'tidying' | 'done';
+  ms: number;
+  budget: number;
+  /** The best plan so far: its crates, m³, gaskets nested (null: none yet). */
+  crates: number | null;
+  m3: number | null;
+  nested: number | null;
+  /** No plan has fewer crates than this (the weight over 300 kg, the big rings that share no floor). */
+  bound: number;
+  /** Branches of the crate tree looked at, and the ways of nesting tried of all there are. */
+  nodes: number;
+  tried: number;
+  of: number;
+}
+/** Set by whoever runs a deep search (the planner's worker) to hear how it goes; null: nobody listens. */
+export const deepProgress: { on: ((p: DeepProgress) => void) | null } = { on: null };
+
 export function packTubes(piles: Pile[], s: Settings, deckW: number, list: StdSize[]): Crate[] {
+  /**
+   * The deep search (`deep`): for as long as `searchSec` allows, every stack height, both ways of filling bores and
+   * three ways of spreading sizes over stacks, each crated by a tree of the planner's own moves (every box height, four
+   * orders of filling each crate) searched branch and bound — a branch is cut where its crates and the least the rest
+   * needs cannot beat the best plan found; then the plan improved and gone over as a packer would, for longer. Every
+   * rule holds throughout: the tree only puts together what the moves already check.
+   */
+  const deep = !!s.deep;
+  const tStart = now();
+  const budgetMs = (s.searchSec ?? 60) * 1000;
+  let phase: DeepProgress['phase'] = 'nesting';
+  let nodes = 0;
+  let tried = 0;
+  let ofV = 0;
+  let lbAll = 0;
+  let lastReport = -Infinity;
+  let bestSeen: Crt[] | null = null;
+  const report = (force = false) => {
+    if (!deep || !deepProgress.on) return;
+    const t = now();
+    if (!force && t - lastReport < 300) return;
+    lastReport = t;
+    deepProgress.on({
+      phase,
+      ms: t - tStart,
+      budget: budgetMs,
+      crates: bestSeen ? bestSeen.length : null,
+      m3: bestSeen ? +(sumVol(bestSeen) / 1e9).toFixed(3) : null,
+      nested: bestSeen ? nestedOf(bestSeen) : null,
+      bound: lbAll,
+      nodes,
+      tried,
+      of: ofV,
+    });
+  };
+  /** A plan found: the best so far if it beats the last (fewest crates, most nested, fewest stacks of their own, least volume). */
+  const seen = (cs: Crt[] | null) => {
+    if (!deep || !cs) return;
+    if (fewer(cs, bestSeen)) bestSeen = cs;
+    report();
+  };
   const listed = [...list].filter((b) => b.L > 0 && b.W > 0 && b.H > 0 && Math.min(b.L, b.W) * IN <= deckW + 1e-6).sort((a, b) => a.L * a.W * a.H - b.L * b.W * b.H);
   const gap = s.sizeGap ?? s.pile;
   const wall = s.sizeGap ?? s.wall;
@@ -942,11 +1002,11 @@ export function packTubes(piles: Pile[], s: Settings, deckW: number, list: StdSi
    * space gathered into fewer (Σ load²), or the same in less volume. Until the bound, or nothing better for a while, or
    * the time.
    */
-  const improve = (start: Crt[], lb: number, deadline: number): Crt[] => {
+  const improve = (start: Crt[], lb: number, deadline: number, long = false): Crt[] => {
     let cur = start;
     const rand = rng(cur.length * 7919 + lines.length);
     let stale = 0;
-    const most = 40 + 4 * cur.length;
+    const most = long ? Infinity : 40 + 4 * cur.length;
     for (let it = 0; cur.length > lb && stale < most && now() < deadline; it++) {
       const byLoad = cur.map((c, i) => ({ i, l: load(c) })).sort((a, b) => a.l - b.l);
       const k = Math.min(cur.length, 2 + (it % 3));
@@ -1187,7 +1247,7 @@ export function packTubes(piles: Pile[], s: Settings, deckW: number, list: StdSi
    * is left (the smallest), else the one that takes the most, the heaviest, and the smallest that take nearly as much,
    * each column on its floor (the widest first) under its lid and weight limit. A column no box takes: made to measure.
    */
-  const crateCols = (roots: Tube[], width: number, deadline: number): Crt[] => {
+  const crateCols = (roots: Tube[], width: number, deadline: number, tree = false): Crt[] => {
     type CC = { t: Tube; side: number; tall: number; kg: number; env: number; idx: number };
     const all: CC[] = roots.map((t) => ({ t, side: t.z.od, tall: colH(t), kg: kgOf(t), env: envOf(t), idx: 0 })).sort((a, b) => b.side - a.side || b.tall - a.tall);
     all.forEach((c, i) => (c.idx = i));
@@ -1287,12 +1347,79 @@ export function packTubes(piles: Pile[], s: Settings, deckW: number, list: StdSi
         .sort((a, b) => a.steps.length + a.lb - (b.steps.length + b.lb) || a.vol - b.vol)
         .slice(0, width);
     }
-    return best!.steps;
+    if (!tree || !best) return best!.steps;
+    /*
+     * The tree (deep search), from the beam's plan as the one to beat. A node: the columns left; its branches: the next
+     * crate, round the widest column left (some crate holds it, and taking crates in that order loses no plan), in
+     * every box height, filled in four orders (as they come, heaviest first, tallest first, narrowest first) or with
+     * that column alone. A branch is cut when its crates and the least the rest needs (by weight, by floor) are more
+     * than the best plan's, or as many with no less volume than it can still spare (the columns' own room is the least
+     * the rest takes); and when the same columns were left before with no more crates and no more volume.
+     */
+    let inc = { steps: best.steps, vol: best.vol };
+    const memo = new Map<string, { n: number; vol: number }>();
+    const own = (left: CC[]) => left.reduce((a, c) => a + c.side * c.side * c.tall, 0);
+    const orders: ((a: CC, b: CC) => number)[] = [(a, b) => a.idx - b.idx, (a, b) => b.kg - a.kg || a.idx - b.idx, (a, b) => b.tall - a.tall || a.idx - b.idx, (a, b) => a.side - b.side || a.idx - b.idx];
+    const picksOf = (left: CC[]): Pick[] => {
+      const lead = left[0];
+      const out = new Map<string, Pick>();
+      const lists = [...orders.map((f) => [lead, ...left.slice(1).sort(f)]), [lead]];
+      for (const b of boxes)
+        for (const list of lists) {
+          const r = into(b, list);
+          if (!r) continue;
+          const key = r.took.map((c) => c.idx).sort((x, y) => x - y).join(',') + '|' + volOf(r.box);
+          if (!out.has(key)) out.set(key, { b: r.box, took: r.took, cols: r.cols, kg: r.kg, env: r.env, vol: volOf(r.box) });
+        }
+      // (the most promising first: what takes all that is left, the smallest; then the fullest)
+      return [...out.values()].sort((x, y) => Number(y.took.length === left.length) - Number(x.took.length === left.length) || y.env - x.env || x.vol - y.vol);
+    };
+    let stop = false;
+    const dfs = (left: CC[], steps: Crt[], vol: number) => {
+      if (stop) return;
+      if ((++nodes & 127) === 0) {
+        report();
+        if (now() > deadline) {
+          stop = true;
+          return;
+        }
+      }
+      if (!left.length) {
+        if (steps.length < inc.steps.length || (steps.length === inc.steps.length && vol < inc.vol - 1e-6)) inc = { steps: [...steps], vol };
+        return;
+      }
+      const need = steps.length + lbC(left);
+      if (need > inc.steps.length || (need === inc.steps.length && vol + own(left) >= inc.vol - 1e-6)) return;
+      const key = left.map((c) => c.idx).join(',');
+      const was = memo.get(key);
+      if (was && was.n <= steps.length && was.vol <= vol + 1e-6) return;
+      if (memo.size < 200000) memo.set(key, { n: steps.length, vol });
+      const picks = picksOf(left);
+      if (!picks.length) {
+        const c = round(left[0]);
+        dfs(left.slice(1), [...steps, c], vol + volCrt(c));
+        return;
+      }
+      for (const p of picks) {
+        const gone = new Set(p.took);
+        const c = crt(p);
+        dfs(
+          left.filter((x) => !gone.has(x)),
+          [...steps, c],
+          vol + volCrt(c),
+        );
+        if (stop) return;
+      }
+    };
+    dfs(all, [], 0);
+    return inc.steps;
   };
 
   // the heights to nest at: a few from the list's lids, low to the highest
   const lids = [...new Set(boxes.map((b) => Math.round(inOf(b).H - top)))].filter((h) => h > 0).sort((a, b) => a - b);
-  const tryH = lids.length ? [...new Set([0.15, 0.35, 0.55, 0.75, 0.9, 1].map((q) => lids[Math.min(lids.length - 1, Math.floor(q * (lids.length - 1)))]))] : [];
+  const tryH = !lids.length ? [] : [...new Set([0.15, 0.35, 0.55, 0.75, 0.9, 1].map((q) => lids[Math.min(lids.length - 1, Math.floor(q * (lids.length - 1)))]))];
+  // (the deep search: those first, then every other lid, the highest first — low ones make many small columns, slow to crate)
+  const tryDeep = [...tryH, ...lids.filter((h) => !tryH.includes(h)).sort((a, b) => b - a)];
   const sumVol = (cs: Crt[]) => cs.reduce((a, c) => a + volCrt(c), 0);
   /** The gaskets nested in a plan: in a bore, not standing on a floor of their own. */
   const nestedOf = (cs: Crt[]) => {
@@ -1393,9 +1520,38 @@ export function packTubes(piles: Pile[], s: Settings, deckW: number, list: StdSi
     return out;
   };
   /** The pool nested first at each height (bores tightest first, and roomiest first for an order of a few dozen sizes), crated: the best. */
-  const viaNest = (pool: Int32Array, width: number, deadline: number, keep?: Map<TSize, TSize>): Crt[] | null => {
+  const viaNest = (pool: Int32Array, width: number, deadline: number, keep?: Map<TSize, TSize>, long = false): Crt[] | null => {
     let best: Crt[] | null = null;
     const few = zOf(pool).filter((n) => n > 0).length <= 60;
+    if (long) {
+      // every way of nesting, crated quickly; then the tree on each, the most promising first, the time shared out
+      const ways: { roots: Tube[]; cs: Crt[] }[] = [];
+      const all: { T: number; roomy: boolean; spread: number }[] = [];
+      for (const T of tryDeep) for (const roomy of [false, true]) for (const spread of [1, 2, 3]) all.push({ T, roomy, spread });
+      ofV = all.length;
+      const quick = now() + (deadline - now()) * 0.35;
+      for (const v of all) {
+        if (ways.length && now() > quick) break;
+        const nested = nestAll(pool, v.T, v.roomy, keep, v.spread);
+        tried++;
+        if (!nested) continue;
+        const roots = stackAlike(joined(nested, v.T), v.T);
+        const cs = crateCols(roots, width, deadline);
+        ways.push({ roots, cs });
+        if (fewer(cs, best)) best = cs;
+        seen(cs);
+      }
+      phase = 'tree';
+      ways.sort((a, b) => (fewer(a.cs, b.cs) ? -1 : fewer(b.cs, a.cs) ? 1 : 0));
+      for (let i = 0; i < ways.length && now() < deadline; i++) {
+        // (the best way gets half the time left, the next half of what is left then, and so on)
+        const until = i === ways.length - 1 ? deadline : now() + (deadline - now()) / 2;
+        const cs = crateCols(ways[i].roots, width, until, true);
+        if (fewer(cs, best)) best = cs;
+        seen(cs);
+      }
+      return best;
+    }
     for (const T of tryH)
       for (const roomy of few ? [false, true] : [false])
         for (const spread of [1, 2]) {
@@ -1411,7 +1567,7 @@ export function packTubes(piles: Pile[], s: Settings, deckW: number, list: StdSi
    * The crates for a pool: the whole of it nested first, and the crates made round its columns. Crate by crate (which
    * may leave a gasket on a floor that a bore elsewhere would take) only if a gasket is too thick for every height.
    */
-  const resolve = (pool: Int32Array, width: number, wide: boolean, deadline: number): Crt[] => viaNest(pool, width, deadline) ?? solve(pool, width, wide, deadline);
+  const resolve = (pool: Int32Array, width: number, wide: boolean, deadline: number, long = false): Crt[] => viaNest(pool, width, deadline, undefined, long) ?? solve(pool, width, wide, deadline);
 
   /**
    * Last, as a packer looks the crates over (free sizes). The lightest crate is emptied into the others where every one
@@ -1679,10 +1835,38 @@ export function packTubes(piles: Pile[], s: Settings, deckW: number, list: StdSi
   const t0 = now();
   const budget = (s.searchSec ?? 60) * 1000;
   const lb = bound(pool0);
-  let plan = resolve(pool0, big1 ? 1 : 4, !big1, t0 + budget / 3);
-  plan = improve(plan, lb, t0 + budget);
-  plan = across(merge(plan));
-  plan = consolidate(plan, now() + Math.min(10000, budget / 3));
+  lbAll = lb;
+  let plan: Crt[];
+  if (deep) {
+    // the deep search. First the quick plan, as the quick search makes it: the plan to beat, so the deep one is never
+    // worse. Then every way of nesting and the tree (to two thirds of the time), improving (to 0.85), going over the
+    // crates (to the end); the better of the two plans is the plan.
+    report(true);
+    let quick = resolve(pool0, big1 ? 1 : 4, !big1, t0 + budget * 0.12);
+    quick = improve(quick, lb, t0 + budget * 0.18);
+    quick = across(merge(quick));
+    quick = consolidate(quick, now() + Math.min(10000, budget * 0.04));
+    seen(quick);
+    let d = resolve(pool0, big1 ? 2 : 4, !big1, t0 + budget * 0.67, true);
+    seen(d);
+    phase = 'improving';
+    report(true);
+    d = improve(d, lb, t0 + budget * 0.85, true);
+    d = across(merge(d));
+    seen(d);
+    phase = 'tidying';
+    report(true);
+    d = consolidate(d, Math.max(now() + 2000, t0 + budget));
+    seen(d);
+    plan = fewer(d, quick) ? d : quick;
+    phase = 'done';
+    report(true);
+  } else {
+    plan = resolve(pool0, big1 ? 1 : 4, !big1, t0 + budget / 3);
+    plan = improve(plan, lb, t0 + budget);
+    plan = across(merge(plan));
+    plan = consolidate(plan, now() + Math.min(10000, budget / 3));
+  }
 
   // the crates
   const crates: Crate[] = [];

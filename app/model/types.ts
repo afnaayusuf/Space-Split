@@ -101,6 +101,7 @@ export interface Settings {
   nestFirst?: boolean; // the whole order nested first (every bore in it, whatever crate it ends in), then crated
   tubes?: boolean; // the tube engine (on): every stack on its own cardboard cut round its bore, crates searched for the fewest; off: the previous engine
   searchSec?: number; // the tube engine: the most seconds its search for fewer crates may take
+  deep?: boolean; // the tube engine: the deep search (every way of nesting, a branch-and-bound tree of crates), for all of searchSec
   freeSizes?: boolean; // the tube engine: crates any whole-inch size between the list's least and greatest (on), or only the listed sizes
   crateSlack?: number; // the tube engine, free sizes: a crate is square, at most this many inches wider than its biggest gasket
   stackPct?: number; // the tube engine: a gasket of another size may stand on a stack if at most this % smaller in OD than the gasket under it (0: never)

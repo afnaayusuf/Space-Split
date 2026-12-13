@@ -3170,3 +3170,87 @@ kbd {
 .column-stack-head {
   margin: 0 0 4px;
 }
+
+/* the deep search, on request: a slim bar under the top bar */
+.deep-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  margin: 0 max(16px, env(safe-area-inset-right)) 12px max(16px, env(safe-area-inset-left));
+  padding: 10px 12px 10px 16px;
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 13.5px;
+  line-height: 1.4;
+}
+.deep-bar.is-better {
+  background: var(--accent-soft);
+  color: var(--accent-on-soft);
+}
+.deep-bar > .icon {
+  flex: none;
+}
+.deep-main {
+  flex: 1 1 320px;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+}
+.deep-facts {
+  flex: 1 1 100%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  color: var(--ink-3);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+.deep-facts b {
+  color: var(--ink);
+}
+.deep-meter {
+  flex: 1 1 160px;
+  max-width: 360px;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--surface-2);
+  overflow: hidden;
+}
+.deep-meter > span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transition: width 0.3s linear;
+}
+.deep-time {
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.deep-pick select {
+  height: 36px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface-2);
+  color: var(--ink);
+  font: 600 13.5px var(--font);
+}
+.deep-stop {
+  margin-left: auto;
+}
+@media (prefers-reduced-motion: reduce) {
+  .deep-meter > span {
+    transition: none;
+  }
+}
+.app.has-deep {
+  grid-template-rows: auto auto minmax(0, 1fr);
+}
+.app.has-compare.has-deep {
+  grid-template-rows: auto auto auto minmax(0, 1fr);
+}
