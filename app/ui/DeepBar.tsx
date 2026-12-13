@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { Plan } from '../model/types';
 import type { DeepState } from '../state/useDeepPlan';
 import { betterPlan, m3Of, nestedIn } from '../state/useDeepPlan';
@@ -31,9 +31,17 @@ const m3 = (v: number) => `${v.toFixed(2)} m³`;
  */
 export function DeepBar({ quick, deep, using, onStart, onStop, onQuick }: { quick: Plan; deep: DeepState; using: boolean; onStart: (sec: number) => void; onStop: () => void; onQuick: () => void }) {
   const [sec, setSec] = useState(180);
+  // (the clock: from the press of the button, ticking while it runs)
+  const [, tick] = useState(0);
+  useEffect(() => {
+    if (!deep.running) return;
+    const t = setInterval(() => tick((x) => x + 1), 500);
+    return () => clearInterval(t);
+  }, [deep.running]);
   const p = deep.progress;
   if (deep.running) {
-    const share = p ? Math.min(1, p.ms / p.budget) : 0;
+    const ms = Date.now() - deep.since;
+    const share = Math.min(1, ms / (deep.sec * 1000));
     return (
       <div className="deep-bar is-running" role="status" aria-live="polite">
         <div className="deep-main">
@@ -42,7 +50,7 @@ export function DeepBar({ quick, deep, using, onStart, onStop, onQuick }: { quic
             <span style={{ width: `${(share * 100).toFixed(1)}%` }} />
           </span>
           <span className="deep-time">
-            {mmss(p?.ms ?? 0)} of {mmss(deep.sec * 1000)}
+            {mmss(ms)} of {mmss(deep.sec * 1000)}
           </span>
           <button type="button" className="btn deep-stop" onClick={onStop}>
             Stop

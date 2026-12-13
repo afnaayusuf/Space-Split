@@ -5,6 +5,8 @@ import PlanWorker from '../pack/worker?worker&inline';
 
 export interface DeepState {
   running: boolean;
+  /** When it was started (ms, the page's clock). */
+  since: number;
   /** Seconds asked for. */
   sec: number;
   progress: DeepProgress | null;
@@ -12,7 +14,7 @@ export interface DeepState {
   plan: Plan | null;
   error: string | null;
 }
-const IDLE: DeepState = { running: false, sec: 0, progress: null, plan: null, error: null };
+const IDLE: DeepState = { running: false, since: 0, sec: 0, progress: null, plan: null, error: null };
 
 /**
  * The deep search, on demand, in a worker of its own: started for so many seconds, telling how it goes as it goes.
@@ -43,7 +45,7 @@ export function useDeepPlan(lines: Line[] | null, settings: Settings) {
         return;
       }
       worker.current = w;
-      setState({ running: true, sec, progress: null, plan: null, error: null });
+      setState({ running: true, since: Date.now(), sec, progress: null, plan: null, error: null });
       w.onmessage = (e: MessageEvent<{ id: number; progress?: DeepProgress; plan?: Plan; error?: string }>) => {
         if (worker.current !== w) return;
         if (e.data.progress) setState((s) => ({ ...s, progress: e.data.progress! }));

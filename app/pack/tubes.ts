@@ -1008,6 +1008,7 @@ export function packTubes(piles: Pile[], s: Settings, deckW: number, list: StdSi
     let stale = 0;
     const most = long ? Infinity : 40 + 4 * cur.length;
     for (let it = 0; cur.length > lb && stale < most && now() < deadline; it++) {
+      report();
       const byLoad = cur.map((c, i) => ({ i, l: load(c) })).sort((a, b) => a.l - b.l);
       const k = Math.min(cur.length, 2 + (it % 3));
       const pick = new Set<number>([byLoad[0].i]);
@@ -1760,6 +1761,7 @@ export function packTubes(piles: Pile[], s: Settings, deckW: number, list: StdSi
       const grow = pass === 0;
       for (const c of [...cur].sort((a, b) => crateKg(a) - crateKg(b) || volCrt(a) - volCrt(b))) {
         if (now() > deadline) break;
+        report();
         if (!cur.includes(c)) continue;
         const states = new Map<Crt, Put>();
         const merged: [Tube, Tube, Tube][] = [];
