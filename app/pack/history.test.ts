@@ -129,4 +129,8 @@ describe("the works' packing history", () => {
 // test; standard sizes, square and no wider than their biggest gasket allows, similar sizes stacked: 24.6 / 29.4.)
 // With the 49 orders of December (134 in all), ring-on-ring stacking, the readings of ropes, O-rings and ring heights and
 // no column over 7 times its width: made to measure 25.7 train, 27.8 test; standard sizes 27.6 / 29.9.
-const FLOOR = { madeTrain: 24.7, madeTest: 26.8, sizesTrain: 26.6, sizesTest: 28.9 };
+// Crates as a packer builds them since — no more than three sizes in a stack, half a ring's width on the one under it,
+// stacks of like size and level side by side, no crate of several stacks flat nor any over a foot too tall, low crates
+// of one width made one crate of layers on plywood decks: standard sizes 24.8 / 24.7 (the works' own boxes were not
+// built to these rules, so fewer of them match; the crates as many as before, their volume less).
+const FLOOR = { madeTrain: 24.7, madeTest: 26.8, sizesTrain: 23.7, sizesTest: 23.4 };

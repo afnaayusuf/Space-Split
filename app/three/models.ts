@@ -17,6 +17,7 @@ export interface Palette {
   accent: string;
   mint: string;
   board: string; // cardboard
+  plywood: string; // the decks between a crate's layers
 }
 
 export const LIGHT: Palette = {
@@ -31,6 +32,7 @@ export const LIGHT: Palette = {
   accent: '#1a8cff',
   mint: '#2bc79b',
   board: '#e6d2ad',
+  plywood: '#c9a46a',
 };
 
 export const DARK: Palette = {
@@ -41,6 +43,7 @@ export const DARK: Palette = {
   frame: '#5d6b7a',
   edge: '#9fb3c8',
   board: '#a8926e',
+  plywood: '#8f7448',
 };
 
 /** Crate colours, one per crate layout: each crate is painted in its layout's colour in the 3D view, with its number and

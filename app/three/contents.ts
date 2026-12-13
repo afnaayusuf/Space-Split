@@ -326,6 +326,15 @@ export class Contents extends THREE.Group {
     this.squares = walk(c, s, colorOf, p, shapes, this.detail, false, (geo, sq, m, hex, part) => batches.add(geo, sq.userData.index, m, hex, part));
     this.meshes = batches.build();
     for (const m of this.meshes) this.add(m.mesh);
+    // the plywood decks between layers: across the crate's inside, on its battens
+    for (const d of c.decks ?? []) {
+      const bd = c.board ?? s.board;
+      const deck = new THREE.Mesh(shapes.box, new THREE.MeshStandardMaterial({ color: p.plywood, roughness: 0.85 }));
+      deck.scale.set(M(c.inner.L), M(d.thk), M(c.inner.W));
+      deck.position.set(M(-c.outer.L / 2 + bd + c.inner.L / 2), M(-c.outer.H / 2 + (c.skid ?? s.skid) + d.z), M(c.outer.W / 2 - bd - c.inner.W / 2));
+      deck.userData.deck = true;
+      this.add(deck);
+    }
     this.sync();
   }
 

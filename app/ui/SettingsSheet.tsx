@@ -179,6 +179,15 @@ export function SettingsSheet({ settings, onChange, onClose, truckName, onTruckF
                     <Num label="…and its ring still this far over the lower ring, all round" unit="mm" min={0} step={1} value={s.ringBear ?? 5} onChange={(ringBear) => set({ ringBear: Math.max(0, ringBear) })} />
                     <Num label="…a soft-cut one with at least this share of its ring on the lower ring" unit="%" min={0} step={5} value={Math.round((s.softRest ?? 0) * 100)} onChange={(v) => set({ softRest: Math.min(1, Math.max(0, v / 100)) })} />
                     <Num label="A stack no taller than this many times its width (0: no limit)" unit="×" min={0} step={0.5} value={s.stackSlim ?? 7} onChange={(stackSlim) => set({ stackSlim: Math.max(0, stackSlim) })} />
+                    <Num label="Sizes one on another in a stack, at most" unit="" min={1} step={1} value={s.stackSizes ?? 3} onChange={(stackSizes) => set({ stackSizes: Math.max(1, Math.round(stackSizes)) })} />
+                    <Num label="…with at least this share of a ring's width on the ring under it" unit="%" min={0} step={5} value={Math.round((s.ringShare ?? 0.5) * 100)} onChange={(v) => set({ ringShare: Math.min(1, Math.max(0, v / 100)) })} />
+                    <Num label="In a crate, no stack lower than this share of the tallest" unit="%" min={0} step={5} value={Math.round((s.stackLevel ?? 0.6) * 100)} onChange={(v) => set({ stackLevel: Math.min(1, Math.max(0, v / 100)) })} />
+                    <Num label="…unless within this much of it (evened with cardboard)" unit="mm" min={0} step={5} value={s.stackEven ?? 25} onChange={(stackEven) => set({ stackEven: Math.max(0, stackEven) })} />
+                    <Num label="…nor narrower than this share of the widest" unit="%" min={0} step={5} value={Math.round((s.sizeBand ?? 0.5) * 100)} onChange={(v) => set({ sizeBand: Math.min(1, Math.max(0, v / 100)) })} />
+                    <Num label="A crate of several stacks no longer than this many times its height (0: any)" unit="×" min={0} step={0.5} value={s.crateFlat ?? 5} onChange={(crateFlat) => set({ crateFlat: Math.max(0, crateFlat) })} />
+                    <Num label="A crate over a foot high no higher than this many times its side (0: any)" unit="×" min={0} step={0.05} value={s.crateTall ?? 1.25} onChange={(crateTall) => set({ crateTall: Math.max(0, crateTall) })} />
+                    <Toggle label="Layers: low crates of about one width made one crate, a plywood deck between layers" on={s.decks !== false} onChange={(decks) => set({ decks })} />
+                    {s.decks !== false && <Num label="Plywood deck" unit="mm" min={6} step={1} value={s.deckThk ?? 15} onChange={(deckThk) => set({ deckThk: Math.max(6, deckThk) })} />}
                   </>
                 )}
                 {s.tubes !== false && s.freeSizes !== false && (

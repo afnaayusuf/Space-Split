@@ -281,6 +281,29 @@ crates, 17.2 m³ (the weight allows no fewer than 57). What the batch taught:
   nesting rings 3 to 16 mm clear and standing some on rims of a few mm; under 40 mm clear and ring on ring the planner
   needs 12 crates, though less than half the volume.
 
+**A crate as a packer builds it.** Crates of several stacks had come out of the search flat (88 × 88 × 3 in), with
+stacks of 15 sizes one on another and big and small stacks of very different heights side by side: hard to handle,
+hard to unpack. Each crate is now built to a packer's rules (the tube engine, free sizes; Settings → *Another size
+on a stack*):
+- no more than three sizes in one stack (`stackSizes`), and of each ring on another size at least half its width
+  (OD − ID)/2 on the ring under it, put down off centre (`ringShare`, 50 %): a ring held only at its edge rolls into
+  the bore however close the two ODs are;
+- the stacks side by side in a crate of like size — the narrowest at least half the widest (`sizeBand`) — and level,
+  none lower than 60 % of the tallest (`stackLevel`) or more than an inch below it (`stackEven`, 25 mm, evened with
+  cardboard);
+- a crate of several stacks no longer than 5 times its height (`crateFlat`; only where a crate that wide could be
+  high enough), and one over a foot high no higher than 1.25 times its side (`crateTall`); a stack no taller than
+  that crate allows;
+- low crates of about one width then become one crate of layers (`decks`): a 15 mm plywood deck (`deckThk`, weighed
+  at 600 kg/m³) on battens between layers, each layer a floor of its own, its stacks again of like size and level.
+
+On the history (132 orders): 211 crates as before, 51.1 m³ (60.4); 87 crates of layers (192 decks, at most 6 in one);
+no stack of more than three sizes (15 before), no stacks side by side more than 21 mm apart in height where one is under
+60 % of the other (75 crates before), none of very different sizes (79 before), none too tall; the long side over the
+height 1.4 at the median and 6.2 for nine in ten (17 before) — the flat ones each a crate of layers of rings 0.7 to
+2 m across, as wide as its biggest ring. Book1: 608 crates (400), but 7 containers (9), 225 m³ (308): many small
+crates of single sizes, not a few flat ones of everything.
+
 The problem, as an equation: min crates, every gasket in one tube under its crate's lid, every tube on a floor or
 in a bore that takes it, each crate a box from the list (made to measure only round a gasket no box takes) within
 300 kg. The bound: LB = max(⌈order kg / 300⌉, Σ over big sizes ⌈height / highest lid⌉) — a big size being one two

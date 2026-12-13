@@ -164,6 +164,17 @@ export const DEFAULTS: Settings = {
   // a column no taller than 7 times its width: a slender stack tips and buckles; the works' small gaskets stand up to
   // some 6.6 times their width in a full box, leaning on each other
   stackSlim: 7,
+  // a packer's stacks and crates: at most three sizes in a stack; half a ring's width on the ring under it (its middle
+  // over it, else it rolls in); in a crate of several stacks, stacks of like size (the narrowest at least half the
+  // widest), level (the lowest at least 60 % of the tallest), and the crate no longer than 5 times its height (nine in
+  // ten of the works' boxes are within 5.5)
+  stackSizes: 3,
+  ringShare: 0.5,
+  crateFlat: 5,
+  crateTall: 1.25,
+  stackLevel: 0.6,
+  stackEven: 25,
+  sizeBand: 0.5,
   // crates square, at most 14 in wider than their biggest gasket: the works' own boxes (nine in ten within 14 in)
   crateSlack: 14,
   lowLids: false,
