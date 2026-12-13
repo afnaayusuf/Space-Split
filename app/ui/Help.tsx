@@ -75,9 +75,11 @@ const TOPICS: { id: string; title: string; body: ReactNode }[] = [
           No more than three sizes stand one on another in a stack. The order's sizes are split as the packers split them, from its own bores: small (no
           other size of the order goes in its bore), medium (only small ones do) and big. A big size of no more than a stack's worth is stacked first, the
           bigger under; medium and small ones are nested together. A crate holds big ones, or medium and small ones; its stacks level (none lower than
-          60 % of the tallest, or within an inch of it), a stack too low to stand level beside the others going on top of one it may stand on; a crate of
-          several stacks no longer than 5 times its height, and one over a foot high no higher than 1.25 times its side. There is no floor in a crate but its
-          own: 3 mm cardboard goes only between the gaskets of a stack. Stacks that vary that little are stacked on one another wherever the lid and the weight limit allow, so they take height,
+          60 % of the tallest, or within an inch of it), a stack too low to stand level beside the others, or with no floor left for it, going on top of
+          another: into its stack, or as a column of its own on it, its own 3 mm sheet between, where the rings under it carry it — its bottom ring
+          wholly on a ring at the top (a solid gasket nested in the middle, or a ring as wide), or standing on it as one size may on another. No
+          plywood, nothing across two stacks: cardboard only between the gaskets of a stack and under each column. A crate of several stacks is no
+          longer than 5 times its height, and one over a foot high no higher than 1.25 times its side. Stacks that vary that little are stacked on one another wherever the lid and the weight limit allow, so they take height,
           not floor. Crates are square, as the works' boxes are, and at most <i>Crate wider than its biggest gasket, at most</i> (14 in) wider than the biggest
           gasket in them: shippable, not long flat ones. Last, the crates are looked over as a packer would: the lightest is emptied into the others where
           its stacks go (in a bore, on a stack of a size they may stand on, or on free floor, a crate growing to at most twice that room to save a whole crate;

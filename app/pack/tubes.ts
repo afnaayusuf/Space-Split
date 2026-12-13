@@ -139,6 +139,8 @@ interface Tube {
   plan: At[];
   /** The column it stands in (the bottom stack; missing: it is the bottom stack). */
   col?: Tube;
+  /** A column standing on this one, a bottom column's top (its own first sheet between them): a tower on one floor spot. */
+  up?: Tube;
 }
 /** A tube on the floor (with all in its bore), its square's corner inside the crate. */
 interface Col {
@@ -526,7 +528,9 @@ export function packTubes(piles: Pile[], s: Settings, deckW: number, list: StdSi
    * A column's height: its planes, each as high as the most any of its stacks has on it, and the sheets — as
    * `planesOf` reckons it, from the stacks' runs of one gasket (asked again and again while stacks are filled).
    */
-  const colH = (root: Tube): number => {
+  const colH = (root: Tube): number => ownColH(root) + (root.up ? colH(root.up) : 0);
+  /** A column's own height, without what stands on it. */
+  const ownColH = (root: Tube): number => {
     if (!root.kids.length) return root.h;
     // each stack's runs: from gasket s to e (not e), each gasket `b` high
     const stacks: { s: number; e: number; b: number }[][] = [];
@@ -593,8 +597,61 @@ export function packTubes(piles: Pile[], s: Settings, deckW: number, list: StdSi
   const boreOf = (t: Tube) => Math.min(...hostSizes(t).map((z) => z.bore));
   /** Size z may stand in tube h's bore: in every size it passes — h of one size (a stack of several sizes holds nothing). */
   const goesInT = (z: TSize, h: Tube) => reach(h) > 0 && kinds(h.segs) === 1 && hostSizes(h).every((u) => goesIn(z, u));
-  const kgOf = (t: Tube): number => t.kg + t.kids.reduce((a, k) => a + kgOf(k), 0);
-  const envOf = (t: Tube): number => t.z.od * t.z.od * t.h + t.kids.reduce((a, k) => a + envOf(k), 0);
+  const kgOf = (t: Tube): number => t.kg + t.kids.reduce((a, k) => a + kgOf(k), 0) + (t.up ? kgOf(t.up) : 0);
+  const envOf = (t: Tube): number => t.z.od * t.z.od * t.h + t.kids.reduce((a, k) => a + envOf(k), 0) + (t.up ? envOf(t.up) : 0);
+  /** The column at the top of a tower. */
+  const topCol = (t: Tube): Tube => (t.up ? topCol(t.up) : t);
+  /** The top of each stack of a column (mm over its floor), as its sheets lay them. */
+  const topsOf = (root: Tube): Map<Tube, number> => {
+    const planes = planesOf(bodies(root, []), sheet, startsOf(root));
+    const out = new Map<Tube, number>();
+    const walk = (t: Tube) => {
+      let j = 0;
+      let onPlane = 0;
+      let plane = -1;
+      let topZ = 0;
+      for (const { l, n: m } of t.segs)
+        for (let q = 0; q < m; q++, j++) {
+          let k = 0;
+          while (k + 1 < planes.from.length && planes.from[k + 1] <= j) k++;
+          if (k !== plane) {
+            plane = k;
+            onPlane = 0;
+          }
+          topZ = planes.at[k] + sheet + onPlane + l.body;
+          onPlane += l.body;
+        }
+      out.set(t, topZ);
+      t.kids.forEach(walk);
+    };
+    walk(root);
+    return out;
+  };
+  /**
+   * Column `upper` may stand on column `lower`, on a sheet, as the works stand a stack on a nested one: its bottom ring on
+   * a ring at the top of `lower` — its outer ring, or a gasket nested in its middle as high as that — wholly (a solid
+   * gasket under it, or a ring as wide), or as a size may stand on that ring (`onTo`: its own size, or `stackPct`
+   * smaller, `ringBear` past its bore, its ring about as wide); no wider than `lower`, nothing on a ring joint, nor with
+   * a kit or a gasket of no known kind, nor on a gasket that carries nothing.
+   */
+  const carries = (lower: Tube, upper: Tube): boolean => {
+    const ub = upper.segs[0]?.l.z;
+    if (!ub || !ub.stack || ub.own || ub.od > lower.z.od + E) return false;
+    if (upper.segs.some((x) => !x.l.proto.stack) || lower.segs.some((x) => !x.l.proto.stack)) return false;
+    const tops = topsOf(lower);
+    const top = Math.max(...tops.values());
+    const rings: TSize[] = [];
+    if (tops.get(lower)! >= top - sheet - E) rings.push(lower.segs[lower.segs.length - 1].l.z);
+    if (lower.kids.length) {
+      const at = finishBore(boreOf(lower) / 2, lower.discs, lower.plan);
+      lower.kids.forEach((k, i) => {
+        if (at[i] && Math.hypot(at[i].x, at[i].y) < 1 && tops.get(k)! >= top - sheet - E) rings.push(k.segs[k.segs.length - 1].l.z);
+      });
+    }
+    const Ru = ub.od / 2;
+    const ru = ub.bore / 2;
+    return rings.some((c) => !c.edge && !c.own && ((c.bore / 2 <= ru + E && c.od / 2 >= Ru - E) || onTo(ub, c)));
+  };
   const within = (t: Tube, x: Tube): boolean => t === x || t.kids.some((k) => within(k, x));
 
   /**
@@ -1119,10 +1176,12 @@ export function packTubes(piles: Pile[], s: Settings, deckW: number, list: StdSi
   };
 
   /** A tube and all in its bore, copied: tried in a crate without touching the one the search goes on with. */
-  const dupT = (t: Tube): Tube => ({ ...t, segs: t.segs.map((x) => ({ ...x })), kids: t.kids.map(dupT), discs: [...t.discs], plan: [...t.plan] });
+  const dupT = (t: Tube): Tube => ({ ...t, segs: t.segs.map((x) => ({ ...x })), kids: t.kids.map(dupT), discs: [...t.discs], plan: [...t.plan], up: t.up ? dupT(t.up) : undefined });
   /** Two stacks as one, b on a (b's lowest size on a's top one): what stands in their bores in one bore. Null if it does not go. */
   const stackOn = (a: Tube, b: Tube, T: number): Tube | null => {
     const upper = a.segs[a.segs.length - 1].l.z;
+    // (a tower is left as it is)
+    if (a.up || b.up) return null;
     if (!a.z.stack || !b.z.stack || !onTo(b.z, upper) || a.segs.some((x) => !x.l.proto.stack) || b.segs.some((x) => !x.l.proto.stack)) return null;
     // one size: its plain lines under its ribbed ones; sizes the bigger under
     const segs = a.z === b.z && b.segs.every((x) => x.l.z === a.z) && a.segs.every((x) => x.l.z === a.z) ? [...a.segs, ...b.segs].sort((x, y) => (x.l.proto.rib ? 1 : 0) - (y.l.proto.rib ? 1 : 0)) : [...a.segs, ...b.segs];
@@ -1204,7 +1263,7 @@ export function packTubes(piles: Pile[], s: Settings, deckW: number, list: StdSi
           if (colH(col.root) > t.inner.H - top + E || (t !== c && crateKg(t) + kg > capFor(t).kg + E)) continue;
           const walk = (h: Tube, root: Tube) => {
             if (within(col.root, h)) return;
-            if (goesInT(z, h) && kinds(col.root.segs) === 1 && col.root.n <= reach(h) && better(t, h)) {
+            if (goesInT(z, h) && kinds(col.root.segs) === 1 && !col.root.up && col.root.n <= reach(h) && better(t, h)) {
               const plan = withOne(h, z);
               if (plan) {
                 // (its column still under the lid with it in)
@@ -1413,12 +1472,17 @@ export function packTubes(piles: Pile[], s: Settings, deckW: number, list: StdSi
         for (let j = 0; j < cols.length; j++) {
           if (pick >= 0 && heights[j] >= heights[pick]) continue;
           const at = cols[j].root;
-          if (heights[j] + c.tall > T + E || !onTo(c.t.z, at.segs[at.segs.length - 1].l.z)) continue;
+          if (heights[j] + c.tall > T + E) continue;
           if (!fits(heights.map((h, k) => (k === j ? h + c.tall : h)))) continue;
-          const t2 = stackOn(dupT(at), dupT(c.t), T);
+          // (one stack with the one there, or a column of its own on it, a sheet between, where the rings carry it)
+          let t2 = !at.up && onTo(c.t.z, at.segs[at.segs.length - 1].l.z) ? stackOn(dupT(at), dupT(c.t), T) : null;
+          if (!t2 && carries(topCol(at), c.t)) {
+            t2 = dupT(at);
+            topCol(t2).up = dupT(c.t);
+          }
           if (!t2) continue;
           const h2 = colH(t2);
-          if (h2 > T + E || !fits(heights.map((h, k) => (k === j ? h2 : h)))) continue;
+          if (h2 > Tc(t2, T) + E || !fits(heights.map((h, k) => (k === j ? h2 : h)))) continue;
           pick = j;
           made = t2;
           madeH = h2;
@@ -1594,6 +1658,7 @@ export function packTubes(piles: Pile[], s: Settings, deckW: number, list: StdSi
     const walk = (t: Tube, d: number) => {
       if (d > 0) for (const x of t.segs) n += x.n;
       t.kids.forEach((k) => walk(k, d + 1));
+      if (t.up) walk(t.up, 0);
     };
     for (const c of cs) for (const col of c.cols) walk(col.root, 0);
     return n;
@@ -1755,7 +1820,7 @@ export function packTubes(piles: Pile[], s: Settings, deckW: number, list: StdSi
     type Put = { cols: Col[]; box: StdSize; merged?: [Tube, Tube, Tube] };
     const T = range.maxH * IN - baseWood - top;
     /** A copy of a tube and all in its bore (a try leaves the column it starts from as it was). */
-    const copyT = (t: Tube): Tube => ({ ...t, segs: t.segs.map((x) => ({ ...x })), kids: t.kids.map(copyT), discs: [...t.discs], plan: [...t.plan] });
+    const copyT = (t: Tube): Tube => ({ ...t, segs: t.segs.map((x) => ({ ...x })), kids: t.kids.map(copyT), discs: [...t.discs], plan: [...t.plan], up: t.up ? copyT(t.up) : undefined });
     const treeOf = (t: Tube, out: Tube[] = []): Tube[] => {
       out.push(t);
       t.kids.forEach((k) => treeOf(k, out));
@@ -1772,7 +1837,7 @@ export function packTubes(piles: Pile[], s: Settings, deckW: number, list: StdSi
       const root = copyT(a);
       setCol(root, root);
       const hosts = treeOf(root)
-        .filter((h) => goesInT(b.z, h) && kinds(b.segs) === 1 && (s.nestAbove || b.n <= reach(h)) && (!evict || h.kids.length > 0))
+        .filter((h) => !a.up && !b.up && goesInT(b.z, h) && kinds(b.segs) === 1 && (s.nestAbove || b.n <= reach(h)) && (!evict || h.kids.length > 0))
         .sort((x, y) => boreOf(x) - boreOf(y));
       for (const h of hosts) {
         const was = { kids: h.kids, discs: h.discs, plan: h.plan };
@@ -2044,7 +2109,7 @@ export function packTubes(piles: Pile[], s: Settings, deckW: number, list: StdSi
   if (!free) lowerLids(crates, boxes, s);
   return crates;
 
-  function groupOf(col: Col, n: number, k: number): Group {
+  function groupOf(col: Col, n: number, k: number, level = 0): Group {
     const out: Pile[] = [];
     let seq = 0;
     // the column's sheets: every stack's planes on the same ones
@@ -2087,7 +2152,7 @@ export function packTubes(piles: Pile[], s: Settings, deckW: number, list: StdSi
     put(col.root, 0, 0, 0);
     const h = Math.max(planes.height, ...out.map((p) => (p.base ?? 0) + p.h));
     return {
-      id: `k${n}.t${k + 1}`,
+      id: `k${n}.t${k + 1}${level ? `.u${level}` : ''}`,
       side: col.root.z.od,
       h,
       kg: out.reduce((a, p) => a + p.kg, 0),
@@ -2100,7 +2165,19 @@ export function packTubes(piles: Pile[], s: Settings, deckW: number, list: StdSi
   }
 
   function toCrate(c: Crt, n: number): Crate {
-    const placed: PlacedGroup[] = c.cols.map((col, k) => ({ group: groupOf(col, n, k), x: col.x, y: col.y, z: 0 }));
+    const placed: PlacedGroup[] = [];
+    c.cols.forEach((col, k) => {
+      // (a tower: each column on the sheet over the one under it, centred on it; one carrying another carries)
+      let z = 0;
+      let lv = 0;
+      for (let t: Tube | undefined = col.root; t; t = t.up, lv++) {
+        const g = groupOf({ root: t, x: col.x, y: col.y }, n, k, lv);
+        if (t.up) g.noTop = false;
+        const d = (col.root.z.od - t.z.od) / 2;
+        placed.push({ group: g, x: col.x + d, y: col.y + d, z });
+        z += g.h;
+      }
+    });
     const fit: Fit = { placed, used: new Set(placed.map((p) => p.group)), net: placed.reduce((a, p) => a + p.group.kg, 0), vol: placed.reduce((a, p) => a + p.group.side ** 2 * p.group.h, 0) };
     if (c.box) {
       const b = c.box;
@@ -2114,10 +2191,10 @@ export function packTubes(piles: Pile[], s: Settings, deckW: number, list: StdSi
     const skid = light || net <= (s.skidKg ?? 0) ? 0 : s.skid;
     const up = (v: number) => (s.inch ? Math.ceil(v / IN - 1e-9) * IN : Math.ceil(v / 10 - 1e-9) * 10);
     const side = placed[0].group.side;
-    const tall = Math.max(...placed.map((p) => p.group.h));
+    const tall = Math.max(...placed.map((p) => p.z + p.group.h));
     const outer = { L: up(side + 2 * s.wall + 2 * board), W: up(side + 2 * s.wall + 2 * board), H: up(tall + s.top + skid + board) };
     const inner = { L: outer.L - 2 * board, W: outer.W - 2 * board, H: outer.H - skid - board };
-    const at = placed.map((p) => ({ ...p, x: (inner.L - side) / 2, y: (inner.W - side) / 2 }));
+    const at = placed.map((p) => ({ ...p, x: (inner.L - p.group.side) / 2, y: (inner.W - p.group.side) / 2 }));
     const tare = crateTare(outer, s, board, skid);
     const gross = net + tare;
     const gz = skid + board + at.reduce((a, p) => a + p.group.kg * (p.z + p.group.h / 2), 0) / Math.max(net, 1e-9);
