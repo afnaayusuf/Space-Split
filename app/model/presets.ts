@@ -168,7 +168,8 @@ export const DEFAULTS: Settings = {
   // ten of the works' boxes are within 5.5)
   stackSizes: 3,
   ringWidth: 0.85,
-  crateFlat: 5,
+  // (a crate is made less flat by stacking and nesting more, never by more crates: no crate split for being flat)
+  crateFlat: 0,
   crateTall: 1.25,
   stackLevel: 0.6,
   stackEven: 25,

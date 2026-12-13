@@ -470,6 +470,23 @@ export function packTubes(piles: Pile[], s: Settings, deckW: number, list: StdSi
     if (!plans.has(key)) plans.set(key, inBore(B, discs, h.plan));
     return plans.get(key)!;
   };
+  /** How many stacks of size z a tube's bore still takes, side by side, with what stands there already (at most 12). */
+  const boreTakes = (h: Tube, z: TSize, most = 12): number => {
+    const B = boreOf(h) / 2;
+    const r = z.od / 2;
+    const discs = [...h.discs];
+    let k = 0;
+    while (k < Math.min(12, most)) {
+      discs.push({ r, g: z.g });
+      const least = Math.min(...discs.map((d) => d.g));
+      if (discs.reduce((a, d) => a + (d.r + d.g / 2) ** 2, 0) > (B - least / 2) ** 2 + 1e-6) break;
+      const key = `${B}|${discs.map((d) => `${d.r},${d.g}`).join(';')}`;
+      if (!plans.has(key)) plans.set(key, inBore(B, discs, h.plan));
+      if (!plans.get(key)) break;
+      k++;
+    }
+    return k;
+  };
   /** A tube's sizes, bottom up, as counts: one run to each size put on another. */
   const runsOf = (segs: { l: TLine; n: number }[]) => {
     const out: number[] = [];
@@ -601,56 +618,23 @@ export function packTubes(piles: Pile[], s: Settings, deckW: number, list: StdSi
   const envOf = (t: Tube): number => t.z.od * t.z.od * t.h + t.kids.reduce((a, k) => a + envOf(k), 0) + (t.up ? envOf(t.up) : 0);
   /** The column at the top of a tower. */
   const topCol = (t: Tube): Tube => (t.up ? topCol(t.up) : t);
-  /** The top of each stack of a column (mm over its floor), as its sheets lay them. */
-  const topsOf = (root: Tube): Map<Tube, number> => {
-    const planes = planesOf(bodies(root, []), sheet, startsOf(root));
-    const out = new Map<Tube, number>();
-    const walk = (t: Tube) => {
-      let j = 0;
-      let onPlane = 0;
-      let plane = -1;
-      let topZ = 0;
-      for (const { l, n: m } of t.segs)
-        for (let q = 0; q < m; q++, j++) {
-          let k = 0;
-          while (k + 1 < planes.from.length && planes.from[k + 1] <= j) k++;
-          if (k !== plane) {
-            plane = k;
-            onPlane = 0;
-          }
-          topZ = planes.at[k] + sheet + onPlane + l.body;
-          onPlane += l.body;
-        }
-      out.set(t, topZ);
-      t.kids.forEach(walk);
-    };
-    walk(root);
-    return out;
-  };
+  /** Something nested in it, or in a column standing on it. */
+  const holds = (t: Tube): boolean => t.kids.length > 0 || (!!t.up && holds(t.up));
   /**
-   * Column `upper` may stand on column `lower`, on a sheet, as the works stand a stack on a nested one: its bottom ring on
-   * a ring at the top of `lower` — its outer ring, or a gasket nested in its middle as high as that — wholly (a solid
-   * gasket under it, or a ring as wide), or as a size may stand on that ring (`onTo`: its own size, or `stackPct`
-   * smaller, `ringBear` past its bore, its ring about as wide); no wider than `lower`, nothing on a ring joint, nor with
-   * a kit or a gasket of no known kind, nor on a gasket that carries nothing.
+   * Column `upper` may stand on column `lower`, on its own sheet: both plain stacks — stacked or nested, not both: a
+   * stack holding nested gaskets carries nothing and stands on nothing — its bottom ring on `lower`'s top ring wholly
+   * (a ring as wide under it) or as a size may stand on it (`onTo`: its own size, or `stackPct` smaller, `ringBear` past
+   * its bore, its ring about as wide); no wider, nothing on a ring joint, nor with a kit or a gasket of no known kind,
+   * nor on a gasket that carries nothing.
    */
   const carries = (lower: Tube, upper: Tube): boolean => {
+    if (lower.kids.length || holds(upper)) return false;
     const ub = upper.segs[0]?.l.z;
-    if (!ub || !ub.stack || ub.own || ub.od > lower.z.od + E) return false;
+    const lt = lower.segs[lower.segs.length - 1]?.l.z;
+    if (!ub || !lt || !ub.stack || ub.own || ub.od > lower.z.od + E) return false;
     if (upper.segs.some((x) => !x.l.proto.stack) || lower.segs.some((x) => !x.l.proto.stack)) return false;
-    const tops = topsOf(lower);
-    const top = Math.max(...tops.values());
-    const rings: TSize[] = [];
-    if (tops.get(lower)! >= top - sheet - E) rings.push(lower.segs[lower.segs.length - 1].l.z);
-    if (lower.kids.length) {
-      const at = finishBore(boreOf(lower) / 2, lower.discs, lower.plan);
-      lower.kids.forEach((k, i) => {
-        if (at[i] && Math.hypot(at[i].x, at[i].y) < 1 && tops.get(k)! >= top - sheet - E) rings.push(k.segs[k.segs.length - 1].l.z);
-      });
-    }
-    const Ru = ub.od / 2;
-    const ru = ub.bore / 2;
-    return rings.some((c) => !c.edge && !c.own && ((c.bore / 2 <= ru + E && c.od / 2 >= Ru - E) || onTo(ub, c)));
+    if (lt.edge || lt.own) return false;
+    return (lt.bore / 2 <= ub.bore / 2 + E && lt.od / 2 >= ub.od / 2 - E) || onTo(ub, lt);
   };
   const within = (t: Tube, x: Tube): boolean => t === x || t.kids.some((k) => within(k, x));
 
@@ -943,18 +927,21 @@ export function packTubes(piles: Pile[], s: Settings, deckW: number, list: StdSi
   const shapeOK = (cols: Col[], box: StdSize | null): boolean => {
     if (box && tallAt(Math.max(box.L, box.W), box.H)) return false;
     if (cols.length < 2) return true;
+    // (a leftover — a stack no higher than `stackEven`, a gasket or a few — stands beside any: never a crate of its own
+    // for the others' sake; the level and the group asked of the rest)
+    const rest = cols.filter((c) => colH(c.root) > even + E);
     let lo = Infinity;
     let hi = 0;
     let nar = Infinity;
     let wid = 0;
-    for (const c of cols) {
+    for (const c of rest) {
       const h = colH(c.root);
       lo = Math.min(lo, h);
       hi = Math.max(hi, h);
       nar = Math.min(nar, c.root.z.od);
       wid = Math.max(wid, c.root.z.od);
     }
-    if (!levelOK(lo, hi) || (sizeGroups ? cols.some((c) => grp(c.root) !== grp(cols[0].root)) : nar < band * wid - E)) return false;
+    if (rest.length > 1 && (!levelOK(lo, hi) || (sizeGroups ? rest.some((c) => grp(c.root) !== grp(rest[0].root)) : nar < band * wid - E))) return false;
     return !(box && flatAt(Math.max(box.L, box.W), box.H));
   };
   /** A crate `side` by `H` inches too tall: over a foot high and higher than `tallMost` times its side (hard to lift, it tips). */
@@ -1337,10 +1324,31 @@ export function packTubes(piles: Pile[], s: Settings, deckW: number, list: StdSi
     };
     for (const z of sizes) {
       if (zl[z.i] <= 0) continue;
-      // in bores, the tightest first (roomiest first, `roomy`)
+      // in bores, the tightest first (roomiest first, `roomy`) — the line kept together: put in bores only if they take
+      // all of it, or so much that it needs fewer stacks of its own; else it stays whole in stacks of its own
       const inBores = () => {
         if (!z.nests || !open.length || zl[z.i] <= 0) return;
-        const list = open.filter((h) => goesInT(z, h) && !kept(h.z, z));
+        // (the bores it goes in: each looked at once)
+        const list = open.filter((h) => reach(h) > 0 && goesInT(z, h) && !kept(h.z, z));
+        if (!list.length) return;
+        const n = zl[z.i];
+        // (how many of it each takes, as far as needed: those not looked at, a stack's worth)
+        const takes = new Map<Tube, number>();
+        let room = 0;
+        for (const h of list) {
+          if (room >= n) break;
+          const k = boreTakes(h, z, Math.ceil((n - room) / reach(h))) * reach(h);
+          takes.set(h, k);
+          room += k;
+        }
+        if (z.stack && room < n) {
+          const most = Math.max(1, mostUnder(Math.max(0, ...z.lines.filter((l) => left[l.i] > 0).map((l) => l.body)), Math.min(T, slimCap(z))));
+          if (Math.ceil((n - room) / most - 1e-9) >= Math.ceil(n / most - 1e-9)) return;
+        }
+        // (the line in as few bores as hold it: those that take the most of it first, the tightest of those first)
+        const tk = new Map(list.map((h) => [h, Math.min(n, takes.get(h) ?? reach(h))]));
+        const bo = new Map(list.map((h) => [h, boreOf(h)]));
+        list.sort((a, b) => tk.get(b)! - tk.get(a)! || bo.get(a)! - bo.get(b)!);
         if (roomy) list.reverse();
         for (const h of list) {
           const root = rootOf.get(h)!;
@@ -1361,7 +1369,14 @@ export function packTubes(piles: Pile[], s: Settings, deckW: number, list: StdSi
       const onCols = () => {
         if (!(mix > 0 && z.stack && zl[z.i] > 0)) return;
         const was = new Map(roots.map((r) => [r, r.kg]));
-        if (onColumns(roots, z, T, (r) => colCap(r.z.od) - colKg.get(r)! + r.kg, left, zl) > 0)
+        // (not on a column whose bore something still to go would go in: another size on it would close its bore)
+        const closes = new Map<TSize, boolean>();
+        const shut = (u: TSize) => {
+          if (!closes.has(u)) closes.set(u, sizes.some((y) => zl[y.i] > 0 && y.nests && goesIn(y, u)));
+          return closes.get(u)!;
+        };
+        const free = roots.filter((r) => !shut(r.z));
+        if (onColumns(free, z, T, (r) => colCap(r.z.od) - colKg.get(r)! + r.kg, left, zl) > 0)
           for (const r of roots) {
             if (r.kg === was.get(r)) continue;
             colKg.set(r, colKg.get(r)! + r.kg - was.get(r)!);
@@ -1439,41 +1454,61 @@ export function packTubes(piles: Pile[], s: Settings, deckW: number, list: StdSi
       // columns stacked on each, as a packer levels a crate)
       const heights: number[] = [];
       const riders: CC[][] = [];
-      let lo = lead.tall;
       let hi = lead.tall;
-      const fits = (hs: number[]) => levelOK(Math.min(...hs), Math.max(...hs));
+      // (level among the stacks over an inch: a leftover, a gasket or a few, stands beside any)
+      const tallOnes = (hs: number[]) => hs.filter((h) => h > even + E);
+      // (once the floor is full: how many in a row went on nothing)
+      let misses = 0;
+      const fits = (hs: number[]) => {
+        const t = tallOnes(hs);
+        return t.length < 2 || levelOK(Math.min(...t), Math.max(...t));
+      };
+      const onFloor = (c: CC): boolean => {
+        const spot = floor.find(c.side + gap, c.side + gap, false, 'corner');
+        if (!spot) return false;
+        floor.place(spot);
+        wide = floor.widest;
+        took.push(c);
+        cols.push({ root: c.t, x: wall + spot.x, y: wall + spot.y });
+        heights.push(c.tall);
+        riders.push([]);
+        kg += c.kg;
+        env += c.env;
+        const t = tallOnes(heights);
+        hi = t.length ? Math.max(...t) : lead.tall;
+        return true;
+      };
       for (const c of list) {
         if (c.tall > T + E || (took.length && kg + c.kg > cap.kg + E)) continue;
         if (c.side + 2 * wall > Math.min(inner.L, inner.W) + E) continue;
-        if (c !== lead && (sizeGroups ? grp(c.t) !== grp(lead.t) : c.side < band * lead.side - E)) continue;
+        const short = c.tall <= even + E;
+        if (c !== lead && !short && (sizeGroups ? grp(c.t) !== grp(lead.t) : c.side < band * lead.side - E)) continue;
         const floorOK = wide >= least + gap - E && c.side + gap <= wide + E;
-        if (floorOK && (c === lead || levelOK(Math.min(lo, c.tall), Math.max(hi, c.tall)))) {
-          const spot = floor.find(c.side + gap, c.side + gap, false, 'corner');
-          if (spot) {
-            floor.place(spot);
-            wide = floor.widest;
-            took.push(c);
-            cols.push({ root: c.t, x: wall + spot.x, y: wall + spot.y });
-            heights.push(c.tall);
-            riders.push([]);
-            kg += c.kg;
-            env += c.env;
-            lo = Math.min(lo, c.tall);
-            hi = Math.max(hi, c.tall);
-            continue;
-          }
-        }
+        // (a stack: beside the others where it stands level with them; a leftover: on top of one first, else beside)
+        if (floorOK && !short && (c === lead || fits([...heights, c.tall])) && onFloor(c)) continue;
+        if (c === lead && floorOK && onFloor(c)) continue;
         // (too low to stand level beside the others, or no floor left for it: on top of a column it may stand on, the
         // lowest such, where the crate stays level — of its own size, or smaller where the rings allow)
-        if (c === lead || !cols.length || c.tall + Math.min(...heights) > T + E) continue;
+        if (c === lead || !cols.length || c.tall + Math.min(...heights) > T + E) {
+          if (short && floorOK && c !== lead) onFloor(c);
+          else if (!floorOK && ++misses > 40) break;
+          continue;
+        }
+        // (the columns it might go on, the lowest first, by height alone; then tried, a copy made of the one tried)
+        const can = cols
+          .map((_, j) => j)
+          .filter((j) => {
+            if (heights[j] + c.tall > T + E) return false;
+            const at = cols[j].root;
+            const stack = !at.up && onTo(c.t.z, at.segs[at.segs.length - 1].l.z);
+            return (stack || carries(topCol(at), c.t)) && fits(heights.map((h, k) => (k === j ? h + c.tall : h)));
+          })
+          .sort((a, b) => heights[a] - heights[b]);
         let pick = -1;
         let made: Tube | null = null;
         let madeH = 0;
-        for (let j = 0; j < cols.length; j++) {
-          if (pick >= 0 && heights[j] >= heights[pick]) continue;
+        for (const j of can) {
           const at = cols[j].root;
-          if (heights[j] + c.tall > T + E) continue;
-          if (!fits(heights.map((h, k) => (k === j ? h + c.tall : h)))) continue;
           // (one stack with the one there, or a column of its own on it, a sheet between, where the rings carry it)
           let t2 = !at.up && onTo(c.t.z, at.segs[at.segs.length - 1].l.z) ? stackOn(dupT(at), dupT(c.t), T) : null;
           if (!t2 && carries(topCol(at), c.t)) {
@@ -1486,15 +1521,21 @@ export function packTubes(piles: Pile[], s: Settings, deckW: number, list: StdSi
           pick = j;
           made = t2;
           madeH = h2;
+          break;
         }
-        if (pick < 0) continue;
+        if (pick < 0) {
+          if (short && floorOK) onFloor(c);
+          else if (!floorOK && ++misses > 40) break;
+          continue;
+        }
+        misses = 0;
         cols[pick] = { ...cols[pick], root: made! };
         heights[pick] = madeH;
         riders[pick].push(c);
         kg += c.kg;
         env += c.env;
-        lo = Math.min(...heights);
-        hi = Math.max(...heights);
+        const t = tallOnes(heights);
+        hi = t.length ? Math.max(...t) : lead.tall;
       }
       if (took[0] !== lead) return null;
       // (no flat crate of several stacks: the last taken off again till the tightest box round the rest is not —
