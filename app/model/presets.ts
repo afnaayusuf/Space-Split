@@ -94,10 +94,10 @@ export const CRATE_SIZES: { L: number; W: number; H: number }[] = [
 
 export const DEFAULTS: Settings = {
   // the works' rules: 40 mm clear between nested gaskets, and between a nested gasket and the bore round it (4 cm at
-  // least); 35 mm between stacks side by side on the floor; 10 mm to the crate walls
+  // least); 35 mm between stacks side by side on the floor; 12 mm to the crate walls
   ring: 40,
   pile: 35,
-  wall: 10,
+  wall: 12,
   // 1 inch from the top gasket to the lid; 3 mm cardboard: a sheet under every 3 gaskets of a size, and one between two
   // sizes stacked on one another
   top: 25.4,
@@ -154,25 +154,28 @@ export const DEFAULTS: Settings = {
   // carries the upper where it is over the lower's bore: every step between two sizes the works stacked was within
   // 22.5 % (but one of two tiny gaskets), and they rest on the cardboard as often as on the ring
   stackPct: 25,
-  // and only ring on ring: the cardboard is no floor over a bore. Put down up to 2 % of the lower one's OD off centre,
-  // the upper's outer edge still 5 mm over the lower ring all round (then, slid to the crate wall in transit, it still
-  // bears on more than half its round and cannot tip into the bore). A soft-cut gasket the same: where it overhangs the
-  // bore the board under it sags a few mm in a dish a metre or more across, which it takes without harm
+  // and only ring on ring: the cardboard is no floor over a bore. The upper's outer edge 5 mm over the lower ring, put
+  // down centred; slid in transit till flush with the lower's edge (where the buffer holding the lower stops it), its far
+  // edge still over the lower ring, or at most 10 % of that ring's width past the lip of its bore (a soft-cut one: not
+  // at all); and its ring at least 85 % as wide as the lower one, or wider
   ringOff: 2,
   ringBear: 5,
   softRest: 0,
   // a column no taller than 7 times its width: a slender stack tips and buckles; the works' small gaskets stand up to
   // some 6.6 times their width in a full box, leaning on each other
   stackSlim: 7,
-  // a packer's stacks and crates: at most three sizes in a stack; half a ring's width on the ring under it (its middle
-  // over it, else it rolls in); in a crate of several stacks, stacks of like size (the narrowest at least half the
+  // a packer's stacks and crates: at most three sizes in a stack; in a crate of several stacks, stacks of like size (the narrowest at least half the
   // widest), level (the lowest at least 60 % of the tallest), and the crate no longer than 5 times its height (nine in
   // ten of the works' boxes are within 5.5)
   stackSizes: 3,
-  ringShare: 0.5,
+  ringRoom: 0.1,
+  ringWidth: 0.85,
+  // the tilt test: stacks in wraps of film, at most 10 gaskets of a line to a wrap; a wrap slides on cardboard at 0.4
+  wrapMax: 10,
+  tiltMu: 0.4,
   crateFlat: 5,
   crateTall: 1.25,
-  stackLevel: 0.6,
+  stackLevel: 0,
   stackEven: 25,
   sizeBand: 0.5,
   // crates square, at most 14 in wider than their biggest gasket: the works' own boxes (nine in ten within 14 in)

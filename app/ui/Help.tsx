@@ -67,14 +67,17 @@ const TOPICS: { id: string; title: string; body: ReactNode }[] = [
           and one between two sizes stacked on each other, every stack of the column on the same sheets, the nested gaskets lying on them beside the one round
           them; a sheet has a hole only where a bore has nothing on it. A nested stack has <b>no more gaskets than the stack round it</b>: it never rises above it. A gasket of another size may go on a stack if it
           is at most <i>Another size on a stack</i> (25 %) smaller in OD than the gasket under it, the bigger always under, and only <b>ring on ring</b>:
-          the cardboard is no floor over a bore. Put down by hand a little off centre (2 % of the lower OD, 3 to 15 mm, never more than 3 mm past its edge),
-          its outer edge still lies 5 mm over the lower ring all round; slid to the crate wall in transit it then still bears on more than half its round and
-          cannot tip into the bore. Nothing of another size goes on a ring joint (a narrow flat or a round top), and kits and gaskets of no known kind stack
+          the cardboard is no floor over a bore. Put down centred, its outer edge lies 5 mm over the lower ring all round. In transit it slides till its
+          edge is flush with the lower one's, where the buffer holding the lower stack stops it (and 3 mm more): its far edge must then still be over the
+          lower ring, or no more than 10 % of that ring's width past the lip of the bore (a soft-cut gasket, which sags, not at all) — it still bears on
+          more than half its round and cannot drop into the bore. And its ring is at least 85 % as wide as the lower one, or wider: the wider, the surer
+          it stays on. Nothing of another size goes on a ring joint (a narrow flat or a round top), and kits and gaskets of no known kind stack
           only with their own size. A gasket with no ring to stand on goes in a bore, on another column or on a floor. No column is taller than 7 times its
           width (<i>A stack no taller than</i>): a slender stack tips and buckles, and the works' own stacks of small gaskets go up to some 6.6 times theirs.
-          No more than three sizes stand one on another in a stack, and at least half of a ring's width rests on the ring under it: its middle, where its
-          weight bears, over that ring, else held at its edge it rolls in. A crate is built as a packer builds one: its stacks of like size side by side
-          (the narrowest at least half the widest) and level (none lower than 60 % of the tallest, or within an inch of it, evened with cardboard); a crate of several stacks no longer than 5 times its
+          No more than three sizes stand one on another in a stack. A crate is built as a packer builds one: its stacks of like size side by side
+          (the narrowest at least half the widest) and <b>level</b> as the tilt test has it — each stack in wraps of film (10 gaskets of a line at most),
+          buffers between stacks as high as the stack beside and 25 mm more: no wrap of the tallest stack wholly above the buffer beside it, where it would
+          slide off onto the next stack at some 22°; a crate of several stacks no longer than 5 times its
           height, and one over a foot high no higher than 1.25 times its side. Low crates of about one width become one crate of <b>layers</b>: a 15 mm
           plywood deck on battens between them, a floor of its own, each layer's stacks again of like size and level. Stacks that vary that little are stacked on one another wherever the lid and the weight limit allow, so they take height,
           not floor. Crates are square, as the works' boxes are, and at most <i>Crate wider than its biggest gasket, at most</i> (14 in) wider than the biggest
@@ -193,12 +196,22 @@ const TOPICS: { id: string; title: string; body: ReactNode }[] = [
       <>
         <ul>
           <li>
-            Drag to turn, right-drag to move, scroll to zoom. Click a crate (or its row on the left) to pick it: the view closes in, the crate turns see-through and its stacks
-            lift out and hang above it, each tagged with its packing order. Click it again, or empty space, to put them back.
+            Drag to turn, right-drag to move, scroll to zoom. Click a crate (or its row on the left) to pick it: the view closes in, its walls turn see-through over its
+            stacks where they stand, and the crates round it go faint. Click it again, or empty space, to close it.
           </li>
           <li>
             The Crates screen shows one crate open, every layer drawn. The pull-apart button floats the squares apart, each tagged with its packing order and how many gaskets
             it carries (no tags on a crate of more than 40 squares, where they would hide one another); the Packing order list says where each square went.
+          </li>
+          <li>
+            <b>The tilt test</b> (the tilted-crate button on the Crates screen): tilt the crate any of eight ways, up to 45°, and see which stack gives first. Each
+            stack is in wraps of film (at most 10 gaskets of a line to a wrap; <i>Gaskets of a line in one wrap</i>), cardboard between wraps, and a buffer between
+            stacks as high as the stack beside it and 25 mm more (the walls hold to the lid). A wrap wholly above its buffer is free: it slides off onto the next
+            stack when the tilt passes the friction's angle (film on cardboard, 0.4: some 22°), or tips over the edge of the ring under it first if it is
+            slender — not under a lid too close for it to turn over. The crate itself goes over its own edge when its centre of gravity passes it. Stacks
+            leaning on their buffers turn amber, the harder the more; a part that goes turns red and is shown going. Tilting by θ is as a steady push of
+            g·tan θ along the floor: 27° is 0.5 g (cornering), 39° is 0.8 g (braking). <i>Show its weak side</i> turns to the crate's weakest way and tilts
+            it till something gives. The planner keeps every crate's stacks level by the same rule, so a crate it packs loses nothing short of going over itself.
           </li>
           <li>The round buttons give the 3D, side, top and rear views; the scan button shows inside the crates.</li>
           <li>The card over the view says how much of the container's space and payload the load takes, and how far the centre of gravity is from the ideal point.</li>

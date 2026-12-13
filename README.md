@@ -297,6 +297,32 @@ on a stack*):
 - low crates of about one width then become one crate of layers (`decks`): a 15 mm plywood deck (`deckThk`, weighed
   at 600 kg/m³) on battens between layers, each layer a floor of its own, its stacks again of like size and level.
 
+**Ring on ring, as the works stack it, and the tilt test.** A ring of another size on a stack (`stackPct`, 25 % at
+most smaller in OD; R the outer radius, r the bore's, w = R − r the ring width; u the upper, l the lower):
+- R_u − r_l ≥ 5 mm (`ringBear`): put down centred, its edge over the lower ring all round;
+- R_u − (R_l − R_u + 3) ≥ r_l − 0.1·w_l (`ringRoom`): slid in transit till flush with the lower's edge, where the
+  buffer holding the lower stack stops it (and 3 mm of give), its far edge still over the lower ring, or no more than a
+  tenth of that ring's width past the lip of the bore (a soft-cut gasket, which sags, not at all). It then still bears
+  on more than half its round: its centre stays inside its support and it cannot drop in;
+- w_u ≥ 0.85·w_l (`ringWidth`): its ring about as wide as the lower one, or wider (bores need not match).
+Walls 12 mm (`wall`), 35 mm between stacks, 40 mm in a bore.
+
+The tilt test (`app/pack/tilt.ts`; Crates screen, the tilted-crate button). The works wrap each stack's gaskets in film,
+at most 10 of a line to a wrap (`wrapMax`), cardboard between wraps, buffers between stacks. Tilting by θ is a steady
+push of g·tan θ along the floor (27° = 0.5 g cornering, 39° = 0.8 g braking, EN 12195-1). A stack is held by the
+buffer beside it as high as the stack there and `stackEven` (25 mm) more, by a wall to the lid, a nested stack by the
+bore round it; a wrap wholly above that is free, and the part from it up goes: sliding off when tan θ > μ (film on
+cardboard, `tiltMu` 0.4: 21.8°), or tipping over the edge of the ring it stands on, tan θ > a / h_c (a that ring's
+radius, h_c the part's centre of gravity over it) — unless the lid or a deck is closer over it than
+√((a + R)² + h²) − h, the rise of its far top corner as it turns. The crate goes over when tan θ > e / z_g. Each crate
+takes well under a millisecond for eight ways, so it is worked out as the slider moves.
+
+The planner keeps stacks level by the same rule (`stackLevel` 0: no share asked as well): in a crate the tallest
+stack's top wrap must start under the lowest stack's top and 25 mm — so no wrap is ever free. On today's plans the old
+rule (none lower than 60 % of the tallest) left 26 of 210 crates with a part that slid off at 22°; a share of 90 % left
+1, at 236 crates; all within 25 mm, none, at 249. The tilt rule: none, at 224 crates, 51.8 m³ (51.2). Book1: 601
+crates, 227 m³, 8 containers.
+
 On the history (132 orders): 211 crates as before, 51.1 m³ (60.4); 87 crates of layers (192 decks, at most 6 in one);
 no stack of more than three sizes (15 before), no stacks side by side more than 21 mm apart in height where one is under
 60 % of the other (75 crates before), none of very different sizes (79 before), none too tall; the long side over the

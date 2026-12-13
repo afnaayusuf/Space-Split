@@ -116,7 +116,11 @@ export interface Settings {
   nestAbove?: boolean; // the tube engine: a nested stack may have more gaskets than the one round it (off: the works' rule)
   stackSlim?: number; // the tube engine: a column no taller than this many times its width (its bottom gasket's OD); 0: no limit
   stackSizes?: number; // the tube engine: the most gasket sizes one stack may hold, one on another
-  ringShare?: number; // the tube engine: the share of a gasket's ring width that rests on the ring under it (another size), put down off centre
+  ringShare?: number; // (no longer used: see ringRoom, ringWidth)
+  ringRoom?: number; // the tube engine, another size on a stack: slid till flush with the lower one's edge, its far edge at most this share of the lower ring's width past the lip of its bore
+  ringWidth?: number; // …and its ring at least this share of the lower ring's width, or wider
+  wrapMax?: number; // the tilt test: the most gaskets of one line in one wrap of film (default 10)
+  tiltMu?: number; // the tilt test: friction of a wrap on cardboard (default 0.4)
   crateFlat?: number; // the tube engine: a crate of more than one stack no longer than this many times its height (0: no limit)
   crateTall?: number; // the tube engine: a crate over a foot high no higher than this many times its long side (0: no limit)
   stackLevel?: number; // the tube engine: in a crate, no stack lower than this share of the tallest (0: any)

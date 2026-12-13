@@ -15,6 +15,11 @@ import { topLayer } from '../pack/nest';
 
 /** Gaskets in one crate drawn one by one, at most. */
 const MAX_RINGS = 2500;
+const TMP = new THREE.Matrix4();
+/** The tilt test's colours (linear RGB, as instance colours are kept): a stack under strain, and the part that goes. */
+const STRAIN = new THREE.Color('#f2a600').toArray() as [number, number, number];
+const GOES = new THREE.Color('#e5484d').toArray() as [number, number, number];
+const GREY = new THREE.Color('#c9ced6').toArray() as [number, number, number];
 
 /** Ring and board shapes, shared by everything on the stage: built once, kept until the stage goes. */
 export class ShapeCache {
@@ -140,20 +145,21 @@ export interface SquareProxy extends THREE.Object3D {
 
 /** Collects instances by shape: per instance its matrix, its owner and its colour. */
 class Batches {
-  private map = new Map<THREE.BufferGeometry, { base: number[]; owner: number[]; part: number[]; color: number[] }>();
+  private map = new Map<THREE.BufferGeometry, { base: number[]; owner: number[]; part: number[]; k: number[]; color: number[] }>();
   private col = new THREE.Color();
-  /** `part`: -1 for cardboard, k for the square's k-th stack of gaskets. */
-  add(geometry: THREE.BufferGeometry, owner: number, m: ArrayLike<number>, hex: string, part = -1) {
+  /** `part`: -1 for cardboard, k for the square's k-th stack of gaskets; `k`: the gasket in that stack (-1: the whole stack). */
+  add(geometry: THREE.BufferGeometry, owner: number, m: ArrayLike<number>, hex: string, part = -1, k = -1) {
     let b = this.map.get(geometry);
-    if (!b) this.map.set(geometry, (b = { base: [], owner: [], part: [], color: [] }));
+    if (!b) this.map.set(geometry, (b = { base: [], owner: [], part: [], k: [], color: [] }));
     for (let i = 0; i < 16; i++) b.base.push(m[i]);
     b.owner.push(owner);
     b.part.push(part);
+    b.k.push(k);
     this.col.set(hex);
     b.color.push(this.col.r, this.col.g, this.col.b);
   }
   /** One instanced mesh per shape, sharing one material. */
-  build(): { mesh: THREE.InstancedMesh; base: Float32Array; owner: Uint32Array; part: Int32Array }[] {
+  build(): Batch[] {
     // (soft, a little glossy: the rounded edges catch the light)
     const material = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.55, metalness: 0 });
     return [...this.map].map(([geometry, b]) => {
@@ -161,10 +167,27 @@ class Batches {
       mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(b.color), 3);
       mesh.frustumCulled = false; // instances spread past the shape's own bounds
       mesh.userData.shared = true; // the geometry belongs to the cache
-      return { mesh, base: new Float32Array(b.base), owner: new Uint32Array(b.owner), part: new Int32Array(b.part) };
+      return { mesh, base: new Float32Array(b.base), owner: new Uint32Array(b.owner), part: new Int32Array(b.part), k: new Int32Array(b.k), color: new Float32Array(b.color) };
     });
   }
 }
+
+/** One instanced shape: per instance its matrix in its square, its square, its stack and gasket there, its own colour. */
+interface Batch {
+  mesh: THREE.InstancedMesh;
+  base: Float32Array;
+  owner: Uint32Array;
+  part: Int32Array;
+  k: Int32Array;
+  color: Float32Array;
+}
+
+/**
+ * How the tilt test shows one instance: `strain` 0 (held) to 1 and over (it goes), and where it is moved to as it
+ * goes (a matrix in the crate's frame), or null. Asked of every gasket (`part` its stack in the square, `k` the gasket,
+ * -1 for a whole stack drawn as one) and every sheet (`part` -1, `y` its height in the square, m).
+ */
+export type TiltPose = (square: number, part: number, k: number, y: number) => { strain: number; move: THREE.Matrix4 | null } | null;
 
 // column-major matrix: scale (sx, sy, sz), then move to (x, y, z)
 const mat = (sx: number, sy: number, sz: number, x: number, y: number, z: number) => [sx, 0, 0, 0, 0, sy, 0, 0, 0, 0, sz, 0, x, y, z, 1];
@@ -181,7 +204,7 @@ function walk(
   shapes: ShapeCache,
   detail: 'layers' | 'stacks',
   lite: boolean,
-  add: (geometry: THREE.BufferGeometry, square: SquareProxy, m: number[], hex: string, part?: number) => void,
+  add: (geometry: THREE.BufferGeometry, square: SquareProxy, m: number[], hex: string, part?: number, k?: number) => void,
 ): SquareProxy[] {
   const { L, W, H } = c.outer;
   const board = lite ? shapes.sheet : shapes.box;
@@ -225,7 +248,7 @@ function walk(
               if (from[plane] === j) on = 0;
               const y = card.at[plane] + card.thk + on;
               on += body;
-              add(geo, sq, mat(1, 1, 1, M(q.x), M(y), M(-q.y)), hex, part.get(q)!);
+              add(geo, sq, mat(1, 1, 1, M(q.x), M(y), M(-q.y)), hex, part.get(q)!, k);
             }
           } else {
             // (many gaskets, or the X-ray of a load: the stack as one ring through its sheets)
@@ -313,7 +336,9 @@ export class Contents extends THREE.Group {
   readonly squares: SquareProxy[];
   readonly detail: 'layers' | 'stacks';
   readonly crate: Crate;
-  private meshes: { mesh: THREE.InstancedMesh; base: Float32Array; owner: Uint32Array; part: Int32Array }[];
+  private meshes: Batch[];
+  /** The tilt test's view of each instance (null: as packed). */
+  private pose: TiltPose | null = null;
   /** Squares opened up: their cardboard hidden and each of their stacks lifted by `lifts[k]` (m); the rest as packed. */
   private focus: Map<number, number[]> | null = null;
 
@@ -323,7 +348,7 @@ export class Contents extends THREE.Group {
     const rings = c.groups.reduce((a, pg) => a + pg.group.piles.reduce((b, q) => b + q.n, 0), 0);
     this.detail = rings > MAX_RINGS ? 'stacks' : 'layers';
     const batches = new Batches();
-    this.squares = walk(c, s, colorOf, p, shapes, this.detail, false, (geo, sq, m, hex, part) => batches.add(geo, sq.userData.index, m, hex, part));
+    this.squares = walk(c, s, colorOf, p, shapes, this.detail, false, (geo, sq, m, hex, part, k) => batches.add(geo, sq.userData.index, m, hex, part, k));
     this.meshes = batches.build();
     for (const m of this.meshes) this.add(m.mesh);
     // the plywood decks between layers: across the crate's inside, on its battens
@@ -344,6 +369,12 @@ export class Contents extends THREE.Group {
     this.sync();
   }
 
+  /** Shows the tilt test: each gasket tinted by its strain, the parts that go moved as they go (null: as packed). */
+  setTilt(pose: TiltPose | null) {
+    this.pose = pose;
+    this.sync();
+  }
+
   /** The square an instance belongs to, from a ray hit on one of the meshes. */
   squareOf(mesh: THREE.Object3D, instance: number): number | null {
     const m = this.meshes.find((x) => x.mesh === mesh);
@@ -357,9 +388,12 @@ export class Contents extends THREE.Group {
   /** Moves every instance with its square. Squares only move, so this adds each square's position to its instances. */
   sync() {
     const f = this.focus;
-    for (const { mesh, base, owner, part } of this.meshes) {
+    const pose = this.pose;
+    for (const { mesh, base, owner, part, k, color } of this.meshes) {
       const out = mesh.instanceMatrix.array as Float32Array;
       out.set(base);
+      const tint = mesh.instanceColor!.array as Float32Array;
+      tint.set(color);
       for (let i = 0; i < owner.length; i++) {
         const o = i * 16;
         const lifts = f?.get(owner[i]);
@@ -368,12 +402,31 @@ export class Contents extends THREE.Group {
           out.fill(0, o, o + 16);
           continue;
         }
+        const y = base[o + 13];
         const sq = this.squares[owner[i]].position;
         out[o + 12] += sq.x;
         out[o + 13] += sq.y + (lifts ? lifts[part[i]] ?? 0 : 0);
         out[o + 14] += sq.z;
+        if (pose) {
+          // (under the tilt test the gaskets go grey, so strain reads whatever their lines' colours)
+          if (part[i] >= 0) for (let j = 0; j < 3; j++) tint[i * 3 + j] += (GREY[j] - tint[i * 3 + j]) * 0.8;
+          const at = pose(owner[i], part[i], k[i], y);
+          if (at?.move) {
+            TMP.fromArray(out, o).premultiply(at.move);
+            TMP.toArray(out, o);
+          }
+          // (a sheet only as it goes with its part: red too, so the part reads as one)
+          if (at && at.strain > 0 && (part[i] >= 0 || at.strain >= 1)) {
+            // held: its own colour; under strain, warming to amber; going, red
+            const goes = at.strain >= 1;
+            const w = goes ? 0.9 : 0.2 + 0.7 * at.strain * at.strain;
+            const to = goes ? GOES : STRAIN;
+            for (let j = 0; j < 3; j++) tint[i * 3 + j] += (to[j] - tint[i * 3 + j]) * w;
+          }
+        }
       }
       mesh.instanceMatrix.needsUpdate = true;
+      mesh.instanceColor!.needsUpdate = true;
       mesh.computeBoundingSphere();
     }
   }

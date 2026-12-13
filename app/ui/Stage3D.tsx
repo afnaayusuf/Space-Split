@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Object3D } from 'three';
 import type { Crate, Load, Settings, Vehicle } from '../model/types';
 import { Stage, type ViewName } from '../three/stage';
+import type { TiltResult, TStack } from '../pack/tilt';
 
 function useStage(onPick?: (id: string | null) => void) {
   const host = useRef<HTMLDivElement>(null);
@@ -78,6 +79,8 @@ interface CrateProps {
   view: ViewName;
   /** 0 = packed, 1 = pulled fully apart. */
   explode: number;
+  /** The tilt test: tilted `angle`° toward `dir` (radians), with what goes; null: upright. */
+  tilt?: { dir: number; angle: number; result: TiltResult; stacks: TStack[] } | null;
   /** The square (stack) shown on its own, its sizes lifted apart; null for the whole crate. */
   focus: number | null;
   /** A tap on a square (its index), or on nothing (null). */
@@ -101,6 +104,8 @@ export function CrateStage(p: CrateProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [stage, p.crate, p.settings, p.colorOf, p.dark]);
   useEffect(() => stage?.setExplode(p.explode, p.crate), [stage, p.explode, p.crate]);
+  // (after the crate is shown: a new crate, or the same drawn again, is tilted as asked)
+  useEffect(() => stage?.setTilt(p.tilt ?? null), [stage, p.tilt, p.crate, p.settings, p.colorOf, p.dark]);
   useEffect(() => stage?.focusSquare(p.focus), [stage, p.focus, p.crate, p.settings, p.colorOf, p.dark]);
   useEffect(() => {
     if (shown.current) stage?.setView(p.view);
