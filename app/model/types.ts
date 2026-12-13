@@ -105,27 +105,20 @@ export interface Settings {
   freeSizes?: boolean; // the tube engine: crates any whole-inch size between the list's least and greatest (on), or only the listed sizes
   crateSlack?: number; // the tube engine, free sizes: a crate is square, at most this many inches wider than its biggest gasket
   stackPct?: number; // the tube engine: a gasket of another size may stand on a stack if at most this % smaller in OD than the gasket under it (0: never)
-  /**
-   * The tube engine, a gasket of another size on a stack: it may be put down this % of the lower one's OD off centre
-   * (3 to 15 mm), and its outer edge still reaches `ringBear` mm over the ring under it, all round; a soft-cut one with
-   * `softRest` of its ring width on that ring.
-   */
-  ringOff?: number;
-  ringBear?: number;
+  ringOff?: number; // (no longer used)
+  ringBear?: number; // the tube engine, a gasket of another size on a stack: its outer radius at least this far past the lower one's bore radius (mm)
   softRest?: number; // the tube engine: the share of a soft-cut gasket's ring width that lies on the ring under it, put down off centre (1: all of it)
   nestAbove?: boolean; // the tube engine: a nested stack may have more gaskets than the one round it (off: the works' rule)
   stackSlim?: number; // the tube engine: a column no taller than this many times its width (its bottom gasket's OD); 0: no limit
   stackSizes?: number; // the tube engine: the most gasket sizes one stack may hold, one on another
-  ringShare?: number; // (no longer used: see ringRoom, ringWidth)
-  ringRoom?: number; // the tube engine, another size on a stack: slid till flush with the lower one's edge, its far edge at most this share of the lower ring's width past the lip of its bore
+  ringShare?: number; // (no longer used: see ringBear, ringWidth)
   ringWidth?: number; // …and its ring at least this share of the lower ring's width, or wider
   crateFlat?: number; // the tube engine: a crate of more than one stack no longer than this many times its height (0: no limit)
   crateTall?: number; // the tube engine: a crate over a foot high no higher than this many times its long side (0: no limit)
+  sizeGroups?: boolean; // the tube engine: stacks side by side in a crate all big, or all medium and small (the packers' groups, from the order's own bores); off: within sizeBand of the widest
   stackLevel?: number; // the tube engine: in a crate, no stack lower than this share of the tallest (0: any)
   stackEven?: number; // …unless within this many mm of it: evened with cardboard (default 25)
   sizeBand?: number; // the tube engine: stacks side by side in a crate no narrower than this share of the widest (0: any)
-  decks?: boolean; // the tube engine: low crates of about one width become one crate of layers, a plywood deck between (on)
-  deckThk?: number; // the plywood deck between layers (mm)
   fewest?: boolean; // crates from the standard sizes: fewest crates first, then the least volume (off: volume and count weighed together)
   lowLids?: boolean; // a standard crate whose stacks are low keeps its floor and takes the lowest height on the list over them (custom)
   level?: boolean; // every standard crate laid out again level and spread over the floor, in the smallest box where that can be done
@@ -243,8 +236,6 @@ export interface Crate {
   standard?: boolean;
   /** A standard box whose size is not on the list itself: a free size within the list's range (the tube engine). */
   listed?: boolean;
-  /** Plywood decks between layers (the tube engine): each one's underside above the crate's inner floor, and its thickness (mm). */
-  decks?: { z: number; thk: number }[];
 }
 
 export interface Placement {

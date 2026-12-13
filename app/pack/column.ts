@@ -17,18 +17,13 @@ export function columnOf(c: Crate, i: number): number[] {
     return cx > g[b].x + 1 && cx < g[b].x + g[b].group.side - 1 && cy > g[b].y + 1 && cy < g[b].y + g[b].group.side - 1;
   };
   const overlap = (a: number, b: number) => over(a, b) || over(b, a);
-  // (a plywood deck between two squares parts them: each stands on its own floor)
-  const decked = (a: number, b: number) => {
-    const [lo, hi] = g[a].z < g[b].z ? [g[a], g[b]] : [g[b], g[a]];
-    return !!c.decks?.some((d) => d.z >= lo.z + lo.group.h - 1e-6 && d.z + d.thk <= hi.z + 1e-6);
-  };
   const inCol = new Set([i]);
   for (let grew = true; grew; ) {
     grew = false;
     for (let k = 0; k < g.length; k++) {
       if (inCol.has(k)) continue;
       // one stands on the other: their footprints overlap and they are at different heights
-      if ([...inCol].some((j) => overlap(j, k) && Math.abs(g[j].z - g[k].z) > 1e-6 && !decked(j, k))) {
+      if ([...inCol].some((j) => overlap(j, k) && Math.abs(g[j].z - g[k].z) > 1e-6)) {
         inCol.add(k);
         grew = true;
       }

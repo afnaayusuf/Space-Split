@@ -154,12 +154,11 @@ export const DEFAULTS: Settings = {
   // carries the upper where it is over the lower's bore: every step between two sizes the works stacked was within
   // 22.5 % (but one of two tiny gaskets), and they rest on the cardboard as often as on the ring
   stackPct: 25,
-  // and only ring on ring: the cardboard is no floor over a bore. The upper's outer edge 5 mm over the lower ring, put
-  // down centred; slid in transit till flush with the lower's edge (where the buffer holding the lower stops it), its far
-  // edge still over the lower ring, or at most 10 % of that ring's width past the lip of its bore (a soft-cut one: not
-  // at all); and its ring at least 85 % as wide as the lower one, or wider
+  // and only ring on ring: the cardboard is no floor over a bore. The upper's outer radius at least 8 mm past the lower's
+  // bore radius, as the works stack them; and its ring at least 85 % as wide as the lower one, or wider. A stack of
+  // several sizes holds nothing in its bore and stands in none: sizes are stacked, or nested, not both
   ringOff: 2,
-  ringBear: 5,
+  ringBear: 8,
   softRest: 0,
   // a column no taller than 7 times its width: a slender stack tips and buckles; the works' small gaskets stand up to
   // some 6.6 times their width in a full box, leaning on each other
@@ -168,7 +167,6 @@ export const DEFAULTS: Settings = {
   // widest), level (the lowest at least 60 % of the tallest), and the crate no longer than 5 times its height (nine in
   // ten of the works' boxes are within 5.5)
   stackSizes: 3,
-  ringRoom: 0.1,
   ringWidth: 0.85,
   crateFlat: 5,
   crateTall: 1.25,

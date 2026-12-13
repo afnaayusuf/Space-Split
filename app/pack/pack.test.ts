@@ -46,7 +46,7 @@ function check(plan: Plan, lines: Line[], s: Settings) {
   // level, and the crate no longer than `crateFlat` times its height
   if (s.tubes !== false && s.useSizes && s.crateSizes?.length && s.byHand !== false && s.freeSizes !== false)
     for (const c of plan.crates) {
-      // (layer by layer: the stacks on the floor, and on each plywood deck)
+      // (the stacks on the crate's floor; there are no other floors)
       const layers = new Map<number, typeof c.groups>();
       for (const g of c.groups.filter((x) => x.group.tubes)) layers.set(Math.round(g.z), [...(layers.get(Math.round(g.z)) ?? []), g]);
       for (const layer of layers.values()) {
@@ -55,15 +55,16 @@ function check(plan: Plan, lines: Line[], s: Settings) {
         const ods = layer.map((g) => Math.max(...g.group.piles.filter((p) => p.depth === 0).map((p) => p.od)));
         // (the lowest at least `stackLevel` of the tallest, or within `stackEven` mm of it)
         expect(Math.min(...hs), `${c.id}: its stacks level`).toBeGreaterThanOrEqual(Math.min((s.stackLevel ?? 0) * Math.max(...hs), Math.max(...hs) - (s.stackEven ?? 25)) - E);
-        expect(Math.min(...ods), `${c.id}: stacks of like size`).toBeGreaterThanOrEqual((s.sizeBand ?? 0) * Math.max(...ods) - E);
+        // (with the packers' groups, big or medium-and-small, in place of a band of widths: not checked here)
+        if (s.sizeGroups === false) expect(Math.min(...ods), `${c.id}: stacks of like size`).toBeGreaterThanOrEqual((s.sizeBand ?? 0) * Math.max(...ods) - E);
       }
       // (one floor of several stacks: not flat)
       // (where a crate that wide can be made high enough: the list's highest lid)
       const highest = Math.max(...s.crateSizes!.map((b) => b.H)) * 25.4;
       const side = Math.max(c.outer.L, c.outer.W);
-      if (s.crateFlat && !c.decks?.length && c.groups.length > 1 && side <= s.crateFlat * highest + 1e-6) expect(side, `${c.id}: not flat`).toBeLessThanOrEqual(s.crateFlat * c.outer.H + 1e-6);
-      // the decks: each clear of every stack under it, and every stack above the floor on one
-      for (const d of c.decks ?? []) for (const g of c.groups) if (g.z < d.z) expect(g.z + g.group.h, `${c.id}: under its deck`).toBeLessThanOrEqual(d.z + E);
+      if (s.crateFlat && c.groups.length > 1 && side <= s.crateFlat * highest + 1e-6) expect(side, `${c.id}: not flat`).toBeLessThanOrEqual(s.crateFlat * c.outer.H + 1e-6);
+      // no plywood or any other floor over stacks: every stack of the tube engine stands on the crate's floor
+      for (const g of c.groups) if (g.group.tubes) expect(g.z, `${c.id}: a stack on the crate's floor`).toBeLessThanOrEqual(E);
     }
   // the tube engine: every stack on the cardboard planes of its column — a sheet under every `every` gaskets of each
   // stack, all its stacks' planes on the same sheets, no gasket in a sheet; a stack starts on the floor's sheet or on
@@ -103,16 +104,12 @@ function check(plan: Plan, lines: Line[], s: Settings) {
           const u = list[i - 1];
           const same = Math.abs(u.od - p.od) <= 0.5 && Math.abs(u.bore - p.bore) <= 0.5;
           expect(same || (p.stack && u.stack && p.od <= u.od + E && u.od - p.od <= ((s.stackPct ?? 0) / 100) * u.od + E), `${p.id} on ${u.id}: its own size, or at most ${s.stackPct ?? 0} % smaller`).toBe(true);
-          // ring on ring: its outer edge `ringBear` over the ring under it, put down centred; slid till flush with the
-          // lower's edge (and 3 mm more), its far edge at most `ringRoom` of the lower ring's width past the lip of the bore
-          // (a soft-cut one not at all); its ring at least `ringWidth` as wide; nothing on a ring joint; kits and unknown
-          // kinds only with their own size
+          // ring on ring: its outer radius `ringBear` (8 mm) past the bore radius of the ring under it; its ring at least
+          // `ringWidth` as wide; nothing on a ring joint; kits and unknown kinds only with their own size
           if (!same) {
             const odd = (f?: string) => f === 'ISK' || f === 'PLUG' || f === 'OTHER';
             const [Rp, Ru, ru] = [p.od / 2, u.od / 2, u.bore / 2];
-            const room = p.family === 'SC' ? 0 : (s.ringRoom ?? 0.1);
-            expect(Rp - ru, `${p.id} on ${u.id}: its ring over the ring under it`).toBeGreaterThanOrEqual((s.ringBear ?? 5) - E);
-            expect(Rp - (Ru - Rp + 3), `${p.id} on ${u.id}: slid against the buffer, still over the ring under it`).toBeGreaterThanOrEqual(ru - room * (Ru - ru) - E);
+            expect(Rp - ru, `${p.id} on ${u.id}: its outer radius ${s.ringBear ?? 8} mm past the bore under it`).toBeGreaterThanOrEqual((s.ringBear ?? 8) - E);
             expect((p.od - p.bore) / 2, `${p.id} on ${u.id}: a ring about as wide as the one under it, or wider`).toBeGreaterThanOrEqual((s.ringWidth ?? 0.85) * (Ru - ru) - E);
             expect(u.family !== 'RTJ' && !odd(p.family) && !odd(u.family), `${p.id} on ${u.id}: no other size on a ring joint, kits only with their own`).toBe(true);
           }
@@ -130,6 +127,10 @@ function check(plan: Plan, lines: Line[], s: Settings) {
       const host = [...tubes.entries()].find(([, o]) => o[0].depth === p.depth - 1 && Math.hypot(o[0].x - p.x, o[0].y - p.y) + p.od / 2 <= o[0].bore / 2 + E);
       expect(host, `${p.id} stands in a bore`).toBeTruthy();
       expect(counts.get(key)!, `${p.id}: no more gaskets than the stack round it`).toBeLessThanOrEqual(counts.get(host![0])!);
+      // stacked or nested, not both: a nested stack, and the stack round it, of one size each
+      const one = (ps: Pile[]) => new Set(ps.map((q) => `${q.od.toFixed(1)}x${q.bore.toFixed(1)}`)).size === 1;
+      expect(one(list), `${p.id}: a nested stack of one size`).toBe(true);
+      expect(one(host![1]), `${p.id}: nested in a stack of one size`).toBe(true);
     }
   }
 
@@ -213,8 +214,6 @@ function check(plan: Plan, lines: Line[], s: Settings) {
         expect(apart, `crate ${c.no}`).toBe(true);
       }
     for (const pg of c.groups.filter((q) => q.z > E)) {
-      // (on a plywood deck: a floor of its own)
-      if (c.decks?.some((d) => Math.abs(d.z + d.thk - pg.z) < E)) continue;
       const under = c.groups.find(
         (q) => Math.abs(q.z + q.group.h - pg.z) < E && q.x <= pg.x + E && q.y <= pg.y + E && q.x + q.group.side >= pg.x + pg.group.side - E && q.y + q.group.side >= pg.y + pg.group.side - E,
       );
@@ -330,9 +329,7 @@ function check(plan: Plan, lines: Line[], s: Settings) {
             q.x < pg.x + pg.group.side - E &&
             pg.x < q.x + q.group.side - E &&
             q.y < pg.y + pg.group.side - E &&
-            pg.y < q.y + q.group.side - E &&
-            // (a plywood deck between: it stands on the deck)
-            !c.decks?.some((d) => d.z >= pg.z + pg.group.h - E && d.z + d.thk <= q.z + E),
+            pg.y < q.y + q.group.side - E,
         ),
         `crate ${c.no}: a square on one that carries nothing`,
       ).toBe(false);
@@ -341,8 +338,6 @@ function check(plan: Plan, lines: Line[], s: Settings) {
   // wide, at least `stackShare` of its side, both over `mixFrom` inches
   for (const c of plan.crates)
     for (const pg of c.groups.filter((q) => q.z > E)) {
-      // (on a plywood deck: a floor of its own)
-      if (c.decks?.some((d) => Math.abs(d.z + d.thk - pg.z) < E)) continue;
       const under = c.groups.find((q) => Math.abs(q.z + q.group.h - pg.z) < E && q.x <= pg.x + E && q.y <= pg.y + E && q.x + q.group.side >= pg.x + pg.group.side - E && q.y + q.group.side >= pg.y + pg.group.side - E);
       expect(under, `crate ${c.no}: a square standing on nothing`).toBeTruthy();
       const what = `crate ${c.no}: a ${Math.round(pg.group.side)} × ${Math.round(pg.group.piles[0].bore)} mm square on a ${Math.round(under!.group.side)} × ${Math.round(under!.group.piles[0].bore)} mm one`;
