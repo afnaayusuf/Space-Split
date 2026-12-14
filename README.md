@@ -289,7 +289,7 @@ each stack. The model, piece by piece:
   packers' split, from the order's own sizes. 261000088: 0 — 218, 181, 126, 111.3, RTJ 106.4, RTJ 93.7; 1 — 308,
   272, RTJ 222.3; 2 — 654.1, RTJ 544.5, 512, 452; 3 — 774.7.
 - *The fewest stacks (Dilworth).* Plain stacks are linked "b stands on a" where it may (one size on another: the bigger
-  under, at most 25 % smaller, its outer radius 8 mm past the bore radius under it, its ring 85 % as wide); a maximum
+  under, at most 25 % smaller, its outer radius 40 mm past the bore radius under it — the works' rule); a maximum
   matching of the links (Hopcroft–Karp) leaves the fewest chains — stacks = columns − links. Each chain is then built
   from the bottom under the lid, the weight and three sizes. The greedy of before is kept where it does as well.
 - *Bores (a flow).* A line goes in bores only if they take all of it or it then needs fewer stacks; the bores that take
@@ -300,9 +300,13 @@ each stack. The model, piece by piece:
 - *Shape.* Stacked or nested, not both; a crate all big, or medium and small; its stacks level, but a stack no higher
   than an inch stands beside any (never a crate of its own); no crate split for being flat; walls drawn in round what a
   crate holds (its length kept, its width the least that takes its stacks).
-On the history (132 orders): 313 crates, 45.3 m³; the median crate's floor 85 % taken (77 % with square crates), 5
-crates under half (29). Without plywood and with nothing on a nested stack, big orders of many small sizes take many
-more crates than the plywood layers did (Book1: some 1,100).
+- *Big bores.* For an order of a few dozen sizes, each big ring's bore is kept in turn for each other size that fits it
+  (261000088: the 774.7 rings' bore for the 272s and the small ones, not the 512s): 2 crates, as the works packed it.
+On the history (132 orders), with the 40 mm rule: 323 crates, 45.2 m³; the median crate's floor 86 % taken (77 % with
+square crates), 4 crates under half. 261000088: no two of its sizes may stand on one another at 40 mm (the nearest,
+the 654.1 on the 774.7, 25 mm), so its stacks are a few gaskets high and its crates low; laid out as circles in place
+of squares its crates would take 3 to 6 % less floor. Without plywood, with nothing on a nested stack and at 40 mm,
+big orders of many small sizes take many more crates than the plywood layers did (Book1: some 1,200, 14 vehicles).
 
 **A crate as a packer builds it.** Crates of several stacks had come out of the search flat (88 × 88 × 3 in), with
 stacks of 15 sizes one on another and big and small stacks of very different heights side by side: hard to handle,

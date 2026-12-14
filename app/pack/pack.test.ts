@@ -112,8 +112,8 @@ function check(plan: Plan, lines: Line[], s: Settings) {
           if (!same) {
             const odd = (f?: string) => f === 'ISK' || f === 'PLUG' || f === 'OTHER';
             const [Rp, Ru, ru] = [p.od / 2, u.od / 2, u.bore / 2];
-            expect(Rp - ru, `${p.id} on ${u.id}: its outer radius ${s.ringBear ?? 8} mm past the bore under it`).toBeGreaterThanOrEqual((s.ringBear ?? 8) - E);
-            expect((p.od - p.bore) / 2, `${p.id} on ${u.id}: a ring about as wide as the one under it, or wider`).toBeGreaterThanOrEqual((s.ringWidth ?? 0.85) * (Ru - ru) - E);
+            expect(Rp - ru, `${p.id} on ${u.id}: its outer radius ${s.ringBear ?? 40} mm past the bore under it`).toBeGreaterThanOrEqual((s.ringBear ?? 40) - E);
+            expect((p.od - p.bore) / 2, `${p.id} on ${u.id}: a ring about as wide as the one under it, or wider`).toBeGreaterThanOrEqual((s.ringWidth ?? 0) * (Ru - ru) - E);
             expect(u.family !== 'RTJ' && !odd(p.family) && !odd(u.family), `${p.id} on ${u.id}: no other size on a ring joint, kits only with their own`).toBe(true);
           }
         }
@@ -360,7 +360,7 @@ function check(plan: Plan, lines: Line[], s: Settings) {
           if (Math.abs(r.od - u.od) <= 0.5 && Math.abs(r.bore - u.bore) <= 0.5) return true;
           if (odd(u.family)) return false;
           if (r.bore / 2 <= u.bore / 2 + E && r.od / 2 >= u.od / 2 - E) return true;
-          return u.od <= r.od + E && r.od - u.od <= ((s.stackPct ?? 0) / 100) * r.od + E && u.od / 2 - r.bore / 2 >= (s.ringBear ?? 8) - E && (u.od - u.bore) / 2 >= (s.ringWidth ?? 0.85) * ((r.od - r.bore) / 2) - E;
+          return u.od <= r.od + E && r.od - u.od <= ((s.stackPct ?? 0) / 100) * r.od + E && u.od / 2 - r.bore / 2 >= (s.ringBear ?? 40) - E && (u.od - u.bore) / 2 >= (s.ringWidth ?? 0) * ((r.od - r.bore) / 2) - E;
         });
         expect(held, `${tag}: its ${Math.round(u.od)} × ${Math.round(u.bore)} ring carried by the rings under it`).toBe(true);
         continue;
@@ -470,14 +470,15 @@ describe('planner', () => {
   });
 
   it('puts what is left of an order in few boxes, not a box to each small size', () => {
-    // five small sizes, a few pieces each, stacks of 33 to 110 mm: side by side in as few cartons as keep their stacks
-    // level (none lower than 60 % of the tallest, or within an inch of it): two — one for each band of heights. (One,
-    // before, when plywood decks layered low crates into one; there is no plywood.) Without the level rule, one.
+    // five small sizes, a few pieces each, stacks of 33 to 110 mm: none may stand on another (each ring's edge 15 to 28 mm
+    // past the bore under it, not the works' 40), so side by side in as few cartons as keep their stacks level (none
+    // lower than 60 % of the tallest, or within an inch of it): three at most. (One, before, when plywood decks layered
+    // low crates into one; there is no plywood.) Without the level rule, one.
     const L = (id: string, od: number, bore: number, qty: number, size: number) => ({ ...line(id, od, bore, 4.5, qty, od / 800), family: 'SPW' as const, size });
     const lines = [L('a', 175, 106, 12, 4), L('b', 149, 81, 10, 3), L('c', 137, 81, 8, 3), L('d', 105, 56, 20, 2), L('e', 86, 45, 6, 1.5)];
     const plan = makePlan(lines, DEFAULTS);
     check(plan, lines, DEFAULTS);
-    expect(plan.crates.length).toBeLessThanOrEqual(2);
+    expect(plan.crates.length).toBeLessThanOrEqual(3);
     const loose = { ...DEFAULTS, stackLevel: 0 };
     const one = makePlan(lines, loose);
     check(one, lines, loose);

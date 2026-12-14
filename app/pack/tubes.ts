@@ -365,13 +365,13 @@ export function packTubes(piles: Pile[], s: Settings, deckW: number, list: StdSi
   /**
    * Size z may stand on size u: the same size; or both stackable, z no bigger and at most `mix` smaller in OD, and ring
    * on ring — the cardboard sheet between them is no floor over u's bore:
-   * - z's outer radius at least `ringBear` (8 mm) past u's bore radius: R_z − r_u ≥ 8 mm, as the works stack them;
-   * - z's ring at least `ringWidth` as wide as u's, or wider: w_z ≥ ringWidth·w_u (the wider, the surer it stays on);
+   * - z's outer radius at least `ringBear` (40 mm) past u's bore radius: R_z − r_u ≥ 40 mm, the works' rule;
+   * - if asked (`ringWidth`, 0: not), z's ring at least that share of u's width;
    * - nothing of another size on a ring joint (a narrow flat or a round top), nor with a kit or a gasket of no known kind.
    * A stack of several sizes holds nothing in its bore and stands in none: sizes are stacked, or nested, not both.
    */
-  const bear = Math.max(0, s.ringBear ?? 8);
-  const widthMin = Math.max(0, s.ringWidth ?? 0.85);
+  const bear = Math.max(0, s.ringBear ?? 40);
+  const widthMin = Math.max(0, s.ringWidth ?? 0);
   const ringOn = (z: TSize, u: TSize) => {
     if (z.own || u.own || u.edge) return false;
     const wu = (u.od - u.bore) / 2;
@@ -2073,6 +2073,26 @@ export function packTubes(piles: Pile[], s: Settings, deckW: number, list: StdSi
         const cs = crateCols(roots, width, deadline);
         if (fewer(cs, best)) best = cs;
       }
+    }
+    // (which size goes in a big bore: the biggest that fits, above; and, for an order of a few dozen sizes, each big
+    // ring's bore kept in turn for each other size of level one or more that fits it — the 452s in the 774s, not the
+    // 512s, so their own bores take the 272s — as far as the time allows)
+    if (few && !keep) {
+      const alts: Map<TSize, TSize>[] = [];
+      for (const h of sizes) {
+        if (cls[h.i] !== BIG || !h.host || pool[h.lines[0].i] === undefined) continue;
+        const cands = sizes.filter((c) => levelOf[c.i] >= 1 && goesIn(c, h) && zOf(pool)[c.i] > 0).sort((a, b) => b.od - a.od);
+        for (const c of cands.slice(1, 3)) alts.push(new Map([[h, c]]));
+      }
+      for (const k of alts.slice(0, 6))
+        for (const T of tryH) {
+          if (best && now() > deadline) break;
+          const nested = nestAll(pool, T, false, k, 1, true);
+          if (!nested) continue;
+          const roots = stackAlike(joined(nested, T), T);
+          const cs = crateCols(roots, width, deadline);
+          if (fewer(cs, best)) best = cs;
+        }
     }
     return best;
   };
