@@ -72,16 +72,21 @@ const TOPICS: { id: string; title: string; body: ReactNode }[] = [
           several sizes holds nothing in its bore and stands in none. Nothing of another size goes on a ring joint (a narrow flat or a round top), and kits and gaskets of no known kind stack
           only with their own size. A gasket with no ring to stand on goes in a bore, on another column or on a floor. No column is taller than 7 times its
           width (<i>A stack no taller than</i>): a slender stack tips and buckles, and the works' own stacks of small gaskets go up to some 6.6 times theirs.
-          No more than three sizes stand one on another in a stack. The order's sizes are split as the packers split them, from its own bores: small (no
-          other size of the order goes in its bore), medium (only small ones do) and big. A big size of no more than a stack's worth is stacked first, the
-          bigger under; medium and small ones are nested together. A crate holds big ones, or medium and small ones; its stacks level (none lower than
-          60 % of the tallest, or within an inch of it), a stack too low to stand level beside the others, or with no floor left for it, going on top of
-          another: into its stack, or as a column of its own on it, its own 3 mm sheet between, where the rings under it carry it — its bottom ring
-          wholly on a ring at the top (a solid gasket nested in the middle, or a ring as wide), or standing on it as one size may on another. No
-          plywood, nothing across two stacks: cardboard only between the gaskets of a stack and under each column. A crate of several stacks is no
-          longer than 5 times its height, and one over a foot high no higher than 1.25 times its side. Stacks that vary that little are stacked on one another wherever the lid and the weight limit allow, so they take height,
-          not floor. Crates are square, as the works' boxes are, and at most <i>Crate wider than its biggest gasket, at most</i> (14 in) wider than the biggest
-          gasket in them: shippable, not long flat ones. Last, the crates are looked over as a packer would: the lightest is emptied into the others where
+          No more than three sizes stand one on another in a stack. The planner works as a small piece of mathematics:
+          <b>levels</b> — "goes in the bore of" orders the sizes (if a goes in b and b in c, a goes in c), and each size's level is 0 if nothing of the
+          order goes in it, else one more than the highest that does (Mirsky): small (0), medium (1), big (2 and over), cut from the order's own sizes;
+          <b>the fewest stacks</b> — plain stacks are linked where one may stand on another, and a maximum matching of those links (Hopcroft–Karp,
+          Dilworth's theorem) leaves the fewest stacks, each then built from the bottom under the lid, the weight and three sizes; <b>bores</b> — a line goes
+          into bores only where they take all of it or save it a stack, the bores that take most of it first, so it stays together; <b>crates</b> — of a
+          few dozen stacks, a pool of possible crates (every stack the lead, every height, five orders of filling) and the fewest of them that take
+          every stack once (an exact cover, searched branch and bound). Sizes are stacked or nested, not both: a stack of several sizes holds nothing
+          in its bore, and nothing stands on a stack that holds nested gaskets. A crate holds big ones, or medium and small ones, its stacks level
+          (none lower than 60 % of the tallest, or within an inch of it); a stack no higher than an inch — a gasket or a few — stands beside any,
+          never in a crate of its own; a stack too low to stand level goes on top of another where the rings carry it, its own 3 mm sheet between. No
+          plywood: cardboard only between the gaskets of a stack and under each stack. A crate over a foot high is no higher than 1.25 times its side,
+          and no crate is split for being flat: it is made less flat by stacking and nesting. Last, each crate's walls are drawn in round what it holds:
+          its length kept, its width the least that still takes its stacks. Stacks that vary that little are stacked on one another wherever the lid and the weight limit allow, so they take height,
+          not floor. Crates are at most <i>Crate wider than its biggest gasket, at most</i> (14 in) wider than the biggest gasket in them. Last, the crates are looked over as a packer would: the lightest is emptied into the others where
           its stacks go (in a bore, on a stack of a size they may stand on, or on free floor, a crate growing to at most twice that room to save a whole crate;
           or in a bore taken by others, when they in turn go elsewhere); a crate of
           a side of its own is brought to the side of crates nearly as wide, so they stand on one another in the container; and the floor that frees is filled again. A size's ribbed lines go on its plain ones, and what is nested stays under the ribs.

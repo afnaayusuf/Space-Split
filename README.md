@@ -281,6 +281,29 @@ crates, 17.2 m³ (the weight allows no fewer than 57). What the batch taught:
   nesting rings 3 to 16 mm clear and standing some on rims of a few mm; under 40 mm clear and ring on ring the planner
   needs 12 crates, though less than half the volume.
 
+**The planner as mathematics (December).** No plywood: 3 mm cardboard only between the gaskets of a stack and under
+each stack. The model, piece by piece:
+- *Levels (order theory).* j ⊏ i when j goes in i's bore (OD_j ≤ OD_i − 120 mm, OD_j + 80 mm ≤ bore_i): a partial
+  order. level(i) = 0 if nothing of the order goes in i, else 1 + the highest level that does (Mirsky's theorem: the
+  least number of layers with nothing in a layer going in another). Small = 0, medium = 1, big = 2 and over: the
+  packers' split, from the order's own sizes. 261000088: 0 — 218, 181, 126, 111.3, RTJ 106.4, RTJ 93.7; 1 — 308,
+  272, RTJ 222.3; 2 — 654.1, RTJ 544.5, 512, 452; 3 — 774.7.
+- *The fewest stacks (Dilworth).* Plain stacks are linked "b stands on a" where it may (one size on another: the bigger
+  under, at most 25 % smaller, its outer radius 8 mm past the bore radius under it, its ring 85 % as wide); a maximum
+  matching of the links (Hopcroft–Karp) leaves the fewest chains — stacks = columns − links. Each chain is then built
+  from the bottom under the lid, the weight and three sizes. The greedy of before is kept where it does as well.
+- *Bores (a flow).* A line goes in bores only if they take all of it or it then needs fewer stacks; the bores that take
+  most of it first: a line in as few places as the bores allow (a nested stack never more gaskets than the one round it).
+- *Crates (exact cover).* For an order of up to 40 columns: a pool of crates — each column the lead, in each height,
+  filled in five orders, and each alone — and the fewest that take every column once, then the least volume, searched
+  branch and bound against the least the rest needs by weight and by floor.
+- *Shape.* Stacked or nested, not both; a crate all big, or medium and small; its stacks level, but a stack no higher
+  than an inch stands beside any (never a crate of its own); no crate split for being flat; walls drawn in round what a
+  crate holds (its length kept, its width the least that takes its stacks).
+On the history (132 orders): 313 crates, 45.3 m³; the median crate's floor 85 % taken (77 % with square crates), 5
+crates under half (29). Without plywood and with nothing on a nested stack, big orders of many small sizes take many
+more crates than the plywood layers did (Book1: some 1,100).
+
 **A crate as a packer builds it.** Crates of several stacks had come out of the search flat (88 × 88 × 3 in), with
 stacks of 15 sizes one on another and big and small stacks of very different heights side by side: hard to handle,
 hard to unpack. Each crate is now built to a packer's rules (the tube engine, free sizes; Settings → *Another size

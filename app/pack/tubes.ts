@@ -381,24 +381,25 @@ export function packTubes(piles: Pile[], s: Settings, deckW: number, list: StdSi
   const onTo = (z: TSize, u: TSize) => z === u || (mix > 0 && z.stack && u.stack && z.od <= u.od + E && u.od - z.od <= mix * u.od + E && ringOn(z, u));
   const tallest = Math.max(0, ...boxes.map((b) => inOf(b).H - top));
   /**
-   * The packers' classes, from this order's own sizes: small, no other size of the order goes in its bore; medium, only
-   * small ones do; big, a medium or big one does.
+   * The order's sizes as a partial order: j ⊏ i, j goes in i's bore (`goesIn`), which is transitive. Each size's level
+   * (Mirsky): 0 if nothing of the order goes in its bore, else one more than the highest level that does — the least
+   * number of layers into which the sizes split with none in a layer going in another, and the longest chain of
+   * nesting the order allows. The packers' classes are these levels: small (0), medium (1), big (2 and over), cut
+   * from the order's own sizes, no threshold.
    */
-  const SMALL = 0;
   const BIG = 2;
-  const cls = new Int8Array(sizes.length);
+  const levelOf = new Int16Array(sizes.length);
   {
-    const inside = sizes.map((z) => sizes.filter((y) => goesIn(y, z)));
-    const of = (z: TSize, seen: Set<TSize>): number => {
-      if (seen.has(z)) return cls[z.i];
-      seen.add(z);
-      const ins = inside[z.i];
-      cls[z.i] = !ins.length ? SMALL : ins.some((y) => of(y, seen) !== SMALL) ? BIG : 1;
-      return cls[z.i];
-    };
-    const seen = new Set<TSize>();
-    for (const z of [...sizes].reverse()) of(z, seen);
+    // (sizes go in bores only of bigger sizes: by OD up, each size's inside ones already have their levels)
+    for (const z of [...sizes].sort((a, b) => a.od - b.od || b.bore - a.bore)) {
+      let lv = 0;
+      for (const y of sizes) if (y !== z && goesIn(y, z)) lv = Math.max(lv, levelOf[y.i] + 1);
+      levelOf[z.i] = lv;
+    }
   }
+  const cls = Int8Array.from(levelOf, (lv) => Math.min(BIG, lv));
+  /** The other sizes each size may stand on. */
+  const standsOn = sizes.map((z) => new Set(sizes.filter((u) => u !== z && onTo(z, u))));
   /** The packers' groups a crate keeps to: big ones (1), or medium and small ones together (0). */
   const grp = (t: Tube) => (cls[t.z.i] === BIG ? 1 : 0);
 
@@ -1328,8 +1329,14 @@ export function packTubes(piles: Pile[], s: Settings, deckW: number, list: StdSi
       // all of it, or so much that it needs fewer stacks of its own; else it stays whole in stacks of its own
       const inBores = () => {
         if (!z.nests || !open.length || zl[z.i] <= 0) return;
-        // (the bores it goes in: each looked at once)
-        const list = open.filter((h) => reach(h) > 0 && goesInT(z, h) && !kept(h.z, z));
+        // (the bores it goes in: each looked at once, the cheap tests first — the bore wide enough, the size under it a host)
+        const list: Tube[] = [];
+        for (let i = 0; i < open.length; i++) {
+          if (z.od / 2 + z.g > openBore[i] / 2 + E) continue;
+          const h = open[i];
+          if (!goesIn(z, h.z) || kept(h.z, z) || reach(h) <= 0 || !goesInT(z, h)) continue;
+          list.push(h);
+        }
         if (!list.length) return;
         const n = zl[z.i];
         // (how many of it each takes, as far as needed: those not looked at, a stack's worth)
@@ -1368,16 +1375,20 @@ export function packTubes(piles: Pile[], s: Settings, deckW: number, list: StdSi
       // holds nothing in its bore: out of the open bores)
       const onCols = () => {
         if (!(mix > 0 && z.stack && zl[z.i] > 0)) return;
-        const was = new Map(roots.map((r) => [r, r.kg]));
         // (not on a column whose bore something still to go would go in: another size on it would close its bore)
         const closes = new Map<TSize, boolean>();
         const shut = (u: TSize) => {
           if (!closes.has(u)) closes.set(u, sizes.some((y) => zl[y.i] > 0 && y.nests && goesIn(y, u)));
           return closes.get(u)!;
         };
-        const free = roots.filter((r) => !shut(r.z));
+        // (only columns whose top size it may stand on: those of other sizes, whose bores nothing still to go would take)
+        const on = standsOn[z.i];
+        if (!on.size) return;
+        const free = roots.filter((r) => on.has(r.segs[r.segs.length - 1].l.z) && !r.kids.length && !shut(r.z));
+        if (!free.length) return;
+        const was = new Map(free.map((r) => [r, r.kg]));
         if (onColumns(free, z, T, (r) => colCap(r.z.od) - colKg.get(r)! + r.kg, left, zl) > 0)
-          for (const r of roots) {
+          for (const r of free) {
             if (r.kg === was.get(r)) continue;
             colKg.set(r, colKg.get(r)! + r.kg - was.get(r)!);
             const at = open.indexOf(r);
@@ -1429,7 +1440,7 @@ export function packTubes(piles: Pile[], s: Settings, deckW: number, list: StdSi
    * is left (the smallest), else the one that takes the most, the heaviest, and the smallest that take nearly as much,
    * each column on its floor (the widest first) under its lid and weight limit. A column no box takes: made to measure.
    */
-  const crateCols = (roots: Tube[], width: number, deadline: number, tree = false): Crt[] => {
+  const crateCols = (roots: Tube[], width: number, deadline: number, tree = false, exact = false): Crt[] => {
     type CC = { t: Tube; side: number; tall: number; kg: number; env: number; idx: number };
     const all: CC[] = roots.map((t) => ({ t, side: t.z.od, tall: colH(t), kg: kgOf(t), env: envOf(t), idx: 0 })).sort((a, b) => b.side - a.side || b.tall - a.tall);
     all.forEach((c, i) => (c.idx = i));
@@ -1586,6 +1597,118 @@ export function packTubes(piles: Pile[], s: Settings, deckW: number, list: StdSi
     const crt = (p: Pick): Crt => shrink({ box: p.b, inner: inOf(p.b), cols: p.cols, kg: p.kg, env: p.env, after: new Int32Array(0) });
     const round = (c: CC): Crt => ({ box: null, inner: { L: c.side + 2 * wall, W: c.side + 2 * wall, H: c.tall + top }, cols: [{ root: c.t, x: wall, y: wall }], kg: c.kg, env: c.env, after: new Int32Array(0) });
     type R = { left: CC[]; steps: Crt[]; vol: number; lb: number };
+    /**
+     * The exact cover (an order of a few dozen columns): a pool of crates — each column the lead in turn, in every box
+     * height, filled in five orders, and each column alone — and of those the fewest that take every column once, then
+     * the least volume (Knuth's exact cover, searched branch and bound: the column with the fewest crates that take it
+     * first; a branch dropped once its crates and the least the rest needs — by weight, by floor — are no fewer than the
+     * best's). Null if it finds nothing better than `inc`.
+     */
+    function cover(inc: R): Crt[] | null {
+      const n = all.length;
+      const pos = new Map(all.map((c, i) => [c, i]));
+      const fills: ((a: CC, b: CC) => number)[] = [
+        (a, b) => a.idx - b.idx,
+        (a, b) => b.kg - a.kg || a.idx - b.idx,
+        (a, b) => b.tall - a.tall || a.idx - b.idx,
+        (a, b) => a.side - b.side || a.idx - b.idx,
+        (a, b) => a.tall - b.tall || a.idx - b.idx,
+      ];
+      const pool: { cols: number[]; c: Crt; vol: number }[] = [];
+      const keys = new Set<string>();
+      const add = (cols: number[], c: Crt) => {
+        const key = [...cols].sort((x, y) => x - y).join(',');
+        if (keys.has(key)) return;
+        keys.add(key);
+        pool.push({ cols, c, vol: volCrt(c) });
+      };
+      for (const lead of all) {
+        if (now() > deadline) return null;
+        for (const b of boxes)
+          for (const f of fills) {
+            const r = into(b, [lead, ...all.filter((c) => c !== lead).sort(f)]);
+            if (r) add(r.took.map((c) => pos.get(c)!), crt({ b: r.box, took: r.took, cols: r.cols, kg: r.kg, env: r.env, vol: volOf(r.box) }));
+          }
+      }
+      // (each column alone, too: in the least box that takes it, or made to measure)
+      for (const c of all) {
+        let one: Crt | null = null;
+        for (const b of boxes) {
+          const r = into(b, [c]);
+          if (r && r.took.length === 1) {
+            const k = crt({ b: r.box, took: r.took, cols: r.cols, kg: r.kg, env: r.env, vol: volOf(r.box) });
+            if (!one || volCrt(k) < volCrt(one)) one = k;
+          }
+        }
+        add([pos.get(c)!], one ?? round(c));
+      }
+      const by: number[][] = all.map(() => []);
+      pool.forEach((p, k) => p.cols.forEach((i) => by[i].push(k)));
+      for (const list of by) list.sort((x, y) => pool[y].cols.length - pool[x].cols.length || pool[x].vol - pool[y].vol);
+      let bestN = inc.steps.length;
+      let bestVol = inc.vol;
+      let bestSet: number[] | null = null;
+      const used = new Uint8Array(n);
+      const chosen: number[] = [];
+      let kgLeft = all.reduce((a, c) => a + c.kg, 0);
+      let areaLeft = all.reduce((a, c) => a + (c.side + gap) ** 2, 0);
+      let left = n;
+      let vol = 0;
+      let steps = 0;
+      const free1 = (k: number) => pool[k].cols.every((i) => !used[i]);
+      const dfs = (): boolean => {
+        if ((++steps & 255) === 0 && now() > deadline) return false;
+        if (!left) {
+          if (chosen.length < bestN || (chosen.length === bestN && vol < bestVol - 1e-6)) {
+            bestN = chosen.length;
+            bestVol = vol;
+            bestSet = [...chosen];
+          }
+          return true;
+        }
+        const need = chosen.length + Math.max(1, Math.ceil(kgLeft / s.crateMaxKg - 1e-9), Math.ceil(areaLeft / floorMost - 1e-9));
+        if (need > bestN || (need === bestN && vol >= bestVol - 1e-6)) return true;
+        // (the column with the fewest crates still open to it)
+        let pick = -1;
+        let fewest = Infinity;
+        for (let i = 0; i < n; i++) {
+          if (used[i]) continue;
+          let m = 0;
+          for (const k of by[i]) if (free1(k) && ++m >= fewest) break;
+          if (m < fewest) {
+            fewest = m;
+            pick = i;
+          }
+        }
+        if (!fewest) return true;
+        for (const k of by[pick]) {
+          if (!free1(k)) continue;
+          const p = pool[k];
+          for (const i of p.cols) {
+            used[i] = 1;
+            kgLeft -= all[i].kg;
+            areaLeft -= (all[i].side + gap) ** 2;
+          }
+          left -= p.cols.length;
+          vol += p.vol;
+          chosen.push(k);
+          const go = dfs();
+          chosen.pop();
+          vol -= p.vol;
+          left += p.cols.length;
+          for (const i of p.cols) {
+            used[i] = 0;
+            kgLeft += all[i].kg;
+            areaLeft += (all[i].side + gap) ** 2;
+          }
+          if (!go) return false;
+        }
+        return true;
+      };
+      dfs();
+      const set = bestSet as number[] | null;
+      return set ? set.map((k) => pool[k].c) : null;
+    }
     let beam: R[] = [{ left: all, steps: [], vol: 0, lb: lbC(all) }];
     let best: R | null = null;
     while (beam.length) {
@@ -1618,6 +1741,10 @@ export function packTubes(piles: Pile[], s: Settings, deckW: number, list: StdSi
         .filter((r) => !best || r.steps.length + r.lb <= best.steps.length)
         .sort((a, b) => a.steps.length + a.lb - (b.steps.length + b.lb) || a.vol - b.vol)
         .slice(0, width);
+    }
+    if (exact && best && all.length <= 40) {
+      const ex = cover(best);
+      if (ex) return ex;
     }
     if (!tree || !best) return best!.steps;
     /*
@@ -1764,6 +1891,113 @@ export function packTubes(piles: Pile[], s: Settings, deckW: number, list: StdSi
    */
   const stackAlike = (roots: Tube[], T: number): Tube[] => {
     if (mix <= 0) return roots;
+    const a = stackGreedy(roots.map(dupT), T);
+    const b = stackMatched(roots, T);
+    return b.length <= a.length ? b : a;
+  };
+  /**
+   * The fewest stacks, as Dilworth has it: columns are linked "b stands on a" where it may (one size on another as
+   * `onTo` allows, none holding anything if the sizes differ, under T and the weight limit by their own heights), and a
+   * maximum matching of those links (Hopcroft–Karp) leaves the fewest chains: as many stacks as columns less the links
+   * matched. Each chain is then stacked from the bottom, a new stack begun where the next would be over T, over the
+   * weight limit or a fourth size.
+   */
+  const stackMatched = (roots: Tube[], T: number): Tube[] => {
+    const cs = [...roots].sort((x, y) => y.z.od - x.z.od || colH(y) - colH(x));
+    const n = cs.length;
+    const topOf = (t: Tube) => t.segs[t.segs.length - 1].l.z;
+    const hs = cs.map(colH);
+    const kgs = cs.map(kgOf);
+    // (each column's links: the columns it may stand on, the nearest in OD first, a few dozen at most)
+    const under: number[][] = cs.map(() => []);
+    const plain = cs.map((t) => !t.up && t.segs.every((x) => x.l.proto.stack) && t.z.stack);
+    for (let j = 0; j < n; j++) {
+      if (!plain[j]) continue;
+      const b = cs[j];
+      for (let i = 0; i < n && under[j].length < 40; i++) {
+        if (i === j || !plain[i]) continue;
+        const u = cs[i];
+        if (!onTo(b.z, topOf(u)) || hs[i] + hs[j] > Tc(u, T) + E || kgs[i] + kgs[j] > colCap(u.z.od) + E) continue;
+        const mixed = b.z !== topOf(u) || kinds(b.segs) > 1 || kinds(u.segs) > 1;
+        if (mixed && (b.kids.length || u.kids.length)) continue;
+        under[j].push(i);
+      }
+      under[j].sort((x, y) => cs[x].z.od - cs[y].z.od);
+    }
+    // Hopcroft–Karp: uppers (j) matched to lowers (i)
+    const lowOf = new Int32Array(n).fill(-1); // the column an upper stands on
+    const upOf = new Int32Array(n).fill(-1); // the column standing on a lower
+    const dist = new Int32Array(n);
+    const bfs = () => {
+      const q: number[] = [];
+      let found = false;
+      for (let j = 0; j < n; j++) {
+        if (lowOf[j] < 0 && under[j].length) {
+          dist[j] = 0;
+          q.push(j);
+        } else dist[j] = -1;
+      }
+      for (let k = 0; k < q.length; k++) {
+        const j = q[k];
+        for (const i of under[j]) {
+          const j2 = upOf[i];
+          if (j2 < 0) found = true;
+          else if (dist[j2] < 0) {
+            dist[j2] = dist[j] + 1;
+            q.push(j2);
+          }
+        }
+      }
+      return found;
+    };
+    const dfs = (j: number): boolean => {
+      for (const i of under[j]) {
+        const j2 = upOf[i];
+        if (j2 < 0 || (dist[j2] === dist[j] + 1 && dfs(j2))) {
+          lowOf[j] = i;
+          upOf[i] = j;
+          return true;
+        }
+      }
+      dist[j] = -1;
+      return false;
+    };
+    while (bfs()) for (let j = 0; j < n; j++) if (lowOf[j] < 0 && under[j].length) dfs(j);
+    // (a matched link may close a loop of columns on columns: the weakest link of each loop let go)
+    const seen = new Int8Array(n);
+    for (let j = 0; j < n; j++) {
+      const path: number[] = [];
+      let k = j;
+      while (k >= 0 && !seen[k]) {
+        seen[k] = 1;
+        path.push(k);
+        k = lowOf[k];
+      }
+      if (k >= 0 && path.includes(k)) {
+        upOf[lowOf[k]] = -1;
+        lowOf[k] = -1;
+      }
+    }
+    // each chain from its bottom: stacked while it goes
+    const out: Tube[] = [];
+    for (let i = 0; i < n; i++) {
+      if (lowOf[i] >= 0) continue;
+      let cur = cs[i];
+      for (let j = upOf[i]; j >= 0; j = upOf[j]) {
+        const next = cs[j];
+        const t = kgOf(cur) + kgOf(next) <= colCap(cur.z.od) + E ? stackOn(dupT(cur), dupT(next), T) : null;
+        if (t) cur = t;
+        else {
+          out.push(cur);
+          cur = next;
+        }
+      }
+      out.push(cur);
+    }
+    return out;
+  };
+  /** The packers' greedy: each column, the widest first, on the first column of a size it may stand on that takes it. */
+  const stackGreedy = (roots: Tube[], T: number): Tube[] => {
     // (the columns by the size on their top, and the sizes each size may stand on)
     const byTop = new Map<TSize, Tube[]>();
     const topOf = (t: Tube) => t.segs[t.segs.length - 1].l.z;
@@ -2106,6 +2340,39 @@ export function packTubes(piles: Pile[], s: Settings, deckW: number, list: StdSi
     return [...cur, ...custom];
   };
 
+  /**
+   * Last, the walls drawn in round what a crate holds (free sizes): its length kept, its width the least whole inch its
+   * stacks still lie in, laid out afresh from one corner — no floor left bare along a side — where every rule still holds
+   * (the weight and the density, its shape).
+   */
+  const compact = (cs: Crt[]): Crt[] =>
+    cs.map((c) => {
+      if (!free || !range || !c.box) return c;
+      const b = c.box;
+      const L = Math.max(b.L, b.W);
+      const od = Math.max(...c.cols.map((x) => x.root.z.od));
+      const least = Math.max(range.minS, Math.ceil((od + 2 * wall + 2 * sideWood) / IN - 1e-9));
+      const kg = c.cols.reduce((a, x) => a + kgOf(x.root), 0);
+      const alone = c.cols.length === 1 && c.cols[0].root.segs.length === 1 && c.cols[0].root.segs[0].n === 1 && !c.cols[0].root.kids.length;
+      for (let W = least; W < Math.min(b.L, b.W); W++) {
+        const floor = new MaxRects({ x: 0, y: 0, w: floorOf(L), h: floorOf(W) });
+        const at: Col[] = [];
+        for (const x of [...c.cols].sort((p, q) => q.root.z.od - p.root.z.od)) {
+          const spot = floor.find(x.root.z.od + gap, x.root.z.od + gap, false, 'corner');
+          if (!spot) break;
+          floor.place(spot);
+          at.push({ root: x.root, x: wall + spot.x, y: wall + spot.y });
+        }
+        if (at.length < c.cols.length) continue;
+        const box = { L, W, H: b.H };
+        if (!shapeOK(at, box)) continue;
+        const cap = capB(box);
+        if (kg > (alone ? cap.first : cap.kg) + E) continue;
+        return { ...c, box, inner: inOf(box), cols: at };
+      }
+      return c;
+    });
+
   // the search: how wide and for how long, by the size of the order
   const big1 = lines.length > 400;
   const t0 = now();
@@ -2134,7 +2401,7 @@ export function packTubes(piles: Pile[], s: Settings, deckW: number, list: StdSi
     report(true);
     d = consolidate(d, Math.max(now() + 2000, t0 + budget));
     seen(d);
-    plan = fewer(d, quick) ? d : quick;
+    plan = compact(fewer(d, quick) ? d : quick);
     phase = 'done';
     report(true);
   } else {
@@ -2142,6 +2409,13 @@ export function packTubes(piles: Pile[], s: Settings, deckW: number, list: StdSi
     plan = improve(plan, lb, t0 + budget);
     plan = across(merge(plan));
     plan = consolidate(plan, now() + Math.min(10000, budget / 3));
+    // (a few dozen columns: their crates chosen again by the exact cover, kept if fewer, or as many in less volume)
+    const cols = plan.flatMap((c) => c.cols.map((x) => x.root));
+    if (cols.length <= 40 && plan.every((c) => c.box)) {
+      const ex = crateCols(cols, 4, now() + Math.min(5000, budget / 6), false, true);
+      if (fewer(ex, plan)) plan = ex;
+    }
+    plan = compact(plan);
   }
 
   // the crates
