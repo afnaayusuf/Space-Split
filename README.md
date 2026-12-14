@@ -288,8 +288,8 @@ gaskets alone, packed tight; on, 3 mm sheets as before). The model, piece by pie
   least number of layers with nothing in a layer going in another). Small = 0, medium = 1, big = 2 and over: the
   packers' split, from the order's own sizes. 261000088: 0 — 218, 181, 126, 111.3, RTJ 106.4, RTJ 93.7; 1 — 308,
   272, RTJ 222.3; 2 — 654.1, RTJ 544.5, 512, 452; 3 — 774.7.
-- *The fewest stacks (Dilworth).* Plain stacks are linked "b stands on a" where it may (one size on another: the bigger
-  under, at most 25 % smaller, its outer radius 40 mm past the bore radius under it — the works' rule); a maximum
+- *The fewest stacks (Dilworth).* Plain stacks are linked "b stands on a" where it may (one size on another, a D-Stack: the bigger
+  under, its outer radius at least 8 mm past the bore radius under it, at most three sizes); a maximum
   matching of the links (Hopcroft–Karp) leaves the fewest chains — stacks = columns − links. Each chain is then built
   from the bottom under the lid, the weight and three sizes. The greedy of before is kept where it does as well.
 - *Bores (a flow).* A line goes in bores only if they take all of it or it then needs fewer stacks; the bores that take
@@ -297,16 +297,21 @@ gaskets alone, packed tight; on, 3 mm sheets as before). The model, piece by pie
 - *Crates (exact cover).* For an order of up to 40 columns: a pool of crates — each column the lead, in each height,
   filled in five orders, and each alone — and the fewest that take every column once, then the least volume, searched
   branch and bound against the least the rest needs by weight and by floor.
-- *Shape.* Stacked or nested, not both; a crate all big, or medium and small; its stacks level, but a stack no higher
+- *D-Stacks and nesting by height.* A D-Stack of heights h (its bottom size) and h′ (the whole) nests a stack of height
+  H ≤ h in its bottom size's bore, or one with h′ − 25 mm ≤ H ≤ h′ through every size's bore (clear of the narrowest);
+  a stack with h < H < h′ − 25 mm is not nested but stands alone. Each nested stack is filled to its full height before
+  the next is started.
+- *Shape.* A crate all big, or medium and small; its stacks level, but a stack no higher
   than an inch stands beside any (never a crate of its own); no crate split for being flat; walls drawn in round what a
   crate holds (its length kept, its width the least that takes its stacks).
 - *Big bores.* For an order of a few dozen sizes, each big ring's bore is kept in turn for each other size that fits it
   (261000088: the 774.7 rings' bore for the 272s and the small ones, not the 512s): 2 crates, as the works packed it.
-On the history (132 orders), with the 40 mm rule: 323 crates, 45.2 m³; the median crate's floor 86 % taken (77 % with
-square crates), 4 crates under half. 261000088: no two of its sizes may stand on one another at 40 mm (the nearest,
-the 654.1 on the 774.7, 25 mm), so its stacks are a few gaskets high and its crates low; laid out as circles in place
-of squares its crates would take 3 to 6 % less floor. Without plywood, with nothing on a nested stack and at 40 mm,
-big orders of many small sizes take many more crates than the plywood layers did (Book1: some 1,200, 14 vehicles).
+On the history (132 orders), with the 40 mm rule: 323 crates, 45.2 m³. With D-stacks (8 mm, up to three sizes),
+nesting by height in them and nested stacks filled one at a time: **248 crates, 42.8 m³**, the median crate's floor
+85 % taken. 261000088: 2 crates, as the works packed it — the 774.7 × 6, 654.1 and RTJ 544.5 one D-stack, the 512s
+in its bore with the small ones in theirs. 261000042: the 111.3s in the 654.1 D-stack's bore one stack of 36 to the
+top of the 654.1s (162 mm), not two of 18; the room it frees takes the 73.2s too. The packers' size groups (a crate
+all big, or medium and small) and a band of widths are off by default: they cost crates (261000088: three, not two).
 
 **A crate as a packer builds it.** Crates of several stacks had come out of the search flat (88 × 88 × 3 in), with
 stacks of 15 sizes one on another and big and small stacks of very different heights side by side: hard to handle,

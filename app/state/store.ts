@@ -49,7 +49,7 @@ const GAPS_BEFORE: Record<string, unknown> = { ring: 15, pile: 10, wall: 10 };
 const GAPS_V3: Record<string, unknown> = { pile: 50 };
 
 /** Saved settings carry this, so each upgrade of the defaults runs once and never resets a value chosen later. */
-const SETTINGS_VERSION = 17;
+const SETTINGS_VERSION = 18;
 
 /**
  * Before version 11: 50 mm nested and to the walls, 10 mm between stacks, a spiral wound gasket at least 1 % of its OD
@@ -106,6 +106,11 @@ export function loadSettings(): Settings {
   if (!(Number(s.version) >= 16) && s.stackPct === 10) out.stackPct = defaults.stackPct;
   // and up to 25 % since version 17
   if (!(Number(s.version) >= 17) && (s.stackPct === 10 || s.stackPct === 15)) out.stackPct = defaults.stackPct;
+  // the D-stack rules (December): any smaller size on a bigger with its outer radius 8 mm past the bore under it, nesting
+  // by height in a D-stack, stacks of any size side by side, no cardboard for now — the packing rules a saved copy may
+  // still hold from before (40 mm, 25 %, size groups) move to today's
+  if (!(Number(s.version) >= 18))
+    for (const k of ['stackPct', 'ringBear', 'ringWidth', 'sizeGroups', 'sizeBand', 'cardboard', 'crateFlat', 'stackLevel', 'stackEven', 'stackSizes', 'wall', 'mixSizes']) if (k in defaults) out[k] = defaults[k];
   return out as unknown as Settings;
 }
 

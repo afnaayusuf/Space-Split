@@ -176,7 +176,7 @@ export function SettingsSheet({ settings, onChange, onClose, truckName, onTruckF
                 {s.tubes !== false && (
                   <>
                     <Num label="Another size on a stack, at most this much smaller in OD (0: never)" unit="%" min={0} step={1} value={s.stackPct ?? 25} onChange={(stackPct) => set({ stackPct: Math.max(0, stackPct) })} />
-                    <Num label="…its outer radius at least this far past the lower one's bore radius" unit="mm" min={0} step={1} value={s.ringBear ?? 40} onChange={(ringBear) => set({ ringBear: Math.max(0, ringBear) })} />
+                    <Num label="…its outer radius at least this far past the lower one's bore radius" unit="mm" min={0} step={1} value={s.ringBear ?? 8} onChange={(ringBear) => set({ ringBear: Math.max(0, ringBear) })} />
                     <Num label="…and its ring at least this share of the lower ring's width (0: not asked)" unit="%" min={0} step={5} value={Math.round((s.ringWidth ?? 0) * 100)} onChange={(v) => set({ ringWidth: Math.max(0, v / 100) })} />
                     <Num label="A stack no taller than this many times its width (0: no limit)" unit="×" min={0} step={0.5} value={s.stackSlim ?? 7} onChange={(stackSlim) => set({ stackSlim: Math.max(0, stackSlim) })} />
                     <Num label="Sizes one on another in a stack, at most" unit="" min={1} step={1} value={s.stackSizes ?? 3} onChange={(stackSizes) => set({ stackSizes: Math.max(1, Math.round(stackSizes)) })} />

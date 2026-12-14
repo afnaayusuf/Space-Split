@@ -65,10 +65,12 @@ const TOPICS: { id: string; title: string; body: ReactNode }[] = [
           <b>The tube engine</b> (on by default; off: the previous engine, kept as it was). A column is a stack on the crate floor with the stacks nested in its bore.
           Its cardboard comes in 3 mm sheets as wide as the column's biggest gasket, full squares: one under every 3 gaskets of a size (<i>Gaskets to a cardboard</i>)
           and one between two sizes stacked on each other, every stack of the column on the same sheets, the nested gaskets lying on them beside the one round
-          them; a sheet has a hole only where a bore has nothing on it. A nested stack has <b>no more gaskets than the stack round it</b>: it never rises above it. A gasket of another size may go on a stack if it
-          is at most <i>Another size on a stack</i> (25 %) smaller in OD than the gasket under it, the bigger always under, and only <b>ring on ring</b>:
-          the cardboard is no floor over a bore. Its outer radius is at least 40 mm past the lower one's bore radius, the works' rule. Sizes are <b>stacked or nested, not both</b>: a stack of
-          several sizes holds nothing in its bore and stands in none. Nothing of another size goes on a ring joint (a narrow flat or a round top), and kits and gaskets of no known kind stack
+          them; a sheet has a hole only where a bore has nothing on it. A nested stack has <b>no more gaskets than the stack round it</b>: it never rises above it. Gaskets of different sizes stand one on another as a <b>D-Stack</b>: at most three sizes, the bigger always under, ring on ring,
+          the upper's outer radius at least <i>8 mm</i> past the lower one's bore radius (<i>…its outer radius at least this far past</i>).
+          A D-Stack may hold nested stacks, each of one size, packed as full as they go: a nested stack no higher than the D-Stack's bottom size
+          stands in the bottom size's bore; one that rises through every size of the D-Stack must clear every bore and reach to within an inch of the
+          D-Stack's top (both sizes nest it); one in between is not nested at all but stands as a stack of its own. A line goes into a bore one full
+          stack at a time (as high as the bore lets it), then the next, so the bores are not left half full. Nothing of another size goes on a ring joint (a narrow flat or a round top), and kits and gaskets of no known kind stack
           only with their own size. A gasket with no ring to stand on goes in a bore, on another column or on a floor. No column is taller than 7 times its
           width (<i>A stack no taller than</i>): a slender stack tips and buckles, and the works' own stacks of small gaskets go up to some 6.6 times theirs.
           No more than three sizes stand one on another in a stack. The planner works as a small piece of mathematics:
@@ -78,8 +80,7 @@ const TOPICS: { id: string; title: string; body: ReactNode }[] = [
           Dilworth's theorem) leaves the fewest stacks, each then built from the bottom under the lid, the weight and three sizes; <b>bores</b> — a line goes
           into bores only where they take all of it or save it a stack, the bores that take most of it first, so it stays together; <b>crates</b> — of a
           few dozen stacks, a pool of possible crates (every stack the lead, every height, five orders of filling) and the fewest of them that take
-          every stack once (an exact cover, searched branch and bound). Sizes are stacked or nested, not both: a stack of several sizes holds nothing
-          in its bore, and nothing stands on a stack that holds nested gaskets. A crate holds big ones, or medium and small ones, its stacks level
+          every stack once (an exact cover, searched branch and bound). A crate's stacks may be of any size side by side (keeping big apart from medium and small cost crates), its stacks level
           (none lower than 60 % of the tallest, or within an inch of it); a stack no higher than an inch — a gasket or a few — stands beside any,
           never in a crate of its own; a stack too low to stand level goes on top of another where the rings carry it. No plywood; and no cardboard for
           now — each stack is its gaskets alone, packed tight (Settings → <i>Cardboard sheets in the stacks</i> puts it back). A crate over a foot high is no higher than 1.25 times its side,

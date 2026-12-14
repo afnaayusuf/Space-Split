@@ -126,17 +126,30 @@ function check(plan: Plan, lines: Line[], given: Settings) {
       const sizes = new Set(list.map((p) => `${p.od.toFixed(1)}x${p.bore.toFixed(1)}`)).size;
       expect(sizes, `${list[0].id}: no more than ${s.stackSizes ?? 3} sizes in a stack`).toBeLessThanOrEqual(s.stackSizes ?? 3);
     }
-    // nested: no more gaskets than the stack whose bore holds it
-    for (const [key, list] of tubes) {
+    // nested: in the bore of a stack, as high as it may stand there
+    for (const [, list] of tubes) {
       const p = list[0];
       if (p.depth === 0) continue;
       const host = [...tubes.entries()].find(([, o]) => o[0].depth === p.depth - 1 && Math.hypot(o[0].x - p.x, o[0].y - p.y) + p.od / 2 <= o[0].bore / 2 + E);
       expect(host, `${p.id} stands in a bore`).toBeTruthy();
-      expect(counts.get(key)!, `${p.id}: no more gaskets than the stack round it`).toBeLessThanOrEqual(counts.get(host![0])!);
-      // stacked or nested, not both: a nested stack, and the stack round it, of one size each
+      // a nested stack of one size; in a D-stack (or a stack of one size) no higher than the top of its bottom size, or
+      // through every size's bore (clear of each: the nesting check below) to within `stackEven` of its whole top
       const one = (ps: Pile[]) => new Set(ps.map((q) => `${q.od.toFixed(1)}x${q.bore.toFixed(1)}`)).size === 1;
       expect(one(list), `${p.id}: a nested stack of one size`).toBe(true);
-      expect(one(host![1]), `${p.id}: nested in a stack of one size`).toBe(true);
+      if (!s.nestAbove && g.tubes) {
+        const hs = host![1];
+        const topOf = (ps: Pile[]) => Math.max(...ps.map((q) => (q.base ?? 0) + q.h));
+        const lowOf = (ps: Pile[]) => Math.min(...ps.map((q) => q.base ?? 0));
+        // (the host's sections: as far as a stack may rise in it, to its first ribbed gasket)
+        const upTo = hs.findIndex((q) => q.rib);
+        const reach = upTo < 0 ? hs : hs.slice(0, upTo);
+        const bottomSize = (q: Pile) => Math.abs(q.od - hs[0].od) <= 0.5 && Math.abs(q.bore - hs[0].bore) <= 0.5;
+        const bottom = topOf(reach.filter(bottomSize).length ? reach.filter(bottomSize) : [hs[0]]);
+        const whole = reach.length ? topOf(reach) : 0;
+        const H = topOf(list) - lowOf(hs);
+        const ok = H <= bottom - lowOf(hs) + E || (H >= whole - lowOf(hs) - (s.stackEven ?? 25) - E && H <= whole - lowOf(hs) + E);
+        expect(ok, `${p.id}: ${Math.round(H)} mm high in a stack of ${Math.round(bottom - lowOf(hs))} then ${Math.round(whole - lowOf(hs))} mm: up to the first, or near the whole`).toBe(true);
+      }
     }
   }
 
@@ -158,8 +171,10 @@ function check(plan: Plan, lines: Line[], given: Settings) {
         const oneStack = !!g.tubes && d < E && a.depth === b.depth;
         // (the tube engine: wholly above the ribbed gasket, a cardboard sheet between, it is on the ribs, not in the bore)
         const over = (lo: number[], hi: number[]) => !!g.tubes && hi[0] >= lo[1] - E && g.card!.at.some((z) => z >= lo[1] - E && z + g.card!.thk <= hi[0] + E);
-        if (inA && a.rib && !oneStack && !over(ra, rb)) expect(rb[1], `${b.id} under the ribs of ${a.id}`).toBeLessThanOrEqual(ra[0] - (g.tubes ? 1 : 0) + E);
-        if (inB && b.rib && !oneStack && !over(rb, ra)) expect(ra[1], `${a.id} under the ribs of ${b.id}`).toBeLessThanOrEqual(rb[0] - (g.tubes ? 1 : 0) + E);
+        // (the tube engine with cardboard: under the sheet beneath the ribbed gasket; without, up to the ribbed gasket)
+        const under = g.tubes && (g.card?.thk ?? 0) > 0 ? 1 : 0;
+        if (inA && a.rib && !oneStack && !over(ra, rb)) expect(rb[1], `${b.id} under the ribs of ${a.id}`).toBeLessThanOrEqual(ra[0] - under + E);
+        if (inB && b.rib && !oneStack && !over(rb, ra)) expect(ra[1], `${a.id} under the ribs of ${b.id}`).toBeLessThanOrEqual(rb[0] - under + E);
         // one line on another (layers apart, rings over rings): in one place — of one size, or in the tube engine a size
         // at most `stackPct` smaller on a bigger one (above, checked line by line)
         if (!inA && !inB && (ra[1] <= rb[0] + E || rb[1] <= ra[0] + E) && d < (a.od + b.od) / 2 - E) {
@@ -167,7 +182,13 @@ function check(plan: Plan, lines: Line[], given: Settings) {
           // (the tube engine: or a cardboard sheet between them, the lower on a plane under the upper's)
           const [lo, hi] = ra[1] <= rb[0] + E ? [ra, rb] : [rb, ra];
           const sheetBetween = !!g.tubes && g.card!.at.some((z) => z >= lo[1] - E && z + g.card!.thk <= hi[0] + E);
-          expect((d < E && a.depth === b.depth && (oneSize || !!g.tubes)) || sheetBetween, `${a.id} / ${b.id}: one on the other`).toBe(true);
+          // (the tube engine, a D-stack: the lower nested in the bore of a size under the upper, in the upper's own stack)
+          const [L, U] = ra[1] <= rb[0] + E ? [a, b] : [b, a];
+          const inItsStack =
+            !!g.tubes &&
+            L.depth === U.depth + 1 &&
+            g.piles.some((q) => q.depth === U.depth && Math.hypot(q.x - U.x, q.y - U.y) < E && (q.base ?? 0) <= (L.base ?? 0) + E && Math.hypot(q.x - L.x, q.y - L.y) + L.od / 2 <= q.bore / 2 - nestGap(L, s) + E);
+          expect((d < E && a.depth === b.depth && (oneSize || !!g.tubes)) || sheetBetween || inItsStack, `${a.id} / ${b.id}: one on the other`).toBe(true);
           continue;
         }
         // two nested side by side (in one bore): the nesting clearance between them too
@@ -319,7 +340,9 @@ function check(plan: Plan, lines: Line[], given: Settings) {
       expect(host!.od - p.od, `${p.id} in ${host!.id}: OD ${s.nestStep} mm smaller`).toBeGreaterThanOrEqual((s.nestStep ?? 0) - E);
       // a stack inside a stack: one gasket inside each gasket round it, never more nor taller; or, in the only
       // stack of its size, a full stack, and then nothing may stand on that square
-      if (p.n > host!.n || p.h > host!.h + E) {
+      // (the tube engine: the stack round it is all its piles at that place — a D-stack, or lines of one size — to its top)
+      const topAt = (q: Pile) => Math.max(...g.piles.filter((o) => o.depth === q.depth && Math.abs(o.x - q.x) < E && Math.abs(o.y - q.y) < E).map((o) => (o.base ?? 0) + o.h));
+      if (g.tubes ? topAt(p) > topAt(host!) + E : p.n > host!.n || p.h > host!.h + E) {
         // (by hand, a stack may rise above the one round it and still be below the square's own gasket)
         if (!byHand || topLayer(p) > g.piles[0].n) expect(g.noTop, `${p.id} stands taller than ${host!.id}: nothing on that square`).toBe(true);
         if (!byHand) expect(p.h, `${p.id}`).toBeLessThanOrEqual(s.maxPile + E);

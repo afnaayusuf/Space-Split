@@ -155,12 +155,13 @@ export const DEFAULTS: Settings = {
   // different sizes stand on one another up to 25 % apart in OD, the bigger under, a cardboard sheet between them that
   // carries the upper where it is over the lower's bore: every step between two sizes the works stacked was within
   // 22.5 % (but one of two tiny gaskets), and they rest on the cardboard as often as on the ring
-  stackPct: 25,
-  // and only ring on ring: the cardboard is no floor over a bore. The upper's outer radius at least 40 mm past the lower's
-  // bore radius (the works' rule). A stack of several sizes holds nothing in its bore and stands in none: sizes are
-  // stacked, or nested, not both
+  stackPct: 100,
+  // (since December: any smaller size, the bigger under, as the ring rule below allows.) A D-stack: up to three sizes one
+  // on another, each one's outer radius at least 8 mm past the bore radius of the one under it (the works' rule). A
+  // stack stands in a D-stack's bore up to the top of its bottom size, or through every size's bore to within an inch of
+  // its whole height; not between
   ringOff: 2,
-  ringBear: 40,
+  ringBear: 8,
   softRest: 0,
   // a column no taller than 7 times its width: a slender stack tips and buckles; the works' small gaskets stand up to
   // some 6.6 times their width in a full box, leaning on each other
@@ -175,7 +176,9 @@ export const DEFAULTS: Settings = {
   crateTall: 1.25,
   stackLevel: 0.6,
   stackEven: 25,
-  sizeBand: 0.5,
+  // stacks side by side of any size (the packers' groups, or a band of widths, cost crates: 261000088 three, not two)
+  sizeGroups: false,
+  sizeBand: 0,
   // crates square, at most 14 in wider than their biggest gasket: the works' own boxes (nine in ten within 14 in)
   crateSlack: 14,
   lowLids: false,
