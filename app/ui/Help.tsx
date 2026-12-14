@@ -81,8 +81,8 @@ const TOPICS: { id: string; title: string; body: ReactNode }[] = [
           every stack once (an exact cover, searched branch and bound). Sizes are stacked or nested, not both: a stack of several sizes holds nothing
           in its bore, and nothing stands on a stack that holds nested gaskets. A crate holds big ones, or medium and small ones, its stacks level
           (none lower than 60 % of the tallest, or within an inch of it); a stack no higher than an inch — a gasket or a few — stands beside any,
-          never in a crate of its own; a stack too low to stand level goes on top of another where the rings carry it, its own 3 mm sheet between. No
-          plywood: cardboard only between the gaskets of a stack and under each stack. A crate over a foot high is no higher than 1.25 times its side,
+          never in a crate of its own; a stack too low to stand level goes on top of another where the rings carry it. No plywood; and no cardboard for
+          now — each stack is its gaskets alone, packed tight (Settings → <i>Cardboard sheets in the stacks</i> puts it back). A crate over a foot high is no higher than 1.25 times its side,
           and no crate is split for being flat: it is made less flat by stacking and nesting. Last, each crate's walls are drawn in round what it holds:
           its length kept, its width the least that still takes its stacks. Stacks that vary that little are stacked on one another wherever the lid and the weight limit allow, so they take height,
           not floor. Crates are at most <i>Crate wider than its biggest gasket, at most</i> (14 in) wider than the biggest gasket in them. Last, the crates are looked over as a packer would: the lightest is emptied into the others where

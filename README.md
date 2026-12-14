@@ -281,8 +281,8 @@ crates, 17.2 m³ (the weight allows no fewer than 57). What the batch taught:
   nesting rings 3 to 16 mm clear and standing some on rims of a few mm; under 40 mm clear and ring on ring the planner
   needs 12 crates, though less than half the volume.
 
-**The planner as mathematics (December).** No plywood: 3 mm cardboard only between the gaskets of a stack and under
-each stack. The model, piece by piece:
+**The planner as mathematics (December).** No plywood, and for now no cardboard (`cardboard`, off: each stack its
+gaskets alone, packed tight; on, 3 mm sheets as before). The model, piece by piece:
 - *Levels (order theory).* j ⊏ i when j goes in i's bore (OD_j ≤ OD_i − 120 mm, OD_j + 80 mm ≤ bore_i): a partial
   order. level(i) = 0 if nothing of the order goes in i, else 1 + the highest level that does (Mirsky's theorem: the
   least number of layers with nothing in a layer going in another). Small = 0, medium = 1, big = 2 and over: the

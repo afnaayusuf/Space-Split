@@ -2369,9 +2369,13 @@ export function packTubes(piles: Pile[], s: Settings, deckW: number, list: StdSi
    * stacks still lie in, laid out afresh from one corner — no floor left bare along a side — where every rule still holds
    * (the weight and the density, its shape).
    */
-  const compact = (cs: Crt[]): Crt[] =>
-    cs.map((c) => {
-      if (!free || !range || !c.box) return c;
+  const compact = (cs: Crt[]): Crt[] => {
+    // (a crate of the same footprint as another stays so: crates of one footprint stand on one another in the container)
+    const fp = (c: Crt) => (c.box ? `${Math.max(c.box.L, c.box.W)}x${Math.min(c.box.L, c.box.W)}` : '');
+    const shared = new Map<string, number>();
+    for (const c of cs) shared.set(fp(c), (shared.get(fp(c)) ?? 0) + 1);
+    return cs.map((c) => {
+      if (!free || !range || !c.box || shared.get(fp(c))! > 1) return c;
       const b = c.box;
       const L = Math.max(b.L, b.W);
       const od = Math.max(...c.cols.map((x) => x.root.z.od));
@@ -2396,6 +2400,7 @@ export function packTubes(piles: Pile[], s: Settings, deckW: number, list: StdSi
       }
       return c;
     });
+  };
 
   // the search: how wide and for how long, by the size of the order
   const big1 = lines.length > 400;
@@ -2404,43 +2409,44 @@ export function packTubes(piles: Pile[], s: Settings, deckW: number, list: StdSi
   const lb = bound(pool0);
   lbAll = lb;
   let plan: Crt[];
+  /** The quick plan, in `share` ms from `from`: nested and crated, improved, gone over, chosen again (a few dozen columns), walls drawn in. */
+  const quickPlan = (from: number, share: number): Crt[] => {
+    let q = resolve(pool0, big1 ? 1 : 4, !big1, from + share / 3);
+    q = improve(q, lb, from + share);
+    q = across(merge(q));
+    q = consolidate(q, now() + Math.min(10000, share / 3));
+    // (a few dozen columns: their crates chosen again by the exact cover, kept if fewer, or as many in less volume)
+    const cols = q.flatMap((c) => c.cols.map((x) => x.root));
+    if (cols.length <= 40 && q.every((c) => c.box)) {
+      const ex = crateCols(cols, 4, now() + Math.min(5000, share / 6), false, true);
+      if (fewer(ex, q)) q = ex;
+    }
+    return compact(q);
+  };
   if (deep) {
-    // the deep search. First the quick plan, as the quick search makes it: the plan to beat, so the deep one is never
-    // worse. Then every way of nesting and the tree (to two thirds of the time), improving (to 0.85), going over the
-    // crates (to the end); the better of the two plans is the plan.
+    // the deep search. First the quick plan, as the quick search makes it, in half the time: the plan to beat, so the
+    // deep one is never worse. Then every way of nesting and the tree, improving, going over the crates, in the rest;
+    // the better of the two plans is the plan.
     report(true);
-    let quick = resolve(pool0, big1 ? 1 : 4, !big1, t0 + budget * 0.12);
-    quick = improve(quick, lb, t0 + budget * 0.18);
-    quick = across(merge(quick));
-    quick = consolidate(quick, now() + Math.min(10000, budget * 0.04));
+    const quick = quickPlan(t0, budget / 2);
     seen(quick);
-    let d = resolve(pool0, big1 ? 2 : 4, !big1, t0 + budget * 0.67, true);
+    const t1 = now();
+    const rest = Math.max(1000, t0 + budget - t1);
+    let d = resolve(pool0, big1 ? 2 : 4, !big1, t1 + rest * 0.6, true);
     seen(d);
     phase = 'improving';
     report(true);
-    d = improve(d, lb, t0 + budget * 0.85, true);
+    d = improve(d, lb, t1 + rest * 0.8, true);
     d = across(merge(d));
     seen(d);
     phase = 'tidying';
     report(true);
-    d = consolidate(d, Math.max(now() + 2000, t0 + budget));
+    d = compact(consolidate(d, Math.max(now() + 1000, t0 + budget)));
     seen(d);
-    plan = compact(fewer(d, quick) ? d : quick);
+    plan = fewer(d, quick) ? d : quick;
     phase = 'done';
     report(true);
-  } else {
-    plan = resolve(pool0, big1 ? 1 : 4, !big1, t0 + budget / 3);
-    plan = improve(plan, lb, t0 + budget);
-    plan = across(merge(plan));
-    plan = consolidate(plan, now() + Math.min(10000, budget / 3));
-    // (a few dozen columns: their crates chosen again by the exact cover, kept if fewer, or as many in less volume)
-    const cols = plan.flatMap((c) => c.cols.map((x) => x.root));
-    if (cols.length <= 40 && plan.every((c) => c.box)) {
-      const ex = crateCols(cols, 4, now() + Math.min(5000, budget / 6), false, true);
-      if (fewer(ex, plan)) plan = ex;
-    }
-    plan = compact(plan);
-  }
+  } else plan = quickPlan(t0, budget);
 
   // the crates
   const crates: Crate[] = [];

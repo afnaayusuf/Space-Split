@@ -104,6 +104,8 @@ export const DEFAULTS: Settings = {
   sheet: 3,
   sheetEvery: 3,
   card: 1,
+  // no cardboard in the stacks for now: each stack its gaskets alone, packed tight (the sheets above apply when it is on)
+  cardboard: false,
   // a gasket's height in a stack is its own thickness (and its share of cardboard), however wide
   bow: 0,
   maxPile: 100,

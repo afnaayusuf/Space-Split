@@ -8,7 +8,7 @@ import history from './history.json';
 import { orderLines, type Order } from './history';
 import { loadCrates } from './load';
 import { bigEnough, mayNest, nestGap, topLayer } from './nest';
-import { makePlan } from './plan';
+import { inPlay, makePlan } from './plan';
 
 const E = 0.5; // mm of rounding allowed
 
@@ -19,6 +19,8 @@ const CLASSIC: Settings = {
   ...{ crateMaxSide: 2300, crateMaxH: 1000, crateMaxKg: 2000, board: 22, skid: 100, lightKg: 0, skidKg: 0 },
   ...{ square: false, stackSame: false, fill: 0, aspect: 0, onTop: 0, inch: false, card: 3, wallPct: 0, evenSplit: false, useSizes: false },
   ...{ nestFrom: 0, maxDensity: 0, cogShift: true, stackShare: 0, mixSizes: true, mixFrom: 0 },
+  // (with its cardboard: a sheet under every gasket)
+  cardboard: true,
   // (the mechanics tests load onto the whole catalogue of vehicles, as before one container became the cargo floor)
   ...{ vehicles: VEHICLES, vehicleId: 'auto' },
 };
@@ -28,7 +30,8 @@ function line(id: string, od: number, bore: number, thk: number, qty: number, kg
 }
 
 /** Every rule the plan must keep. */
-function check(plan: Plan, lines: Line[], s: Settings) {
+function check(plan: Plan, lines: Line[], given: Settings) {
+  const s = inPlay(given);
   const step = s.inch ? 25.4 : 10; // sizes are rounded up to 10 mm, or to whole inches outside
   // every piece is in a stack, no stack over the limit, every group's layers cover its stacks
   const pcs = new Map<string, number>();

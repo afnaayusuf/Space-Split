@@ -254,6 +254,7 @@ function walk(
         return ps[ps.length - 1];
       };
       card.at.forEach((z, plane) => {
+        if (card.thk <= 0) return;
         const lo = from[plane];
         const hi = plane + 1 < from.length ? from[plane + 1] : Infinity;
         const holes: { x: number; y: number; r: number }[] = [];
@@ -277,8 +278,11 @@ function walk(
     const tops: number[] = [];
     let y = 0;
     const own = g.piles[0]?.n ?? 0;
+    const noCard = s.cardboard === false || !(s.sheet > 0);
     for (let k = 0; k < g.layers.length; k++) {
-      if (k < own) {
+      if (noCard) {
+        // (no cardboard: the gaskets alone)
+      } else if (k < own) {
         if (lite) add(board, sq, mat(side, M(y + s.sheet), side, 0, 0, 0), p.board);
         else add(board, sq, mat(side, M(s.sheet), side, 0, M(y), 0), p.board);
       } else {

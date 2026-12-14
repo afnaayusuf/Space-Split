@@ -62,7 +62,13 @@ export interface PlanHow {
 }
 
 /** The whole plan: stacks, nesting, crates, vehicles. Crates are numbered in loading order. */
-export function makePlan(lines: Line[], s: Settings, how: PlanHow = {}): Plan {
+/** The settings a plan is made with: with `cardboard` off, no sheet in any stack (none between gaskets, none under KAM/DJ). */
+export function inPlay(s: Settings): Settings {
+  return s.cardboard === false ? { ...s, sheet: 0, sheetEvery: 1e6, card: 0 } : s;
+}
+
+export function makePlan(lines: Line[], settings: Settings, how: PlanHow = {}): Plan {
+  const s = inPlay(settings);
   const t0 = typeof performance !== 'undefined' ? performance.now() : Date.now();
   const skipped: Plan['skipped'] = [];
   const good: Line[] = [];

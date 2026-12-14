@@ -118,6 +118,7 @@ export function SettingsSheet({ settings, onChange, onClose, truckName, onTruckF
               <Num label="Between stacks side by side" unit="mm" value={s.pile} onChange={(pile) => set({ pile })} />
               <Num label="To the crate wall" unit="mm" value={s.wall} onChange={(wall) => set({ wall })} />
               <Num label="Under the lid" unit="mm" value={s.top} onChange={(top) => set({ top })} />
+              <Toggle label="Cardboard sheets in the stacks (off for now: each stack its gaskets alone)" on={s.cardboard === true} onChange={(cardboard) => set({ cardboard })} />
               <Num label="Cardboard between gaskets" unit="mm" value={s.sheet} onChange={(sheet) => set({ sheet })} />
               <Num label="Tallest stack" unit="mm" min={10} value={s.maxPile} onChange={(maxPile) => set({ maxPile })} />
               <Num label="Gaskets to a cardboard" min={1} value={s.sheetEvery} onChange={(sheetEvery) => set({ sheetEvery: Math.max(1, Math.round(sheetEvery)) })} />

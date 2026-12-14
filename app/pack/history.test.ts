@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { CRATE_SIZES, DEFAULTS } from '../model/presets';
 import type { Settings } from '../model/types';
 import { boxSizes, orderLines, report, scoreAsNew, scoreSet, type Order } from './history';
-import { makePlan } from './plan';
+import { inPlay, makePlan } from './plan';
 import data from './history.json';
 
 /**
@@ -76,11 +76,12 @@ describe("the works' packing history", () => {
         }
         // (the tube engine: the most of a size a stack takes under the lid, on its cardboard sheets, and no taller than
         // `stackSlim` times its width)
-        const every = Math.max(1, Math.round(DEFAULTS.sheetEvery ?? 1));
+        const S = inPlay(DEFAULTS);
+        const every = Math.max(1, Math.round(S.sheetEvery ?? 1));
         const mostUnder = (body: number, od: number) => {
-          const top = Math.min(room, (DEFAULTS.stackSlim ?? 0) > 0 ? DEFAULTS.stackSlim! * od : Infinity);
-          let n = Math.floor(top / (body + DEFAULTS.sheet / every));
-          while (n > 0 && n * body + Math.ceil(n / every) * DEFAULTS.sheet > top + 1e-6) n--;
+          const top = Math.min(room, (S.stackSlim ?? 0) > 0 ? S.stackSlim! * od : Infinity);
+          let n = Math.floor(top / (body + S.sheet / every));
+          while (n > 0 && n * body + Math.ceil(n / every) * S.sheet > top + 1e-6) n--;
           return Math.max(1, n);
         };
         for (const e of bySize.values()) {

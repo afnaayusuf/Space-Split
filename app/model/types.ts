@@ -58,6 +58,7 @@ export interface Settings {
   sheet: number; // cardboard square between gaskets
   sheetEvery: number; // gaskets to a cardboard square (kammprofile and double jacketed: see `card`)
   card: number; // 3-ply corrugated square under every kammprofile and double jacketed gasket
+  cardboard?: boolean; // cardboard sheets in the stacks at all (`sheet` every `sheetEvery` gaskets, `card` under KAM/DJ); off: none, each stack its gaskets alone
   bow: number; // spiral wound is not flat: each takes at least OD × bow of height
   maxPile: number; // tallest single stack
   nest: boolean;
