@@ -2059,17 +2059,21 @@ export function packTubes(piles: Pile[], s: Settings, deckW: number, list: StdSi
       }
       return best;
     }
-    // (the packers' way first, then the others: the better kept)
-    for (const pack of [true, false])
-      for (const T of tryH)
-        for (const roomy of few ? [false, true] : [false])
-          for (const spread of [1, 2]) {
-            const nested = nestAll(pool, T, roomy, keep, spread, pack);
-            if (!nested) continue;
-            const roots = stackAlike(joined(nested, T), T);
-            const cs = crateCols(roots, width, deadline);
-            if (fewer(cs, best)) best = cs;
-          }
+    // (the ways of nesting in rounds: every stack height the packers' way first; then the others, the bores roomiest
+    // first, twice the stacks for a size with a bore. After the first round, none begun once the time is up: the best kept)
+    const rounds: { pack: boolean; roomy: boolean; spread: number }[] = [{ pack: true, roomy: false, spread: 1 }, { pack: false, roomy: false, spread: 1 }, { pack: true, roomy: false, spread: 2 }, { pack: false, roomy: false, spread: 2 }];
+    if (few) rounds.push({ pack: true, roomy: true, spread: 1 }, { pack: false, roomy: true, spread: 1 }, { pack: true, roomy: true, spread: 2 }, { pack: false, roomy: true, spread: 2 });
+    for (let r = 0; r < rounds.length; r++) {
+      if (r > 0 && best && now() > deadline) break;
+      const { pack, roomy, spread } = rounds[r];
+      for (const T of tryH) {
+        const nested = nestAll(pool, T, roomy, keep, spread, pack);
+        if (!nested) continue;
+        const roots = stackAlike(joined(nested, T), T);
+        const cs = crateCols(roots, width, deadline);
+        if (fewer(cs, best)) best = cs;
+      }
+    }
     return best;
   };
   /**

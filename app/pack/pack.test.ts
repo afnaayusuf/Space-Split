@@ -52,8 +52,12 @@ function check(plan: Plan, lines: Line[], s: Settings) {
       const inside = (f: (typeof c.groups)[number], g: (typeof c.groups)[number]) => g.x >= f.x - E && g.y >= f.y - E && g.x + g.group.side <= f.x + f.group.side + E && g.y + g.group.side <= f.y + f.group.side + E;
       for (const layer of [floorGs]) {
         if (layer.length < 2) continue;
-        const hs = layer.map((f) => Math.max(...tubesHere.filter((g) => inside(f, g)).map((g) => g.z + g.group.h)));
-        const ods = layer.map((g) => Math.max(...g.group.piles.filter((p) => p.depth === 0).map((p) => p.od)));
+        // (a leftover — a stack no higher than `stackEven`, a gasket or a few — stands beside any: asked of the rest)
+        const tops = layer.map((f) => Math.max(...tubesHere.filter((g) => inside(f, g)).map((g) => g.z + g.group.h)));
+        const rest = layer.filter((_, i) => tops[i] > (s.stackEven ?? 25) + E);
+        if (rest.length < 2) continue;
+        const hs = tops.filter((h) => h > (s.stackEven ?? 25) + E);
+        const ods = rest.map((g) => Math.max(...g.group.piles.filter((p) => p.depth === 0).map((p) => p.od)));
         // (the lowest at least `stackLevel` of the tallest, or within `stackEven` mm of it)
         expect(Math.min(...hs), `${c.id}: its stacks level`).toBeGreaterThanOrEqual(Math.min((s.stackLevel ?? 0) * Math.max(...hs), Math.max(...hs) - (s.stackEven ?? 25)) - E);
         // (with the packers' groups, big or medium-and-small, in place of a band of widths: not checked here)
@@ -401,8 +405,9 @@ describe('planner', () => {
   });
 
   it('packs as a packer does: the biggest gasket picks the box, the smaller ones go inside, no higher than the stack round them', () => {
-    // four 24" rings, two of 14" and forty of 8": the 24" on the floor, the 14" inside it, the 8" inside the 14" — each
-    // nested stack no more gaskets than the one round it (two 8" in the two 14"); the other 8" stand on the floor
+    // four 24" rings, two of 14" and forty of 8": the 24" on the floor, the 14" inside it — no more gaskets than the one
+    // round it. The 8" kept together: the two 14" bores would take two of them and save no stack, so all forty stand in
+    // stacks of their own (a line goes in bores only where they take all of it, or it needs fewer stacks for it)
     const L = (id: string, od: number, bore: number, qty: number, size: number) => ({ ...line(id, od, bore, 4.5, qty, od / 300), family: 'SPW' as const, size });
     const lines = [L('host', 775, 603, 4, 24), L('mid', 492, 343, 2, 14), L('in', 222, 157, 40, 8)];
     const s = DEFAULTS;
@@ -411,13 +416,12 @@ describe('planner', () => {
     expect(plan.crates).toHaveLength(1);
     const c = plan.crates[0];
     const g = c.groups.find((x) => x.group.piles[0].line === 'host')!.group;
-    expect(g.piles.map((p) => `${p.line}@${p.depth}`)).toEqual(['host@0', 'mid@1', 'in@2']);
+    expect(g.piles.map((p) => `${p.line}@${p.depth}`)).toEqual(['host@0', 'mid@1']);
     expect(g.piles[1].n).toBe(2);
-    expect(g.piles[2].n).toBe(2);
-    expect(g.piles[2].base! + g.piles[2].h).toBeLessThanOrEqual(g.piles[1].base! + g.piles[1].h + E);
     expect(g.noTop).toBe(true);
-    // the rest of the 8" in stacks of their own on the floor, every one of them in the crate
+    // the 8" all in stacks of their own on the floor, every one of them in the crate
     expect(plan.piles.filter((p) => p.line === 'in').reduce((a, p) => a + p.n, 0)).toBe(40);
+    expect(plan.piles.filter((p) => p.line === 'in').every((p) => p.depth === 0)).toBe(true);
     expect(c.groups.filter((x) => x.group.piles[0].line === 'in').length).toBeGreaterThanOrEqual(1);
   });
 
@@ -465,13 +469,19 @@ describe('planner', () => {
       for (let j = i + 1; j < 3; j++) expect(Math.hypot(kids[i].x - kids[j].x, kids[i].y - kids[j].y) - (kids[i].od + kids[j].od) / 2).toBeGreaterThanOrEqual(DEFAULTS.ring - E);
   });
 
-  it('puts what is left of an order in one box, not a box to each small size', () => {
-    // five small sizes, a few pieces each: one carton, side by side
+  it('puts what is left of an order in few boxes, not a box to each small size', () => {
+    // five small sizes, a few pieces each, stacks of 33 to 110 mm: side by side in as few cartons as keep their stacks
+    // level (none lower than 60 % of the tallest, or within an inch of it): two — one for each band of heights. (One,
+    // before, when plywood decks layered low crates into one; there is no plywood.) Without the level rule, one.
     const L = (id: string, od: number, bore: number, qty: number, size: number) => ({ ...line(id, od, bore, 4.5, qty, od / 800), family: 'SPW' as const, size });
     const lines = [L('a', 175, 106, 12, 4), L('b', 149, 81, 10, 3), L('c', 137, 81, 8, 3), L('d', 105, 56, 20, 2), L('e', 86, 45, 6, 1.5)];
     const plan = makePlan(lines, DEFAULTS);
     check(plan, lines, DEFAULTS);
-    expect(plan.crates).toHaveLength(1);
+    expect(plan.crates.length).toBeLessThanOrEqual(2);
+    const loose = { ...DEFAULTS, stackLevel: 0 };
+    const one = makePlan(lines, loose);
+    check(one, lines, loose);
+    expect(one.crates).toHaveLength(1);
   });
 
   it('nests only gaskets over 6": a 4" ring takes nothing and goes nowhere, unless small ones may nest', () => {
